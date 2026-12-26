@@ -41,8 +41,8 @@ def trace(field, decompress):
 def draw(generator, data, grid, width, height):
     # Keep the original generator and physical coordinates immutable.
     layer = copy(generator)
-    if "path" in generator._drawables:
-        generator._draw_vacuum_path(data)
+    if data.path:
+        draw_trace(data.image.data, data)
     layer._drawables = [d for d in generator._drawables
                         if d not in ("charger", "vacuum_position", "path", "room_names")]
     image = data.image
@@ -66,7 +66,7 @@ def draw(generator, data, grid, width, height):
                               dy*math.cos(angle)-dx*math.sin(angle), radius,
                               -angle-math.radians(data.vacuum_position.a or 0))
     stroke = max(1, round(scale))
-    if data.charger and ("charger" in generator._drawables or not robot):
+    if data.charger:
         dock = data.charger.to_img(image.dimensions)
         x, y = dock.x, dock.y
         r = max(6, round(generator._get_size(Size.CHARGER_RADIUS) * scale))
@@ -91,3 +91,18 @@ def draw(generator, data, grid, width, height):
     blocked = blocked.rotate(rotation, expand=True).resize(mask.size, Image.Resampling.BOX)
     mask.paste(0, mask=blocked.point(lambda v: 255 if v else 0))
     data._jonr_mask = mask
+
+
+def draw_trace(image, data):
+    """Keep Xiaomi segments separate; outline first so adjacent passes stay visible."""
+    dims = data.image.dimensions
+    width = max(1, round(dims.scale))
+    lines = []
+    for segment in data.path.path:
+        points = [p.to_img(dims) for p in segment]
+        if len(points) > 1:
+            lines.append([(round(p.x), round(p.y)) for p in points])
+    pen = ImageDraw.Draw(image, "RGBA")
+    for color, size in (("#294965", width+2), ("#ffffff", width)):
+        for line in lines:
+            pen.line(line, fill=color, width=size, joint="curve")
