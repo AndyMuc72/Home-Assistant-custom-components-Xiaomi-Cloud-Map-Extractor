@@ -1,0 +1,6 @@
+# Nur wenn Dashboard-Ressourcen per YAML verwaltet werden.
+lovelace:
+  resource_mode: yaml
+  resources:
+    - url: /xcme-jonr.js?v=1.0
+      type: module

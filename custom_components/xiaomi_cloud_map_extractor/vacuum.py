@@ -19,6 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .jonr.device import XtlVacuumDevice
 from .jonr.telemetry import Telemetry
+from .jonr.resource import schedule_resource
 
 SCAN_INTERVAL = timedelta(seconds=30)
 PLATFORM_SCHEMA = BASE_SCHEMA.extend({
@@ -42,13 +43,24 @@ PLATFORM_SCHEMA = BASE_SCHEMA.extend({
 })
 
 
+async def async_setup_entry(hass, entry, async_add_entities):
+    config = PLATFORM_SCHEMA({"platform": DOMAIN, "host": entry.data["host"],
+                              "token": entry.data["token"]})
+    await _setup(hass, config, async_add_entities, entry.entry_id)
+
+
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+    await _setup(hass, config, async_add_entities)
+
+
+async def _setup(hass, config, async_add_entities, entry_id=None):
     async with hass.data.setdefault("xcme_card_lock", asyncio.Lock()):
         if not hass.data.get("xcme_card_registered"):
             await hass.http.async_register_static_paths([
                 StaticPathConfig("/xcme-jonr.js", str(Path(__file__).with_name("jonr-card.js")), False)
             ])
             hass.data["xcme_card_registered"] = True
+            schedule_resource(hass)
     device = await hass.async_add_executor_job(
         XtlVacuumDevice, config["host"], config["token"], "xtl.vacuum.xm2216"
     )
@@ -72,8 +84,11 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
             async_register_platform_entity_service(
                 hass, DOMAIN, action, entity_domain="vacuum", schema=schema, func="async_"+action
             )
-    async_add_entities([JonrVacuum(device, config["name"], config["host"],
-                                   config["room_names"], config.get("target_area_m2"))], True)
+    entity = JonrVacuum(device, config["name"], config["host"],
+                        config["room_names"], config.get("target_area_m2"))
+    if entry_id:
+        entity._attr_unique_id = f"{entry_id}_jonr_control"
+    async_add_entities([entity], True)
 
 
 class JonrVacuum(StateVacuumEntity):
@@ -93,7 +108,9 @@ class JonrVacuum(StateVacuumEntity):
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
-        self.hass.data.setdefault("xcme_jonr_local", {})[self._host] = self.entity_id
+        local = self.hass.data.setdefault("xcme_jonr_local", {})
+        local[self._host] = self.entity_id
+        self.async_on_remove(lambda: local.pop(self._host, None))
 
     async def async_update(self):
         async with self._lock:

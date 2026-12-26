@@ -46,6 +46,27 @@ from .types import XiaomiCloudMapExtractorConfigEntry, XiaomiCloudMapExtractorRu
 _LOGGER = logging.getLogger(__name__)
 
 
+async def async_setup(hass, config):
+    # YAML platforms may start after config entries. Reserve their hosts first.
+    hass.data["xcme_manual_hosts"] = {
+        item.get(CONF_HOST)
+        for key, entries in config.items() if key.split(" ")[0] == "vacuum"
+        for item in (entries if isinstance(entries, list) else [entries])
+        if isinstance(item, dict) and item.get("platform") == "xiaomi_cloud_map_extractor"
+    }
+    return True
+
+
+def _platforms(hass, entry):
+    if (entry.data.get(CONF_MODEL) == "xtl.vacuum.xm2216"
+            and entry.data.get(CONF_HOST)
+            and entry.data[CONF_HOST] not in hass.data.get("xcme_manual_hosts", set())
+            and entry.data.get(CONF_TOKEN)):
+        from homeassistant.const import Platform
+        return [*PLATFORMS, Platform.VACUUM]
+    return PLATFORMS
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: XiaomiCloudMapExtractorConfigEntry) -> bool:
     used_api = VacuumApi(entry.data[CONF_USED_MAP_API])
     detected_api = VacuumApi.detect(entry.data[CONF_MODEL])
@@ -65,14 +86,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: XiaomiCloudMapExtractorC
     xcme_update_coordinator = XiaomiCloudMapExtractorDataUpdateCoordinator(hass, xcme_connector)
     await xcme_update_coordinator.async_config_entry_first_refresh()
     entry.runtime_data = XiaomiCloudMapExtractorRuntimeData(xcme_update_coordinator)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await hass.config_entries.async_forward_entry_setups(entry, _platforms(hass, entry))
 
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: XiaomiCloudMapExtractorConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    return await hass.config_entries.async_unload_platforms(entry, _platforms(hass, entry))
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: XiaomiCloudMapExtractorConfigEntry) -> None:

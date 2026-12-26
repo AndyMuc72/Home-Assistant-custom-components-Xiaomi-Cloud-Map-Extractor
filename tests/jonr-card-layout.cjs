@@ -8,6 +8,7 @@ test("Home Assistant layout metadata survives subsequent state changes", () => {
   let Card;
   vm.runInNewContext(fs.readFileSync(file, "utf8"), {
     HTMLElement: class {},
+    window: {},
     customElements: { get: () => undefined, define: (_, ctor) => Card = ctor }
   });
   const card = new Card();

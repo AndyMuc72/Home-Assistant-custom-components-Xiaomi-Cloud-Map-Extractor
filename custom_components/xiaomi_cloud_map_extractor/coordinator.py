@@ -107,6 +107,8 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
             self._normal_interval = self.update_interval
         mac = (self.connector.map_mac or "").replace(":", "").replace("-", "").lower()
         source = self.hass.data.get("xcme_jonr_sources", {}).get(host)
+        if not source:
+            source = self.hass.data.get("xcme_jonr_local", {}).get(host)
         if not source and len(mac) == 12:
             source = f"vacuum.xtl_xm2216_{mac[-4:]}_robot_cleaner"
         if source != self._source:

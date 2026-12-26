@@ -1,4 +1,14 @@
 class JonrRoomCard extends HTMLElement {
+  static getStubConfig(hass) {
+    const ids = Object.keys(hass?.states || {});
+    const find = (domain, attr, fallback) => ids.find(id =>
+      id.startsWith(domain+".") && hass.states[id].attributes?.[attr] !== undefined &&
+      hass.states[id].attributes?.jonr_map_id !== undefined) || fallback;
+    const image=find("image","room_points","image.jonr_p20_pro_live_map");
+    const entity=hass?.states?.[image]?.attributes?.jonr_control ||
+      find("vacuum","room_ids","vacuum.jonr_p20_pro");
+    return {entity,image};
+  }
   connectedCallback(){
     this.resize = new ResizeObserver(()=>this._positionRoomLabels());
     this.resize.observe(this);
@@ -121,7 +131,7 @@ class JonrRoomCard extends HTMLElement {
       "/api/image_proxy/"+this.cfg.image+"?token="+encodeURIComponent(b.access_token) : null);
     if (url && this.frame !== url+map.state) {
       this.frame = url+map.state;
-      img.src = (url.startsWith("/") ? hass.hassUrl(url) : url)+(url.includes("?")?"&":"?")+"v=7-"+encodeURIComponent(map.state);
+      img.src = (url.startsWith("/") ? hass.hassUrl(url) : url)+(url.includes("?")?"&":"?")+"v=1.0-"+encodeURIComponent(map.state);
     }
     this.$("status").textContent = a.status_de || vac?.state || "Nicht verfügbar";
     this.$("battery").textContent = (a.battery ?? "–")+" %";
@@ -129,6 +139,7 @@ class JonrRoomCard extends HTMLElement {
     this.$("time").textContent = a.clean_time_label || "–";
     this.mapId = b.jonr_map_id;
     this.ready = !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
+      (!b.jonr_control || b.jonr_control===this.cfg.entity) &&
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
     this.rooms = Object.fromEntries(Object.entries(a.room_ids || {}).filter(([id]) =>
       Object.hasOwn(b.rooms || {},id) && Number.isInteger(+id) && +id>=3 && +id<=63));
@@ -199,3 +210,8 @@ class JonrRoomCard extends HTMLElement {
   }
 }
 if (!customElements.get("jonr-room-card")) customElements.define("jonr-room-card", JonrRoomCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some(card=>card.type==="jonr-room-card")) {
+  window.customCards.push({type:"jonr-room-card", name:"JONR P20 Pro",
+    description:"Live-Karte mit Raumauswahl und Reinigungsmodus", preview:true});
+}
