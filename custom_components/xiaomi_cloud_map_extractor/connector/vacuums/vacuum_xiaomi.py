@@ -305,8 +305,9 @@ class XiaomiCloudVacuum(BaseXiaomiCloudVacuumV2):
         raw_x = float(position.get("x", 0))
         raw_y = float(position.get("y", 0))
         return Point(
-            raw_y + x_origin - y_offset,
-            raw_x + y_offset - x_origin,
+            # Room rows are one-based; device positions use zero-based rows.
+            raw_y + 1,
+            raw_x,
             XiaomiCloudVacuum._xtl_angle(position.get("a", 0)),
         )
 
