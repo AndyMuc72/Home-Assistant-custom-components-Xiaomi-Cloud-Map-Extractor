@@ -1,0 +1,77 @@
+"""Fit upright labels in actual room pixels, excluding robot and dock."""
+from functools import lru_cache
+from io import BytesIO
+
+from PIL import ImageDraw, ImageFont
+
+
+def rectangles(mask):
+    # Histogram of uninterrupted vertical runs; split stacks at room boundaries.
+    width, height = mask.size
+    pixels = mask.tobytes()
+    heights = [0] * width
+    best = {}
+    for y in range(height):
+        stack = []
+        prev = 0
+        for x in range(width + 1):
+            i = y * width + x
+            rid = pixels[i] if x < width else 0
+            if x < width:
+                heights[x] = heights[x] + 1 if y and pixels[i-width] == rid else 1
+            h = heights[x] if rid else 0
+            start = x
+            while stack and (rid != prev or stack[-1][1] > h):
+                start, rows = stack.pop()
+                w = x - start
+                score = min(w, 6*rows) * min(rows, w/2)
+                if score > best.get(prev, (0,))[0]:
+                    best[prev] = (score, (start, y+1-rows, x, y+1))
+            if 3 <= rid <= 63 and (not stack or stack[-1][1] < h):
+                stack.append((x if rid != prev else start, h))
+            prev = rid
+    return {rid: pair[1] for rid, pair in best.items()}
+
+
+@lru_cache(maxsize=32)
+def font(size):
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def annotate(data, options, names, cleaning):
+    image = data.image.data.copy()
+    if options.get("enabled", True):
+        mask = data._jonr_mask
+        sx, sy = image.width / mask.width, image.height / mask.height
+        params = data.additional_parameters
+        current = params.get("jonr_room") if cleaning and options.get("highlight_current_room", True) else None
+        pen = ImageDraw.Draw(image)
+        for rid, (l, t, r, b) in rectangles(mask).items():
+            name = names.get(rid) or params["jonr_rooms"].get(str(rid), "")
+            if name == str(rid) or not options.get("show_name", True):
+                name = ""
+            number = str(rid) if options.get("show_id", True) else ""
+            if not number and not options.get("show_name", True):
+                continue
+            text = f"{number} {name}".strip() or str(rid)
+            x, y = round((l+r)*sx/2), round((t+b)*sy/2)
+            limit = min(96, round(options.get("font_size", 12) * max(1, image.width/430)))
+            for label in dict.fromkeys([text, number or text]):
+                for size in range(limit, max(7, limit//2)-1, -1):
+                    face = font(size)
+                    a, c, d, e = pen.textbbox((0, 0), label, font=face)
+                    w, h = (d-a+1)//2+3, (e-c+1)//2+2
+                    if 2*w+2 <= (r-l)*sx and 2*h+2 <= (b-t)*sy:
+                        pen.rounded_rectangle((x-w,y-h,x+w,y+h), radius=3,
+                                              fill="#ffdb58" if rid == current else "#f7fbff")
+                        pen.text((x-(a+d)//2,y-(c+e)//2), label, font=face, fill="#102535")
+                        break
+                else:
+                    continue
+                break
+    output = BytesIO()
+    image.save(output, format="PNG")
+    return output.getvalue()

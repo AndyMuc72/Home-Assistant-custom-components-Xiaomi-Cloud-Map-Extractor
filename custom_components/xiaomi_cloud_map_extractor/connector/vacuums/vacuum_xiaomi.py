@@ -271,7 +271,7 @@ class XiaomiCloudVacuum(BaseXiaomiCloudVacuumV2):
 
         if map_data.image is not None and not map_data.image.is_empty:
             map_data.path = render.trace(fields[1] if len(fields) > 1 else None, self._lz4_block_decompress)
-            render.draw(self.map_data_parser._image_generator, map_data)
+            render.draw(self.map_data_parser._image_generator, map_data, raw_map, width, height)
 
         return map_data
 

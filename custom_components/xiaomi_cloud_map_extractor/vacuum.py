@@ -23,6 +23,13 @@ PLATFORM_SCHEMA = BASE_SCHEMA.extend({
     vol.Required("host"): cv.string,
     vol.Optional("status_entity"): cv.entity_id,
     vol.Optional("room_names", default=dict): {vol.Coerce(int): cv.string},
+    vol.Optional("room_labels", default=dict): {
+        vol.Optional("enabled", default=True): cv.boolean,
+        vol.Optional("show_id", default=True): cv.boolean,
+        vol.Optional("show_name", default=True): cv.boolean,
+        vol.Optional("font_size", default=12): vol.All(vol.Coerce(int), vol.Range(min=8, max=32)),
+        vol.Optional("highlight_current_room", default=True): cv.boolean,
+    },
     vol.Optional("target_area_m2"): vol.All(vol.Coerce(float), vol.Range(min=0.1, max=10000)),
     vol.Required("token"): vol.All(cv.string, vol.Match(re.compile(r"^[0-9a-fA-F]{32}\Z"))),
     vol.Optional("name", default="JONR P20 Pro"): cv.string,
@@ -32,6 +39,9 @@ PLATFORM_SCHEMA = BASE_SCHEMA.extend({
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
     device = await hass.async_add_executor_job(
         XtlVacuumDevice, config["host"], config["token"], "xtl.vacuum.xm2216"
+    )
+    hass.data.setdefault("xcme_jonr_labels", {})[config["host"]] = (
+        config["room_labels"], config["room_names"]
     )
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]

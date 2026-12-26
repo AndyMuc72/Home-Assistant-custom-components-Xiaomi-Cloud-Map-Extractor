@@ -1,0 +1,37 @@
+from io import BytesIO
+from pathlib import Path
+from runpy import run_path
+from types import SimpleNamespace
+
+from PIL import Image, ImageDraw
+
+labels = run_path(str(Path(__file__).parents[1] /
+                      "custom_components/xiaomi_cloud_map_extractor/jonr/labels.py"))
+
+
+def test_merged_rooms():
+    mask = Image.new("L", (400, 180))
+    ids = set(range(3, 18)) - {4, 15}
+    for i, rid in enumerate(sorted(ids)):
+        x, y = i % 5 * 80, i // 5 * 60
+        mask.paste(rid, (x, y, x+80, y+60))
+    ImageDraw.Draw(mask).rectangle((20, 20, 79, 59), fill=0)
+    for angle in (0, 90, 180, 270):
+        rotated = mask.rotate(angle, expand=True)
+        boxes = labels["rectangles"](rotated)
+        assert set(boxes) == ids
+        for rid, box in boxes.items():
+            assert rotated.crop(box).getextrema() == (rid, rid)
+
+
+def test_highlight():
+    data = SimpleNamespace(image=SimpleNamespace(data=Image.new("RGB", (200, 80))),
+                           _jonr_mask=Image.new("L", (200, 80), 11),
+                           additional_parameters={"jonr_room": 11, "jonr_rooms": {"11": "Küche"}})
+    def colors(options, active):
+        png = labels["annotate"](data, options, {}, active)
+        return {color for _, color in Image.open(BytesIO(png)).getcolors(16000)}
+    assert (255, 219, 88) in colors({}, True)
+    assert (255, 219, 88) not in colors({}, False)
+    assert (255, 219, 88) not in colors({"highlight_current_room": False}, True)
+    assert colors({"enabled": False}, True) == {(0, 0, 0)}

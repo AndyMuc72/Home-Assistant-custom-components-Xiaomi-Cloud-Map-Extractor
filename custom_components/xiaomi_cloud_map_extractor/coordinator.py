@@ -1,4 +1,6 @@
 import logging
+from datetime import datetime
+from .jonr.labels import annotate
 from datetime import timedelta
 from time import monotonic
 from typing import Self
@@ -33,6 +35,7 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
     ) -> None:
         self.connector = connector
         self._source = None
+        self._label_key = None
         self._stop_tracking = None
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=DEFAULT_UPDATE_INTERVAL,
                          update_method=self.update_data)
@@ -42,6 +45,7 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
             result = await self.connector.get_data()
             if result.map_data and "jonr_bounds" in result.map_data.additional_parameters:
                 self._jonr_update(result.map_data.additional_parameters)
+                await self._label_map(result)
             return result
         except (
                 FailedLoginException,
@@ -57,6 +61,27 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         except XiaomiCloudMapExtractorException as err:
             _LOGGER.error(err)
             raise UpdateFailed(err) from err
+
+    async def _label_map(self, result):
+        data = result.map_data
+        if not hasattr(data, "_jonr_mask"):
+            return
+        options, names = self.hass.data.get("xcme_jonr_labels", {}).get(
+            self.connector.map_host, ({}, {})
+        )
+        cleaning = self._source and self.hass.states.is_state(self._source, "cleaning")
+        key = (data, options, names, bool(cleaning))
+        if self._label_key and self._label_key[0] is data and key[1:] == self._label_key[1:]:
+            return
+        try:
+            png = await self.hass.async_add_executor_job(annotate, data, options, names, cleaning)
+        except Exception:
+            _LOGGER.exception("JONR room labels unavailable")
+            return
+        if not self._label_key or self._label_key[1:] != key[1:]:
+            result.last_real_update_timestamp = datetime.now()
+        result.map_image = png
+        self._label_key = key
 
     async def force_update_data(self) -> None:
         self.connector.force_refresh()
