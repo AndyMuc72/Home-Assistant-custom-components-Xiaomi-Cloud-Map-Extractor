@@ -45,7 +45,16 @@ def annotate(data, options, names, cleaning, docked=False):
     image = data.image.data.copy()
     mask = data._jonr_mask
     pen = ImageDraw.Draw(image)
-    if docked and getattr(data, "_dock_anchor", None):
+    if options.get("interactive") and getattr(data, "_robot_anchor", None):
+        import math
+        dx, dy, r, angle = data._robot_anchor
+        u, v = round(image.width/2+dx), round(image.height/2+dy)
+        pen.ellipse((u-r,v-r,u+r,v+r), fill="#102535", outline="white", width=max(1,r//5))
+        u += round(.46*r*math.cos(angle))
+        v += round(.46*r*math.sin(angle))
+        dot = max(1, r//3)
+        pen.ellipse((u-dot,v-dot,u+dot,v+dot), fill="white")
+    elif docked and getattr(data, "_dock_anchor", None):
         dx, dy, dock_radius, radius = data._dock_anchor
         x, y = round(image.width/2+dx), round(image.height/2+dy)
         gap = dock_radius + radius + 3
@@ -60,11 +69,16 @@ def annotate(data, options, names, cleaning, docked=False):
                     (int((u-radius)*mask.width/image.width), int((v-radius)*mask.height/image.height),
                      int((u+radius)*mask.width/image.width), int((v+radius)*mask.height/image.height)), fill=0)
                 break
-    if options.get("enabled", True):
+    boxes = rectangles(mask)
+    data._jonr_points = {
+        str(k): [round(50*(l+r)/mask.width, 2), round(50*(t+b)/mask.height, 2)]
+        for k, (l,t,r,b) in boxes.items()
+    }
+    if options.get("enabled", True) and not options.get("interactive"):
         sx, sy = image.width / mask.width, image.height / mask.height
         params = data.additional_parameters
         current = params.get("jonr_room") if cleaning and options.get("highlight_current_room", True) else None
-        for rid, (l, t, r, b) in rectangles(mask).items():
+        for rid, (l, t, r, b) in boxes.items():
             name = names.get(rid) or params["jonr_rooms"].get(str(rid), "")
             if name == str(rid) or not options.get("show_name", True):
                 name = ""

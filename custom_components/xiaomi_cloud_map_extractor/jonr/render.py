@@ -55,16 +55,22 @@ def draw(generator, data, grid, width, height):
     scale = image.dimensions.scale
     pen = ImageDraw.Draw(image.data)
     robot = data.vacuum_position
-    robot = robot.to_img(image.dimensions) if robot and "vacuum_position" in generator._drawables else None
+    robot = robot.to_img(image.dimensions) if robot else None
     if robot and not (0 <= robot.x < image.data.width and 0 <= robot.y < image.data.height):
         robot = None
     radius = max(4, round(generator._get_size(Size.VACUUM_RADIUS) * scale))
+    angle = math.radians(image.dimensions.rotation)
+    if robot:
+        dx, dy = robot.x-image.data.width/2, robot.y-image.data.height/2
+        data._robot_anchor = (dx*math.cos(angle)+dy*math.sin(angle),
+                              dy*math.cos(angle)-dx*math.sin(angle), radius,
+                              -angle-math.radians(data.vacuum_position.a or 0))
     stroke = max(1, round(scale))
-    if data.charger and "charger" in generator._drawables:
+    if data.charger and ("charger" in generator._drawables or not robot):
         dock = data.charger.to_img(image.dimensions)
         x, y = dock.x, dock.y
         r = max(6, round(generator._get_size(Size.CHARGER_RADIUS) * scale))
-        if not robot and "vacuum_position" in generator._drawables:
+        if not robot:
             # Use a display anchor only. Never feed an inferred pose into room or zone logic.
             angle = math.radians(image.dimensions.rotation)
             dx, dy = x-image.data.width/2, y-image.data.height/2
@@ -78,10 +84,10 @@ def draw(generator, data, grid, width, height):
         pen.polygon([(x+r*u,y+r*v) for u,v in
                      [(0.2,-.75),(-.48,.08),(-.05,.08),(-.2,.75),(.48,-.1),(.05,-.1)]],
                     fill=generator._get_color(SupportedColor.CHARGER)[:3])
-    if robot:
+    if robot and "vacuum_position" in generator._drawables:
         x, y, r = robot.x, robot.y, radius
         avoid.ellipse((x-r-2,y-r-2,x+r+2,y+r+2), fill=255)
-        pen.ellipse((x-r,y-r,x+r,y+r), fill=generator._get_color(SupportedColor.ROBO)[:3],
+        pen.ellipse((x-r,y-r,x+r,y+r), fill="#102535",
                     outline="white", width=stroke)
         angle = -math.radians(data.vacuum_position.a or 0)
         x += .48*r*math.cos(angle)

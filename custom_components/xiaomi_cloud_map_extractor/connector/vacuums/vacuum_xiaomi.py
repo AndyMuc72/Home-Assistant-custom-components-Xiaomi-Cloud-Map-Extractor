@@ -239,6 +239,7 @@ class XiaomiCloudVacuum(BaseXiaomiCloudVacuumV2):
         map_data.cleaned_rooms = {int(room_number) - 10 + 3 for room_number in cleaned_areas}
 
         map_data.additional_parameters["xtl_raw_vacuum_position"] = position
+        map_data.additional_parameters["jonr_map_id"] = str(payload.get("mapId"))
         map_data.additional_parameters["jonr_room"] = room_at(
             raw_map, width, height, position, y_offset, x_origin - 1
         )

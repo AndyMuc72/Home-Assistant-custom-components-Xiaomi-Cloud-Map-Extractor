@@ -10,6 +10,24 @@ clean_room:
       required: true
       selector:
         number: {min: 1, max: 255, mode: box}
+clean_rooms:
+  name: JONR Räume reinigen
+  description: Ausgewählte Räume mit einem gemeinsamen Modus reinigen.
+  target: *target
+  fields:
+    room_ids:
+      required: true
+      selector:
+        object: {}
+    map_id:
+      required: true
+      selector:
+        text: {}
+    mode:
+      required: true
+      selector:
+        select:
+          options: [sweep, mop, both, sweep_then_mop]
 clean_zone:
   name: JONR Zone reinigen
   description: Startet die Reinigung eines Rechtecks im Geraeteraster innerhalb von zone_bounds.

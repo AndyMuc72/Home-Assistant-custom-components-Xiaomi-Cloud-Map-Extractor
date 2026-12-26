@@ -70,6 +70,9 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
             self.connector.map_host, ({}, {})
         )
         state = self.hass.states.get(self._source) if self._source else None
+        if not state or state.state in ("unknown", "unavailable", "idle"):
+            local = self.hass.data.get("xcme_jonr_local", {}).get(self.connector.map_host)
+            state = (self.hass.states.get(local) if local else None) or state
         cleaning = bool(state and state.state == "cleaning")
         docked = bool(state and state.state == "docked")
         key = (data, options, names, cleaning, docked)
@@ -93,8 +96,12 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         host = self.connector.map_host
         if not host:
             return
+        if getattr(self, "_last_params", None) is not params:
+            self._last_params = params
+            self._map_received = monotonic()
         self.hass.data.setdefault("xcme_jonr_maps", {})[host] = (
-            monotonic(), params["jonr_bounds"], params["jonr_rooms"], params.get("jonr_room")
+            self._map_received, params["jonr_bounds"], params["jonr_rooms"], params.get("jonr_room"),
+            params.get("jonr_map_id")
         )
         if not hasattr(self, "_normal_interval"):
             self._normal_interval = self.update_interval

@@ -1,5 +1,7 @@
 """Optional local JONR P20 Pro control for YAML installations."""
 import asyncio
+from pathlib import Path
+from homeassistant.components.http import StaticPathConfig
 from functools import partial
 from time import monotonic
 from homeassistant.helpers.service import async_register_platform_entity_service
@@ -25,6 +27,7 @@ PLATFORM_SCHEMA = BASE_SCHEMA.extend({
     vol.Optional("room_names", default=dict): {vol.Coerce(int): cv.string},
     vol.Optional("room_labels", default=dict): {
         vol.Optional("enabled", default=True): cv.boolean,
+        vol.Optional("interactive", default=False): cv.boolean,
         vol.Optional("show_id", default=True): cv.boolean,
         vol.Optional("show_name", default=True): cv.boolean,
         vol.Optional("font_size", default=9): vol.All(vol.Coerce(int), vol.Range(min=6, max=32)),
@@ -40,6 +43,12 @@ PLATFORM_SCHEMA = BASE_SCHEMA.extend({
 
 
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+    async with hass.data.setdefault("xcme_card_lock", asyncio.Lock()):
+        if not hass.data.get("xcme_card_registered"):
+            await hass.http.async_register_static_paths([
+                StaticPathConfig("/xcme-jonr.js", str(Path(__file__).with_name("jonr-card.js")), False)
+            ])
+            hass.data["xcme_card_registered"] = True
     device = await hass.async_add_executor_job(
         XtlVacuumDevice, config["host"], config["token"], "xtl.vacuum.xm2216"
     )
@@ -49,6 +58,12 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("clean_rooms", {
+            vol.Required("room_ids"): vol.All([vol.All(int, vol.Range(min=3, max=63))],
+                                               vol.Length(min=1, max=61), vol.Unique()),
+            vol.Required("mode"): vol.In(["sweep", "mop", "both", "sweep_then_mop"]),
+            vol.Required("map_id"): cv.string,
+        }),
         ("clean_room", {vol.Required("room_id"): vol.All(vol.Coerce(int), vol.Range(min=1))}),
         ("clean_zone", {vol.Required(key): vol.Coerce(int) for key in ("x1","y1","x2","y2")}),
         ("set_water_level", {vol.Required("level"): vol.In(list(device.core.water_levels))}),
@@ -74,6 +89,11 @@ class JonrVacuum(StateVacuumEntity):
         self._device = device
         self._attr_name = name
         self._lock = asyncio.Lock()
+        self._last_request = float("-inf")
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.hass.data.setdefault("xcme_jonr_local", {})[self._host] = self.entity_id
 
     async def async_update(self):
         async with self._lock:
@@ -98,7 +118,24 @@ class JonrVacuum(StateVacuumEntity):
             info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
             self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
             if info:
-                self._attr_extra_state_attributes.update(zone_bounds=info[1], room_ids=info[2])
+                self._attr_extra_state_attributes.update(
+                    zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
+                    jonr_map_id=info[4])
+
+    async def async_clean_rooms(self, room_ids, mode, map_id):
+        async with self._lock:
+            info = self._map()
+            if (not room_ids or len(set(room_ids)) != len(room_ids) or map_id != info[4]
+                    or any(str(i) not in info[2] for i in room_ids)):
+                raise HomeAssistantError("Karte oder Raumauswahl nicht mehr gültig")
+            if monotonic() - self._last_request < 15:
+                raise HomeAssistantError("Bitte auf die Rückmeldung des Roboters warten")
+            self._last_request = monotonic()
+            try:
+                await self.hass.async_add_executor_job(self._device.start_rooms, room_ids, mode)
+            except Exception as exc:
+                raise HomeAssistantError(f"JONR: {exc}") from exc
+        self.async_schedule_update_ha_state(True)
 
     def _map(self):
         info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)

@@ -823,6 +823,27 @@ class XtlVacuumDevice:
             raise ValueError(f"{self.model} has no consumable-reset capability")
         self._action(cons.reset_action, [ctype])
 
+    def start_rooms(self, room_ids, mode):
+        if not room_ids or mode not in ("sweep", "mop", "both", "sweep_then_mop"):
+            raise ValueError("Ungültige Auswahl")
+        core = self.core
+        def read_mode():
+            values = self._batch_get([core.status, core.mode, core.fault])
+            if values.get(core.status) not in (1, 9, 13, 16) or values.get(core.fault) != 0:
+                raise ValueError("Roboter nicht bereit oder Status unbekannt")
+            return values.get(core.mode)
+
+        wanted = core.modes[mode]
+        if read_mode() != wanted:
+            self.set_mode(mode)
+            for _ in range(4):
+                time.sleep(0.5)
+                if read_mode() == wanted:
+                    break
+            else:
+                raise ValueError("Reinigungsmodus nicht bestätigt")
+        self.clean_segments(room_ids)
+
     def clean_segments(self, room_ids: list[int | str]) -> None:
         cap = self.profile.room_clean
         if cap is None:
