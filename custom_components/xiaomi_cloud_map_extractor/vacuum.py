@@ -16,11 +16,14 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.exceptions import HomeAssistantError
 
 from .jonr.device import XtlVacuumDevice
+from .jonr.telemetry import Telemetry
 
 SCAN_INTERVAL = timedelta(seconds=30)
 PLATFORM_SCHEMA = BASE_SCHEMA.extend({
     vol.Required("host"): cv.string,
     vol.Optional("status_entity"): cv.entity_id,
+    vol.Optional("room_names", default=dict): {vol.Coerce(int): cv.string},
+    vol.Optional("target_area_m2"): vol.All(vol.Coerce(float), vol.Range(min=0.1, max=10000)),
     vol.Required("token"): vol.All(cv.string, vol.Match(re.compile(r"^[0-9a-fA-F]{32}\Z"))),
     vol.Optional("name", default="JONR P20 Pro"): cv.string,
 })
@@ -41,7 +44,8 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
             async_register_platform_entity_service(
                 hass, DOMAIN, action, entity_domain="vacuum", schema=schema, func="async_"+action
             )
-    async_add_entities([JonrVacuum(device, config["name"], config["host"])], True)
+    async_add_entities([JonrVacuum(device, config["name"], config["host"],
+                                   config["room_names"], config.get("target_area_m2"))], True)
 
 
 class JonrVacuum(StateVacuumEntity):
@@ -50,7 +54,8 @@ class JonrVacuum(StateVacuumEntity):
         | Feature.RETURN_HOME | Feature.LOCATE | Feature.FAN_SPEED
     )
 
-    def __init__(self, device, name, host):
+    def __init__(self, device, name, host, names=None, target=None):
+        self._telemetry = Telemetry(names or {}, target)
         self._host = host
         self._attr_fan_speed_list = list(device.core.fan_speeds)
         self._device = device
@@ -78,6 +83,7 @@ class JonrVacuum(StateVacuumEntity):
                 or key.endswith("_life") or key == "water_level_raw"
             }
             info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
+            self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
             if info:
                 self._attr_extra_state_attributes.update(zone_bounds=info[1], room_ids=info[2])
 

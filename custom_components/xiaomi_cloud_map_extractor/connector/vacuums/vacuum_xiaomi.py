@@ -3,6 +3,7 @@ import json
 import logging
 import math
 from ...jonr import render
+from ...jonr.telemetry import room_at
 from dataclasses import dataclass
 from typing import Self, Any
 
@@ -238,6 +239,9 @@ class XiaomiCloudVacuum(BaseXiaomiCloudVacuumV2):
         map_data.cleaned_rooms = {int(room_number) - 10 + 3 for room_number in cleaned_areas}
 
         map_data.additional_parameters["xtl_raw_vacuum_position"] = position
+        map_data.additional_parameters["jonr_room"] = room_at(
+            raw_map, width, height, position, y_offset, x_origin - 1
+        )
         map_data.additional_parameters["jonr_bounds"] = (
             y_offset, x_origin, y_offset + width - 1, x_origin + height - 1
         )

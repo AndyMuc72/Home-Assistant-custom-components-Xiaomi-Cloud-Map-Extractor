@@ -67,7 +67,7 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         if not host:
             return
         self.hass.data.setdefault("xcme_jonr_maps", {})[host] = (
-            monotonic(), params["jonr_bounds"], params["jonr_rooms"]
+            monotonic(), params["jonr_bounds"], params["jonr_rooms"], params.get("jonr_room")
         )
         if not hasattr(self, "_normal_interval"):
             self._normal_interval = self.update_interval

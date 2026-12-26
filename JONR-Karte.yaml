@@ -1,0 +1,103 @@
+type: picture-elements
+image_entity: image.jonr_p20_pro_live_map
+grid_options:
+  columns: 12
+  rows: auto
+elements:
+  - type: state-label
+    entity: vacuum.jonr_p20_pro
+    attribute: battery
+    prefix: "Akku: "
+    suffix: " %"
+    style:
+      top: "6%"
+      left: "3%"
+      transform: translate(0%, -50%)
+      color: "#80ffae"
+      font-size: 14px
+      font-weight: 600
+  - type: state-label
+    entity: vacuum.jonr_p20_pro
+    attribute: status_de
+    style:
+      top: "12%"
+      left: "3%"
+      transform: translate(0%, -50%)
+      color: "#ffffff"
+      font-size: 12px
+      font-weight: 600
+  - type: state-label
+    entity: vacuum.jonr_p20_pro
+    attribute: room_label
+    style:
+      top: "18%"
+      left: "3%"
+      transform: translate(0%, -50%)
+      color: "#ffffff"
+      font-size: 12px
+      font-weight: 400
+  - type: state-label
+    entity: vacuum.jonr_p20_pro
+    attribute: room_time_label
+    style:
+      top: "24%"
+      left: "3%"
+      transform: translate(0%, -50%)
+      color: "#ffffff"
+      font-size: 12px
+      font-weight: 400
+  - type: state-label
+    entity: vacuum.jonr_p20_pro
+    attribute: station_status_de
+    style:
+      top: "30%"
+      left: "3%"
+      transform: translate(0%, -50%)
+      color: "#ffffff"
+      font-size: 12px
+      font-weight: 400
+  - type: state-label
+    entity: vacuum.jonr_p20_pro
+    attribute: clean_area
+    prefix: "Fläche: "
+    suffix: " m²"
+    style:
+      top: "6%"
+      left: "97%"
+      transform: translate(-100%, -50%)
+      color: "#ffffff"
+      font-size: 14px
+      font-weight: 600
+  - type: state-label
+    entity: vacuum.jonr_p20_pro
+    attribute: clean_time_label
+    prefix: "Zeit: "
+    style:
+      top: "12%"
+      left: "97%"
+      transform: translate(-100%, -50%)
+      color: "#ffffff"
+      font-size: 12px
+      font-weight: 600
+  - type: state-label
+    entity: vacuum.jonr_p20_pro
+    attribute: progress_label
+    style:
+      top: "18%"
+      left: "97%"
+      transform: translate(-100%, -50%)
+      color: "#ffffff"
+      font-size: 12px
+      font-weight: 400
+  - type: state-label
+    entity: vacuum.jonr_p20_pro
+    attribute: dust_bag_life
+    prefix: "Beutel: "
+    suffix: " %"
+    style:
+      top: "24%"
+      left: "97%"
+      transform: translate(-100%, -50%)
+      color: "#ffcc80"
+      font-size: 12px
+      font-weight: 400
