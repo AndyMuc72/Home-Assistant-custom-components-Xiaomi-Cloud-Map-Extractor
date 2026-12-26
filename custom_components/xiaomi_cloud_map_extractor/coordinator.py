@@ -69,12 +69,14 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         options, names = self.hass.data.get("xcme_jonr_labels", {}).get(
             self.connector.map_host, ({}, {})
         )
-        cleaning = self._source and self.hass.states.is_state(self._source, "cleaning")
-        key = (data, options, names, bool(cleaning))
+        state = self.hass.states.get(self._source) if self._source else None
+        cleaning = bool(state and state.state == "cleaning")
+        docked = bool(state and state.state == "docked")
+        key = (data, options, names, cleaning, docked)
         if self._label_key and self._label_key[0] is data and key[1:] == self._label_key[1:]:
             return
         try:
-            png = await self.hass.async_add_executor_job(annotate, data, options, names, cleaning)
+            png = await self.hass.async_add_executor_job(annotate, data, options, names, cleaning, docked)
         except Exception:
             _LOGGER.exception("JONR room labels unavailable")
             return

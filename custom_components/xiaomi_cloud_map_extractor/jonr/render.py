@@ -56,12 +56,20 @@ def draw(generator, data, grid, width, height):
     pen = ImageDraw.Draw(image.data)
     robot = data.vacuum_position
     robot = robot.to_img(image.dimensions) if robot and "vacuum_position" in generator._drawables else None
+    if robot and not (0 <= robot.x < image.data.width and 0 <= robot.y < image.data.height):
+        robot = None
     radius = max(4, round(generator._get_size(Size.VACUUM_RADIUS) * scale))
     stroke = max(1, round(scale))
     if data.charger and "charger" in generator._drawables:
         dock = data.charger.to_img(image.dimensions)
         x, y = dock.x, dock.y
         r = max(6, round(generator._get_size(Size.CHARGER_RADIUS) * scale))
+        if not robot and "vacuum_position" in generator._drawables:
+            # Use a display anchor only. Never feed an inferred pose into room or zone logic.
+            angle = math.radians(image.dimensions.rotation)
+            dx, dy = x-image.data.width/2, y-image.data.height/2
+            data._dock_anchor = (dx*math.cos(angle)+dy*math.sin(angle),
+                                 dy*math.cos(angle)-dx*math.sin(angle), r, radius)
         if robot and math.hypot(robot.x-x, robot.y-y) < radius+r+stroke:
             y = robot.y + (radius+r+2*stroke) * (-1 if robot.y > radius+2*r+2*stroke else 1)
             pen.line((dock.x, dock.y, x, y), fill="white", width=stroke)

@@ -41,14 +41,29 @@ def font(size):
         return ImageFont.load_default()
 
 
-def annotate(data, options, names, cleaning):
+def annotate(data, options, names, cleaning, docked=False):
     image = data.image.data.copy()
+    mask = data._jonr_mask
+    pen = ImageDraw.Draw(image)
+    if docked and getattr(data, "_dock_anchor", None):
+        dx, dy, dock_radius, radius = data._dock_anchor
+        x, y = round(image.width/2+dx), round(image.height/2+dy)
+        gap = dock_radius + radius + 3
+        for u, v in ((x,y+gap), (x,y-gap), (x+gap,y), (x-gap,y)):
+            if radius <= u < image.width-radius and radius <= v < image.height-radius:
+                box = (u-radius, v-radius, u+radius, v+radius)
+                pen.ellipse(box, fill="#172831", outline="white", width=max(1, radius//5))
+                dot = max(1, radius//3)
+                pen.ellipse((u-dot,v-dot,u+dot,v+dot), fill="white")
+                mask = mask.copy()
+                ImageDraw.Draw(mask).rectangle(
+                    (int((u-radius)*mask.width/image.width), int((v-radius)*mask.height/image.height),
+                     int((u+radius)*mask.width/image.width), int((v+radius)*mask.height/image.height)), fill=0)
+                break
     if options.get("enabled", True):
-        mask = data._jonr_mask
         sx, sy = image.width / mask.width, image.height / mask.height
         params = data.additional_parameters
         current = params.get("jonr_room") if cleaning and options.get("highlight_current_room", True) else None
-        pen = ImageDraw.Draw(image)
         for rid, (l, t, r, b) in rectangles(mask).items():
             name = names.get(rid) or params["jonr_rooms"].get(str(rid), "")
             if name == str(rid) or not options.get("show_name", True):
@@ -58,16 +73,18 @@ def annotate(data, options, names, cleaning):
                 continue
             text = f"{number} {name}".strip() or str(rid)
             x, y = round((l+r)*sx/2), round((t+b)*sy/2)
-            limit = min(96, round(options.get("font_size", 12) * max(1, image.width/430)))
+            limit = min(96, round(options.get("font_size", 9) * max(1, image.width/430)))
             for label in dict.fromkeys([text, number or text]):
-                for size in range(limit, max(7, limit//2)-1, -1):
+                for size in range(limit, max(6, limit//2)-1, -1):
                     face = font(size)
                     a, c, d, e = pen.textbbox((0, 0), label, font=face)
                     w, h = (d-a+1)//2+3, (e-c+1)//2+2
                     if 2*w+2 <= (r-l)*sx and 2*h+2 <= (b-t)*sy:
                         pen.rounded_rectangle((x-w,y-h,x+w,y+h), radius=3,
-                                              fill="#ffdb58" if rid == current else "#f7fbff")
-                        pen.text((x-(a+d)//2,y-(c+e)//2), label, font=face, fill="#102535")
+                                              fill=options.get("highlight_color", "#ffdb58") if rid == current
+                                              else options.get("background_color", "#f7fbff"))
+                        pen.text((x-(a+d)//2,y-(c+e)//2), label, font=face,
+                                 fill=options.get("color", "#102535"))
                         break
                 else:
                     continue

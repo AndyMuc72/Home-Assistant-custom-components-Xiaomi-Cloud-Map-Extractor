@@ -35,3 +35,10 @@ def test_highlight():
     assert (255, 219, 88) not in colors({}, False)
     assert (255, 219, 88) not in colors({"highlight_current_room": False}, True)
     assert colors({"enabled": False}, True) == {(0, 0, 0)}
+    assert (18, 52, 86) in colors({"background_color": "#123456", "font_size": 6}, False)
+    assert (18, 52, 86) in colors({"highlight_color": "#123456"}, True)
+    assert colors({"color": "#ff0000"}, False) != colors({}, False)
+    data._dock_anchor = (0, 0, 8, 6)
+    png = labels["annotate"](data, {"enabled": False}, {}, False, True)
+    assert Image.open(BytesIO(png)).getpixel((100, 57)) == (255, 255, 255)
+    assert colors({"enabled": False}, True) == {(0, 0, 0)}
