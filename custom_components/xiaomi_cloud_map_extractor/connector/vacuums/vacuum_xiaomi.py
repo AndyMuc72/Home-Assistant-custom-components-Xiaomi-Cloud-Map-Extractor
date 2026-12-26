@@ -1,6 +1,8 @@
 import base64
 import json
 import logging
+import math
+from ...jonr import render
 from dataclasses import dataclass
 from typing import Self, Any
 
@@ -18,8 +20,6 @@ from ..utils.exceptions import FailedConnectionException
 _LOGGER = logging.getLogger(__name__)
 OFF_UPDATES = 3
 XTL_MODEL_PREFIX = "xtl.vacuum."
-XTL_DOCK_MARKER_DISTANCE = 14
-XTL_DOCKED_DISTANCE = 8
 
 @dataclass
 class XiaomiVacuumPropertyMapping:
@@ -238,6 +238,12 @@ class XiaomiCloudVacuum(BaseXiaomiCloudVacuumV2):
         map_data.cleaned_rooms = {int(room_number) - 10 + 3 for room_number in cleaned_areas}
 
         map_data.additional_parameters["xtl_raw_vacuum_position"] = position
+        map_data.additional_parameters["jonr_bounds"] = (
+            y_offset, x_origin, y_offset + width - 1, x_origin + height - 1
+        )
+        map_data.additional_parameters["jonr_rooms"] = {
+            str(key): room.get("name") or str(key) for key, room in rooms_by_id.items()
+        }
         if (
             isinstance(position, dict)
             and (position.get("x", 0) != 0 or position.get("y", 0) != 0)
@@ -257,21 +263,11 @@ class XiaomiCloudVacuum(BaseXiaomiCloudVacuumV2):
                 x_origin,
                 y_offset,
             )
-            if map_data.vacuum_position is not None:
-                raw_distance = (
-                    (float(charger.get("x", 0)) - float(position.get("x", 0))) ** 2
-                    + (float(charger.get("y", 0)) - float(position.get("y", 0))) ** 2
-                ) ** 0.5
-                if raw_distance < XTL_DOCKED_DISTANCE:
-                    charger_point = Point(
-                        map_data.vacuum_position.x - XTL_DOCK_MARKER_DISTANCE,
-                        map_data.vacuum_position.y,
-                        charger_point.a,
-                    )
             map_data.charger = charger_point
 
         if map_data.image is not None and not map_data.image.is_empty:
-            self.map_data_parser._image_generator.draw_map(map_data)
+            map_data.path = render.trace(fields[1] if len(fields) > 1 else None, self._lz4_block_decompress)
+            render.draw(self.map_data_parser._image_generator, map_data)
 
         return map_data
 
@@ -291,9 +287,7 @@ class XiaomiCloudVacuum(BaseXiaomiCloudVacuumV2):
             angle = float(value)
         except (TypeError, ValueError):
             return 0
-        if abs(angle) > 360:
-            angle /= 100
-        return angle
+        return math.degrees(angle / 100) % 360 if math.isfinite(angle) else 0
 
     @staticmethod
     def _xtl_device_point(

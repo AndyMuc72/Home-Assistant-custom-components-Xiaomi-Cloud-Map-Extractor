@@ -70,6 +70,8 @@ class XiaomiCloudMapExtractorConnector:
         connector_config: XiaomiCloudConnectorConfig | None,
     ) -> None:
         self._config = config
+        self.map_host = config.host
+        self.map_mac = config.mac
         self._connector_config = connector_config
         self._session_creator = session_creator
         self._cloud_connector = None

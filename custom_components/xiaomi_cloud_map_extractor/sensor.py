@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import voluptuous as vol
+from homeassistant.helpers import config_validation as cv
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -27,6 +29,53 @@ from .types import XiaomiCloudMapExtractorConfigEntry
 class XiaomiCloudMapExtractorSensorEntityDescription(SensorEntityDescription):
     value_fn: Callable[[MapData], StateType]
     attributes_fn: Callable[[MapData], dict[str, Any]] = lambda _: {}
+
+
+PLATFORM_SCHEMA = cv.PLATFORM_SCHEMA.extend({vol.Required("source"): cv.entity_id})
+
+
+async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+    """Expose the MIoT or local vacuum's measurements without extra polling."""
+    source = cv.entity_id(config["source"])
+    if not source.startswith("vacuum."):
+        raise ValueError("JONR source must be a vacuum entity")
+    async_add_entities([
+        JonrMeasurement(source, label, unit, keys)
+        for label, unit, keys in (
+            ("Battery", "%", ("battery_level", "battery", "robotic_vacuum.battery")),
+            ("Clean area", "m²", ("clean_area", "robotic_vacuum.clean_area")),
+            ("Clean time", "s", ("clean_time", "robotic_vacuum.clean_time")),
+        )
+    ])
+
+
+class JonrMeasurement(SensorEntity):
+    _attr_should_poll = False
+
+    def __init__(self, source, label, unit, keys):
+        self._source = source
+        self._keys = keys
+        self._attr_name = f"JONR {label}"
+        self._attr_unique_id = f"{source}_{keys[0]}"
+        self._attr_native_unit_of_measurement = unit
+        self._attr_device_class = {"%": "battery", "s": "duration", "m²": "area"}[unit]
+
+    async def async_added_to_hass(self):
+        from homeassistant.helpers.event import async_track_state_change_event
+
+        async def changed(event):
+            self._read()
+            self.async_write_ha_state()
+
+        self.async_on_remove(async_track_state_change_event(self.hass, [self._source], changed))
+        self._read()
+
+    def _read(self):
+        state = self.hass.states.get(self._source)
+        attrs = state.attributes if state and state.state not in ("unknown", "unavailable") else {}
+        self._attr_native_value = next((attrs[k] for k in self._keys
+                                        if isinstance(attrs.get(k), (int, float))), None)
+        self._attr_available = self._attr_native_value is not None
 
 
 SENSOR_TYPES: tuple[XiaomiCloudMapExtractorSensorEntityDescription, ...] = (

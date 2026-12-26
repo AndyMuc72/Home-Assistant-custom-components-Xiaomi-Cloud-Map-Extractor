@@ -1,7 +1,10 @@
 import logging
+from datetime import timedelta
+from time import monotonic
 from typing import Self
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -29,12 +32,17 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
             connector: XiaomiCloudMapExtractorConnector,
     ) -> None:
         self.connector = connector
+        self._source = None
+        self._stop_tracking = None
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=DEFAULT_UPDATE_INTERVAL,
                          update_method=self.update_data)
 
     async def update_data(self: Self) -> XiaomiCloudMapExtractorData:
         try:
-            return await self.connector.get_data()
+            result = await self.connector.get_data()
+            if result.map_data and "jonr_bounds" in result.map_data.additional_parameters:
+                self._jonr_update(result.map_data.additional_parameters)
+            return result
         except (
                 FailedLoginException,
                 InvalidCredentialsException,
@@ -54,8 +62,45 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         self.connector.force_refresh()
         await self.async_request_refresh()
 
+    def _jonr_update(self, params):
+        host = self.connector.map_host
+        if not host:
+            return
+        self.hass.data.setdefault("xcme_jonr_maps", {})[host] = (
+            monotonic(), params["jonr_bounds"], params["jonr_rooms"]
+        )
+        if not hasattr(self, "_normal_interval"):
+            self._normal_interval = self.update_interval
+        mac = (self.connector.map_mac or "").replace(":", "").replace("-", "").lower()
+        source = self.hass.data.get("xcme_jonr_sources", {}).get(host)
+        if not source and len(mac) == 12:
+            source = f"vacuum.xtl_xm2216_{mac[-4:]}_robot_cleaner"
+        if source != self._source:
+            if self._stop_tracking:
+                self._stop_tracking()
+            self._source = source
+            self._stop_tracking = async_track_state_change_event(
+                self.hass, [source], self._activity_changed
+            ) if source else None
+        state = self.hass.states.get(source) if source else None
+        seconds = {"cleaning": 3, "returning": 3, "paused": 10, "docked": 60, "idle": 60}
+        self.update_interval = (timedelta(seconds=seconds[state.state])
+                                if state and state.state in seconds else self._normal_interval)
+
     async def set_auto_updating(self, updating: bool) -> None:
         self.connector.set_auto_updating(updating)
+
+    async def _activity_changed(self, event):
+        old = event.data.get("old_state")
+        new = event.data.get("new_state")
+        if new and (not old or old.state != new.state) and self.is_auto_updating():
+            await self.async_request_refresh()
+
+    async def async_shutdown(self):
+        if self._stop_tracking:
+            self._stop_tracking()
+            self._stop_tracking = None
+        await super().async_shutdown()
 
     def is_auto_updating(self) -> bool:
         return self.connector.is_auto_updating()
