@@ -35,6 +35,8 @@ def test_highlight():
     assert (255, 219, 88) not in colors({}, False)
     assert (255, 219, 88) not in colors({"highlight_current_room": False}, True)
     assert colors({"enabled": False}, True) == {(0, 0, 0)}
+    assert colors({"interactive": True}, True) == {(0, 0, 0)}
+    assert colors({"interactive": True}, False) == {(0, 0, 0)}
     assert (18, 52, 86) in colors({"background_color": "#123456", "font_size": 6}, False)
     assert (18, 52, 86) in colors({"highlight_color": "#123456"}, True)
     assert colors({"color": "#ff0000"}, False) != colors({}, False)

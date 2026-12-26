@@ -27,7 +27,7 @@ PLATFORM_SCHEMA = BASE_SCHEMA.extend({
     vol.Optional("room_names", default=dict): {vol.Coerce(int): cv.string},
     vol.Optional("room_labels", default=dict): {
         vol.Optional("enabled", default=True): cv.boolean,
-        vol.Optional("interactive", default=False): cv.boolean,
+        vol.Optional("interactive", default=True): cv.boolean,
         vol.Optional("show_id", default=True): cv.boolean,
         vol.Optional("show_name", default=True): cv.boolean,
         vol.Optional("font_size", default=9): vol.All(vol.Coerce(int), vol.Range(min=6, max=32)),

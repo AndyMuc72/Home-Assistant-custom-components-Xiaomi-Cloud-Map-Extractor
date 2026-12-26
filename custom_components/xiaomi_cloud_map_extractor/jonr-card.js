@@ -1,10 +1,10 @@
 class JonrRoomCard extends HTMLElement {
   connectedCallback(){
-    this.resize = new ResizeObserver(()=>this.layout());
+    this.resize = new ResizeObserver(()=>this._positionRoomLabels());
     this.resize.observe(this);
   }
   disconnectedCallback(){this.resize?.disconnect();}
-  layout(){
+  _positionRoomLabels(){
     if (!this.shadowRoot || !this.$("pins").classList.contains("all")) return;
     const map = this.$("map").getBoundingClientRect();
     if (!map.height) return;
@@ -101,7 +101,7 @@ class JonrRoomCard extends HTMLElement {
     this.$("names").onclick = () => {
       const on = this.$("pins").classList.toggle("all");
       this.$("names").setAttribute("aria-pressed", String(on));
-      if(on) this.layout();
+      if(on) this._positionRoomLabels();
       else for(const tip of root.querySelectorAll("#pins span")) tip.removeAttribute("style");
     };
     this.$("all").onclick = () => {this.ids = new Set(Object.keys(this.rooms)); this.update();};
@@ -121,7 +121,7 @@ class JonrRoomCard extends HTMLElement {
       "/api/image_proxy/"+this.cfg.image+"?token="+encodeURIComponent(b.access_token) : null);
     if (url && this.frame !== url+map.state) {
       this.frame = url+map.state;
-      img.src = (url.startsWith("/") ? hass.hassUrl(url) : url)+(url.includes("?")?"&":"?")+"v="+encodeURIComponent(map.state);
+      img.src = (url.startsWith("/") ? hass.hassUrl(url) : url)+(url.includes("?")?"&":"?")+"v=7-"+encodeURIComponent(map.state);
     }
     this.$("status").textContent = a.status_de || vac?.state || "Nicht verfügbar";
     this.$("battery").textContent = (a.battery ?? "–")+" %";
@@ -169,7 +169,7 @@ class JonrRoomCard extends HTMLElement {
         (vac.state==="cleaning" && +id===b.jonr_room?" active":"");
     }
     this.update();
-    this.layout();
+    this._positionRoomLabels();
   }
   update(){
     for (const {id,pin,item} of this.buttons || []) {

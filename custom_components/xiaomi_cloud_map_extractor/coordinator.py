@@ -67,7 +67,7 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         if not hasattr(data, "_jonr_mask"):
             return
         options, names = self.hass.data.get("xcme_jonr_labels", {}).get(
-            self.connector.map_host, ({}, {})
+            self.connector.map_host, ({"interactive": True}, {})
         )
         state = self.hass.states.get(self._source) if self._source else None
         if not state or state.state in ("unknown", "unavailable", "idle"):
