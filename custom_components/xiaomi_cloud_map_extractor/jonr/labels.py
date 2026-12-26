@@ -45,7 +45,8 @@ def annotate(data, options, names, cleaning, docked=False):
     image = data.image.data.copy()
     mask = data._jonr_mask
     pen = ImageDraw.Draw(image)
-    if options.get("interactive") and getattr(data, "_robot_anchor", None):
+    at_station = docked and getattr(data, "_dock_anchor", None)
+    if not at_station and getattr(data, "_robot_anchor", None):
         import math
         dx, dy, r, angle = data._robot_anchor
         u, v = round(image.width/2+dx), round(image.height/2+dy)
@@ -54,10 +55,10 @@ def annotate(data, options, names, cleaning, docked=False):
         v += round(.46*r*math.sin(angle))
         dot = max(1, r//3)
         pen.ellipse((u-dot,v-dot,u+dot,v+dot), fill="white")
-    elif docked and getattr(data, "_dock_anchor", None):
+    elif at_station:
         dx, dy, dock_radius, radius = data._dock_anchor
         x, y = round(image.width/2+dx), round(image.height/2+dy)
-        gap = dock_radius + radius + 3
+        gap = dock_radius + radius - max(1, min(dock_radius, radius)//4)
         for u, v in ((x,y+gap), (x,y-gap), (x+gap,y), (x-gap,y)):
             if radius <= u < image.width-radius and radius <= v < image.height-radius:
                 box = (u-radius, v-radius, u+radius, v+radius)
@@ -74,6 +75,9 @@ def annotate(data, options, names, cleaning, docked=False):
         str(k): [round(50*(l+r)/mask.width, 2), round(50*(t+b)/mask.height, 2)]
         for k, (l,t,r,b) in boxes.items()
     }
+    clean = BytesIO()
+    image.save(clean, format="PNG")
+    data._jonr_clean_png = clean.getvalue()
     if options.get("enabled", True) and not options.get("interactive"):
         sx, sy = image.width / mask.width, image.height / mask.height
         params = data.additional_parameters
@@ -103,6 +107,8 @@ def annotate(data, options, names, cleaning, docked=False):
                 else:
                     continue
                 break
+    else:
+        return data._jonr_clean_png
     output = BytesIO()
     image.save(output, format="PNG")
     return output.getvalue()

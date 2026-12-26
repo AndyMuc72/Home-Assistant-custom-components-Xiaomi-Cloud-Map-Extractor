@@ -70,15 +70,13 @@ def draw(generator, data, grid, width, height):
         dock = data.charger.to_img(image.dimensions)
         x, y = dock.x, dock.y
         r = max(6, round(generator._get_size(Size.CHARGER_RADIUS) * scale))
-        if not robot:
-            # Use a display anchor only. Never feed an inferred pose into room or zone logic.
-            angle = math.radians(image.dimensions.rotation)
-            dx, dy = x-image.data.width/2, y-image.data.height/2
-            data._dock_anchor = (dx*math.cos(angle)+dy*math.sin(angle),
-                                 dy*math.cos(angle)-dx*math.sin(angle), r, radius)
         if robot and math.hypot(robot.x-x, robot.y-y) < radius+r+stroke:
-            y = robot.y + (radius+r+2*stroke) * (-1 if robot.y > radius+2*r+2*stroke else 1)
+            y = robot.y + (radius+r-stroke) * (-1 if robot.y > radius+2*r+2*stroke else 1)
             pen.line((dock.x, dock.y, x, y), fill="white", width=stroke)
+        dx, dy = x-image.data.width/2, y-image.data.height/2
+        angle = math.radians(image.dimensions.rotation)
+        data._dock_anchor = (dx*math.cos(angle)+dy*math.sin(angle),
+                             dy*math.cos(angle)-dx*math.sin(angle), r, radius)
         pen.ellipse((x-r,y-r,x+r,y+r), fill="#171c22", outline="white", width=stroke)
         avoid.ellipse((x-r-2,y-r-2,x+r+2,y+r+2), fill=255)
         pen.polygon([(x+r*u,y+r*v) for u,v in
@@ -87,13 +85,6 @@ def draw(generator, data, grid, width, height):
     if robot and "vacuum_position" in generator._drawables:
         x, y, r = robot.x, robot.y, radius
         avoid.ellipse((x-r-2,y-r-2,x+r+2,y+r+2), fill=255)
-        pen.ellipse((x-r,y-r,x+r,y+r), fill="#102535",
-                    outline="white", width=stroke)
-        angle = -math.radians(data.vacuum_position.a or 0)
-        x += .48*r*math.cos(angle)
-        y += .48*r*math.sin(angle)
-        dot = max(2, round(.31*r))
-        pen.ellipse((x-dot,y-dot,x+dot,y+dot), fill="white", outline="black")
     layer.draw_map(data)
     rotation = image.dimensions.rotation
     mask = mask.rotate(rotation, expand=True)

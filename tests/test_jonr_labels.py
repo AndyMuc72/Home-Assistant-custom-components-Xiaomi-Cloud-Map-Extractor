@@ -42,5 +42,12 @@ def test_highlight():
     assert colors({"color": "#ff0000"}, False) != colors({}, False)
     data._dock_anchor = (0, 0, 8, 6)
     png = labels["annotate"](data, {"enabled": False}, {}, False, True)
-    assert Image.open(BytesIO(png)).getpixel((100, 57)) == (255, 255, 255)
+    assert Image.open(BytesIO(png)).getpixel((100, 53)) == (255, 255, 255)
+    data._robot_anchor = (-60, 0, 6, 0)
+    camera = labels["annotate"](data, {"interactive": False}, {}, False, True)
+    assert camera != data._jonr_clean_png
+    assert data._jonr_clean_png == png
+    moving = labels["annotate"](data, {"interactive": True}, {}, True, False)
+    assert Image.open(BytesIO(moving)).getpixel((40, 40)) != (0, 0, 0)
+    del data._robot_anchor
     assert colors({"enabled": False}, True) == {(0, 0, 0)}

@@ -43,7 +43,8 @@ class XiaomiCloudMapExtractorImageEntity(XiaomiCloudMapExtractorEntity, ImageEnt
         data = self._data()
         if data is None:
             return None
-        return data.map_image
+        # Interactive labels belong to the card, not the underlying PNG.
+        return getattr(data.map_data, "_jonr_clean_png", data.map_image)
 
     @property
     def image_last_updated(self: Self) -> datetime | None:
