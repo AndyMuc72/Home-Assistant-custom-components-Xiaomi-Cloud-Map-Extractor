@@ -1,3 +1,9 @@
+## JONR P20 Pro · Version 1.0
+
+[Anleitung, Screenshots und YAML-Beispiele](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/tree/v1.0/docs/jonr) · [JONR-Release](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases/tag/v1.0)
+
+Für den JONR bitte die oben verlinkte Anleitung verwenden. Die folgende Dokumentation stammt aus dem Originalprojekt.
+
 [![HACS Default][hacs_shield]][hacs]
 [![GitHub Latest Release][releases_shield]][latest_release]
 [![GitHub All Releases][downloads_total_shield]][releases]
