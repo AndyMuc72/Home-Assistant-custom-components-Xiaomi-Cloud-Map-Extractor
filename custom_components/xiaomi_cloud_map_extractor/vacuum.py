@@ -19,6 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .jonr.device import XtlVacuumDevice
 from .jonr.telemetry import Telemetry
+from .jonr.goto import Trip
 from .jonr.resource import schedule_resource
 
 SCAN_INTERVAL = timedelta(seconds=30)
@@ -70,6 +71,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("goto_point", {vol.Required("map_id"): cv.string,
+                        vol.Required("x"): int, vol.Required("y"): int}),
         ("clean_rooms", {
             vol.Required("room_ids"): vol.All([vol.All(int, vol.Range(min=3, max=63))],
                                                vol.Length(min=1, max=61), vol.Unique()),
@@ -111,6 +114,8 @@ class JonrVacuum(StateVacuumEntity):
         self._attr_name = name
         self._lock = asyncio.Lock()
         self._last_request = float("-inf")
+        self._trip_task = None
+        self._trip_message = None
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
@@ -140,16 +145,85 @@ class JonrVacuum(StateVacuumEntity):
             }
             info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
             self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
+            self._attr_extra_state_attributes.update(goto_supported=True, goto_message=self._trip_message,
+                                                     goto_active=self._trip_task is not None)
             if info:
                 self._attr_extra_state_attributes.update(
                     zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
                     jonr_map_id=info[4])
+
+    async def async_goto_point(self, x, y, map_id):
+        info = self._map()
+        if len(info) < 7 or info[4] != map_id or map_id in ("", "None"):
+            raise HomeAssistantError("Keine passende Live-Karte")
+        coordinator = info[6]
+        await coordinator.force_update_data()
+        async with self._lock:
+            active = self.hass.data.setdefault("xcme_goto", {})
+            if self._host in active or monotonic() - self._last_request < 15:
+                raise HomeAssistantError("Auftrag läuft bereits")
+            self._last_request = monotonic()
+            trip = Trip(self._device, (x,y), map_id)
+            active[self._host] = trip
+            self._trip_cancel = asyncio.Event()
+            self._trip_message = "GoTo: Zone wird gestartet"
+            self._trip_task = self.hass.async_create_background_task(
+                self._watch_trip(trip, coordinator), "JONR GoTo")
+        self.async_schedule_update_ha_state(True)
+
+    async def _watch_trip(self, trip, coordinator):
+        run = self.hass.async_add_executor_job
+        try:
+            async with self._lock:
+                if self._trip_cancel.is_set():
+                    return
+                await run(trip.begin, self._map())
+            self._trip_message = "GoTo: Zonenfahrt"
+            self.async_schedule_update_ha_state(True)
+            self.hass.async_create_task(coordinator.async_refresh())
+            while not self._trip_cancel.is_set():
+                try:
+                    await asyncio.wait_for(self._trip_cancel.wait(), 2)
+                    self._trip_message = "GoTo abgebrochen"
+                    break
+                except TimeoutError:
+                    pass
+                async with self._lock:
+                    info = self.hass.data["xcme_jonr_maps"].get(self._host)
+                    reason = await run(trip.check, info)
+                if reason:
+                    self._trip_message = "GoTo: " + reason
+                    break
+            else:
+                self._trip_message = "GoTo abgebrochen"
+        except ValueError as exc:
+            self._trip_message = f"GoTo: {exc}"
+        except Exception:
+            self._trip_message = "GoTo: Verbindungsfehler, Roboter prüfen"
+        finally:
+            async with self._lock:
+                try:
+                    await run(trip.finish)
+                except Exception:
+                    self._trip_message = "GoTo: Stopp oder Einstellungen nicht bestätigt, Roboter prüfen"
+                finally:
+                    self.hass.data["xcme_goto"].pop(self._host, None)
+                    self._trip_task = None
+            self.async_schedule_update_ha_state(True)
+
+    async def async_will_remove_from_hass(self):
+        if self._trip_task:
+            self._trip_cancel.set()
+            await self._trip_task
+        await super().async_will_remove_from_hass()
 
     async def async_clean_rooms(self, room_ids, mode, map_id, passes=None):
         await self._start_selection(room_ids, mode, map_id, passes)
 
     async def _start_selection(self, room_ids, mode, map_id, passes, zone=None):
         async with self._lock:
+            if self._trip_task:
+                raise HomeAssistantError("GoTo zuerst stoppen")
             info = self._map()
             if zone:
                 l, t, r, b = info[1]
@@ -200,6 +274,8 @@ class JonrVacuum(StateVacuumEntity):
 
     async def _command(self, method):
         async with self._lock:
+            if self._trip_task:
+                raise HomeAssistantError("GoTo zuerst stoppen")
             try:
                 await self.hass.async_add_executor_job(method)
             except Exception as exc:
@@ -213,6 +289,11 @@ class JonrVacuum(StateVacuumEntity):
         await self._command(self._device.pause)
 
     async def async_stop(self, **kwargs):
+        if self._trip_task:
+            self._trip_cancel.set()
+            await self._trip_task
+            if "prüfen" not in (self._trip_message or ""):
+                return
         await self._command(self._device.stop)
 
     async def async_return_to_base(self, **kwargs):

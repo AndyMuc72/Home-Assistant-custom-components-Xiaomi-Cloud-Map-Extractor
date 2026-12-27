@@ -534,12 +534,22 @@ class JonrRoomCard extends HTMLElement {
       this.$("all").hidden=this.$("list").hidden=true;
       this.$("count").textContent="GoTo";
       const script=this.cfg.goto_script;
-      const available=/^script\.[a-z0-9_]+$/.test(script) && this.h.states[script]?.state==="off";
+      const available=script ? /^script\.[a-z0-9_]+$/.test(script) && this.h.states[script]?.state==="off"
+        : this.vac?.attributes?.goto_supported;
       this.$("selection").textContent=(this.destination?this.destination.join(", "):"Ziel antippen")+
-        (available?"":script?" · Skript nicht bereit":" · goto_script fehlt");
+        (script?(available?"":" · Skript nicht bereit"):available?" · Start saugt leise in einer Zielzone.":" · Integration aktualisieren");
       this.$("start").disabled=!available || !this.destination || !this.ready || this.busy ||
         !["idle","docked"].includes(this.vac?.state);
     }
+    const active=this.vac?.attributes?.goto_active;
+    if(active){
+      this.$("start").disabled=true;
+      this.$("stop").disabled=false;
+      this.$("pause").disabled=true;
+      this.$("return_to_base").disabled=true;
+    }
+    if(this.go && !this.cfg.goto_script && this.vac?.attributes?.goto_message)
+      this.$("selection").textContent+=" · "+this.vac.attributes.goto_message;
   }
   async start(){
     if (this.$("start").disabled) return;
@@ -549,10 +559,16 @@ class JonrRoomCard extends HTMLElement {
     try {
       if(this.go){
         const [x,y]=this.destination;
-        await this.h.callService("script",this.cfg.goto_script.slice(7),{
-          x,y,map_id:this.mapId,vacuum_entity:this.cfg.entity
-        });
-        this.destination=null;
+        if(this.cfg.goto_script){
+          await this.h.callService("script",this.cfg.goto_script.slice(7),{
+            x,y,map_id:this.mapId,vacuum_entity:this.cfg.entity
+          });
+          this.destination=null;
+        }else{
+          await this.h.callService("xiaomi_cloud_map_extractor","goto_point",{
+            x,y,map_id:this.mapId,entity_id:this.cfg.entity
+          });
+        }
       }else await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
         entity_id:this.cfg.entity, map_id:this.mapId, passes:Number(this.$("passes").value),
         ...(this.zoning?this._zone():{room_ids:[...this.ids].map(Number)}),
