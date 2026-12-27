@@ -75,9 +75,15 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
                                                vol.Length(min=1, max=61), vol.Unique()),
             vol.Required("mode"): vol.In(["sweep", "mop", "both", "sweep_then_mop"]),
             vol.Required("map_id"): cv.string,
+            vol.Optional("passes"): vol.In([1, 2]),
         }),
         ("clean_room", {vol.Required("room_id"): vol.All(vol.Coerce(int), vol.Range(min=1))}),
-        ("clean_zone", {vol.Required(key): vol.Coerce(int) for key in ("x1","y1","x2","y2")}),
+        ("clean_zone", {
+            **{vol.Required(key): vol.Coerce(int) for key in ("x1","y1","x2","y2")},
+            vol.Optional("map_id"): cv.string,
+            vol.Optional("mode"): vol.In(["sweep", "mop", "both", "sweep_then_mop"]),
+            vol.Optional("passes"): vol.In([1, 2]),
+        }),
         ("set_water_level", {vol.Required("level"): vol.In(list(device.core.water_levels))}),
     ):
         if not hass.services.has_service(DOMAIN, action):
@@ -139,17 +145,26 @@ class JonrVacuum(StateVacuumEntity):
                     zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
                     jonr_map_id=info[4])
 
-    async def async_clean_rooms(self, room_ids, mode, map_id):
+    async def async_clean_rooms(self, room_ids, mode, map_id, passes=None):
+        await self._start_selection(room_ids, mode, map_id, passes)
+
+    async def _start_selection(self, room_ids, mode, map_id, passes, zone=None):
         async with self._lock:
             info = self._map()
-            if (not room_ids or len(set(room_ids)) != len(room_ids) or map_id != info[4]
-                    or any(str(i) not in info[2] for i in room_ids)):
+            if zone:
+                l, t, r, b = info[1]
+                x1, y1, x2, y2 = zone
+                if map_id != info[4] or not (l <= x1 < x2 <= r and t <= y1 < y2 <= b):
+                    raise HomeAssistantError("Karte oder Zone nicht mehr gültig")
+            elif (not room_ids or len(set(room_ids)) != len(room_ids) or map_id != info[4]
+                  or any(str(i) not in info[2] for i in room_ids)):
                 raise HomeAssistantError("Karte oder Raumauswahl nicht mehr gültig")
             if monotonic() - self._last_request < 15:
                 raise HomeAssistantError("Bitte auf die Rückmeldung des Roboters warten")
             self._last_request = monotonic()
             try:
-                await self.hass.async_add_executor_job(self._device.start_rooms, room_ids, mode)
+                await self.hass.async_add_executor_job(
+                    partial(self._device.start_rooms, room_ids, mode, passes, zone=zone))
             except Exception as exc:
                 raise HomeAssistantError(f"JONR: {exc}") from exc
         self.async_schedule_update_ha_state(True)
@@ -165,7 +180,11 @@ class JonrVacuum(StateVacuumEntity):
             raise HomeAssistantError("Unknown room_id")
         await self._command(partial(self._device.clean_segments, [room_id]))
 
-    async def async_clean_zone(self, x1, y1, x2, y2):
+    async def async_clean_zone(self, x1, y1, x2, y2, map_id=None, mode=None, passes=None):
+        if any(value is not None for value in (map_id, mode, passes)):
+            if not mode or not map_id:
+                raise HomeAssistantError("Modus und Karten-ID erforderlich")
+            return await self._start_selection([], mode, map_id, passes, (x1,y1,x2,y2))
         left, top, right, bottom = self._map()[1]
         if not (left <= x1 < x2 <= right and top <= y1 < y2 <= bottom):
             raise HomeAssistantError("Invalid zone: check zone_bounds")

@@ -823,8 +823,8 @@ class XtlVacuumDevice:
             raise ValueError(f"{self.model} has no consumable-reset capability")
         self._action(cons.reset_action, [ctype])
 
-    def start_rooms(self, room_ids, mode):
-        if not room_ids or mode not in ("sweep", "mop", "both", "sweep_then_mop"):
+    def start_rooms(self, room_ids, mode, passes=None, *, zone=None):
+        if bool(room_ids) == bool(zone) or mode not in ("sweep", "mop", "both", "sweep_then_mop"):
             raise ValueError("Ungültige Auswahl")
         core = self.core
         def read_mode():
@@ -842,7 +842,12 @@ class XtlVacuumDevice:
                     break
             else:
                 raise ValueError("Reinigungsmodus nicht bestätigt")
-        self.clean_segments(room_ids)
+        if passes is not None:
+            self.set_count({1: "once", 2: "twice"}[passes])
+        if zone:
+            self.start_zone_clean([zone])
+        else:
+            self.clean_segments(room_ids)
 
     def clean_segments(self, room_ids: list[int | str]) -> None:
         cap = self.profile.room_clean

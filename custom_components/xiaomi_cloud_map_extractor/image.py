@@ -62,6 +62,7 @@ class XiaomiCloudMapExtractorImageEntity(XiaomiCloudMapExtractorEntity, ImageEnt
             if hasattr(map_data, "_jonr_points"):
                 attrs["trace_points"] = map_data.path.point_length if map_data.path else 0
                 attrs["room_points"] = map_data._jonr_points
+                attrs["zone_frame"] = getattr(map_data, "_jonr_zone_frame", None)
                 attrs["jonr_control"] = self.hass.data.get("xcme_jonr_local", {}).get(
                     self.coordinator.connector.map_host
                 )

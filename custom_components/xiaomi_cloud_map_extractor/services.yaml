@@ -19,6 +19,9 @@ clean_rooms:
       required: true
       selector:
         object: {}
+    passes: &passes
+      selector:
+        number: {min: 1, max: 2, step: 1}
     map_id:
       required: true
       selector:
@@ -40,6 +43,14 @@ clean_zone:
     y1: *coord
     x2: *coord
     y2: *coord
+    passes: *passes
+    map_id:
+      selector:
+        text: {}
+    mode:
+      selector:
+        select:
+          options: [sweep, mop, both, sweep_then_mop]
 set_water_level:
   name: JONR Wassermenge
   description: Stellt die Wassermenge ein.

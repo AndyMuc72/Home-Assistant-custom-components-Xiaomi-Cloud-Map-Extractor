@@ -44,6 +44,8 @@ class JonrRoomCard extends HTMLElement {
   setConfig(config) {
     this.cfg = {entity:"vacuum.jonr_p20_pro", image:"image.jonr_p20_pro_live_map", ...config};
     this.ids = new Set();
+    this.points=[];
+    this.vac=this.map=null;
     this.signature = null;
     if (this.shadowRoot) return;
     const root = this.attachShadow({mode:"open"});
@@ -62,7 +64,15 @@ class JonrRoomCard extends HTMLElement {
         button:focus-visible,select:focus-visible{outline:3px solid #faaf34}
         button:disabled{opacity:.5;cursor:default}
         button[aria-pressed=true],#start{background:#007762;color:white;border-color:#007762}
-        #pins button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;
+        #view{position:relative;overflow:hidden}
+        #zoom{position:absolute;right:5px;bottom:5px}
+        #zoom,#tools{display:flex;background:#b9e8ff;color:#113347;border-radius:22px;width:max-content}
+        #tools{margin:0 auto 10px}
+        #zoom button,#tools button{background:transparent;border:none;width:40px;padding:0}
+        #box{position:absolute;pointer-events:none;border:2px solid white;box-sizing:border-box;background:#00ffc746;outline:1px solid #134355}
+        #passes{flex:0 0 62px}
+        [hidden]{display:none!important}
+        #pins button{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse,1));border-radius:50%;
           background:#172d40;color:white;border:1.5px solid white;padding:0;width:25px;height:25px;
           min-height:0;font-size:12px;font-weight:600;box-shadow:0 1px 3px #0005}
         #pins button.active{border-color:#ffce55;box-shadow:0 0 0 2px #ffce55}
@@ -92,22 +102,60 @@ class JonrRoomCard extends HTMLElement {
         <header><div><strong>Robby</strong><small id="status"></small></div>
           <button id="names" aria-pressed="false"><ha-icon icon="mdi:tag-text-outline"></ha-icon> Namen</button>
         </header>
-        <div id="map"><img alt="Live-Karte"><div id="pins"></div></div>
+        <div id="view"><div id="map"><img draggable="false" alt="Live-Karte"><div id="pins"></div><div id="box" hidden></div></div><div id="zoom"></div></div>
         <div id="stats"><div><small>Akku</small><b id="battery"></b></div>
           <div><small>Fläche</small><b id="area"></b></div><div><small>Dauer</small><b id="time"></b></div></div>
         <section>
-          <div class="row"><strong id="count"></strong>
+          <div class="row"><button id="zone">Zone</button><strong id="count"></strong>
             <button id="all">Alle</button><button id="clear" title="Auswahl löschen" aria-label="Auswahl löschen"><ha-icon icon="mdi:close"></ha-icon></button></div>
           <div id="selection"></div>
-          <details><summary>Raumliste</summary><div id="rooms"></div></details>
+          <details id="list"><summary>Raumliste</summary><div id="rooms"></div></details>
           <div id="msg" role="status"></div>
         </section>
         <footer><select id="mode" aria-label="Reinigungsmodus">
           <option value="sweep">Saugen</option><option value="mop">Wischen</option>
           <option value="both">Saugen &amp; Wischen</option>
           <option value="sweep_then_mop">Erst saugen, dann wischen</option>
-        </select><button id="start" disabled><ha-icon icon="mdi:play"></ha-icon> Start</button></footer>
+        </select><select id="passes" aria-label="Durchgänge"><option value="1">1×</option><option value="2">2×</option></select>
+        <button id="start" disabled><ha-icon icon="mdi:play"></ha-icon> Start</button></footer>
+        <div id="tools"></div>
+        <footer><select id="fan" aria-label="Saugleistung"></select>
+        <select id="water" aria-label="Wasser"><option value="low">Wasser: Niedrig</option><option value="mid">Wasser: Mittel</option><option value="high">Wasser: Hoch</option></select></footer>
       </ha-card>`;
+    const icon=(parent,id,title,symbol,action)=>{
+      const btn=document.createElement("button");
+      btn.id=id; btn.title=title; btn.setAttribute("aria-label",title);
+      btn.innerHTML='<ha-icon icon="mdi:'+symbol+'"></ha-icon>';
+      btn.onclick=action;
+      this.$(parent).append(btn);
+    };
+    let zoom=1;
+    for(const [id,title,symbol,step] of [["reset","Gesamtansicht","image-filter-center-focus",0],
+        ["minus","Verkleinern","magnify-minus",-.25],["plus","Vergrößern","magnify-plus",.25]]){
+      icon("zoom",id,title,symbol,()=>{
+        zoom=step?Math.min(3,Math.max(1,zoom+step)):1;
+        this.$("map").style.transform="scale("+zoom+")";
+        this.$("pins").style.setProperty("--inverse",1/zoom);
+        this._positionRoomLabels();
+      });
+    }
+    for(const [id,title,symbol] of [["resume","Fortsetzen","play"],["pause","Pause","pause"],
+        ["stop","Stopp","stop"],["return_to_base","Zur Station","home-import-outline"]]){
+      icon("tools",id,title,symbol,()=>this._send("vacuum",id==="resume"?"start":id));
+    }
+    this.$("fan").onchange=e=>this._send("vacuum","set_fan_speed",{fan_speed:e.target.value});
+    this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
+    this.$("zone").onclick=()=>{
+      this.zoning=!this.zoning;
+      this.$("clear").click();
+    };
+    this.$("map").onclick=e=>{
+      if(!this.zoning || this.busy || !this.geometry)return;
+      const r=this.$("map").getBoundingClientRect();
+      if(this.points.length===2)this.points=[];
+      this.points.push([(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]);
+      this.update();
+    };
     this.$("names").onclick = () => {
       const on = this.$("pins").classList.toggle("all");
       this.$("names").setAttribute("aria-pressed", String(on));
@@ -115,10 +163,25 @@ class JonrRoomCard extends HTMLElement {
       else for(const tip of root.querySelectorAll("#pins span")) tip.removeAttribute("style");
     };
     this.$("all").onclick = () => {this.ids = new Set(Object.keys(this.rooms)); this.update();};
-    this.$("clear").onclick = () => {this.ids.clear(); this.update();};
+    this.$("clear").onclick = () => {this.ids.clear(); this.points=[]; this.update();};
     this.$("start").onclick = () => this.start();
   }
   getCardSize(){return 12;}
+  async _send(domain,action,args={}){
+    this.$("msg").textContent="";
+    try {await this.h.callService(domain,action,{entity_id:this.cfg.entity,...args});}
+    catch(e){this.$("msg").textContent=e.message || "Befehl fehlgeschlagen";}
+  }
+  _zone(){
+    if(this.points.length!==2 || !this.geometry)return null;
+    const [left,top,w,h,angle]=this.geometry;
+    const [[a,b],[c,d]]=this.points.map(([x,y])=>{
+      const [u,v]=[[x,y],[1-y,x],[1-x,1-y],[y,1-x]][angle/90];
+      return [left+Math.round(u*(w-1)),top+Math.round(v*(h-1))];
+    });
+    return a===c || b===d ? null :
+      {x1:Math.min(a,c),y1:Math.min(b,d),x2:Math.max(a,c),y2:Math.max(b,d)};
+  }
   set hass(hass) {
     this.h = hass;
     if (!this.cfg) return;
@@ -126,6 +189,14 @@ class JonrRoomCard extends HTMLElement {
     if (vac === this.vac && map === this.map) return;
     this.vac = vac; this.map = map;
     const a = vac?.attributes || {}, b = map?.attributes || {};
+    const speeds=a.fan_speed_list || [];
+    if(speeds.length)this.$("fan").replaceChildren(...speeds.map(s=>new Option("Saugen: "+s,s)));
+    this.$("fan").value=a.fan_speed || "";
+    this.$("fan").disabled=!speeds.length;
+    this.$("water").value=["low","mid","high"][a.water_level_raw] || "";
+    const frame=b.zone_frame;
+    this.geometry=Array.isArray(frame) && frame.length===5 && frame.every(Number.isInteger)
+      && [0,90,180,270].includes(frame[4]) ? frame : null;
     const img = this.shadowRoot.querySelector("img");
     const url = b.entity_picture || (b.access_token ?
       "/api/image_proxy/"+this.cfg.image+"?token="+encodeURIComponent(b.access_token) : null);
@@ -143,9 +214,10 @@ class JonrRoomCard extends HTMLElement {
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
     this.rooms = Object.fromEntries(Object.entries(a.room_ids || {}).filter(([id]) =>
       Object.hasOwn(b.rooms || {},id) && Number.isInteger(+id) && +id>=3 && +id<=63));
-    const signature = JSON.stringify([this.cfg.entity,this.mapId,this.rooms]);
+    const signature = JSON.stringify([this.cfg.entity,this.mapId,this.rooms,this.geometry]);
     if (signature !== this.signature) {
       this.signature = signature;
+      this.points=[];
       this.ids.clear();
       this.$("rooms").replaceChildren();
       this.$("pins").replaceChildren();
@@ -189,8 +261,29 @@ class JonrRoomCard extends HTMLElement {
     this.$("count").textContent = this.ids.size+" / "+Object.keys(this.rooms).length+" Räume";
     this.$("selection").textContent = !this.ready ? "Warte auf passende Live-Karte …" :
       [...this.ids].map(id=>this.rooms[id]).join(" → ");
-    for (const id of ["clear","all","mode"]) this.$(id).disabled = !!this.busy;
-    this.$("start").disabled = !!this.busy || !this.ready || !this.ids.size ||
+    const zone=!!this.zoning;
+    this.$("zone").setAttribute?.("aria-pressed",String(zone));
+    this.$("zone").disabled=!!this.busy || (!zone && !this.geometry);
+    for(const id of ["pins","names","all","list"])this.$(id).hidden=zone;
+    const box=this.$("box");
+    box.hidden=!zone || !this.points.length;
+    if(zone){
+      this.$("count").textContent="Zone";
+      this.$("selection").textContent=["Erste Ecke","Zweite Ecke",this._zone()?"Zone markiert":"Zone zu klein"][this.points.length];
+      if(this.points.length){
+        const [[x,y],[u,v]=[x,y]]=this.points;
+        Object.assign(box.style,{left:Math.min(x,u)*100+"%",top:Math.min(y,v)*100+"%",
+          width:Math.abs(x-u)*100+"%",height:Math.abs(y-v)*100+"%"});
+      }
+    }
+    const state=this.vac?.state;
+    this.$("resume").hidden=state!=="paused";
+    this.$("pause").hidden=state==="paused";
+    this.$("pause").disabled=state!=="cleaning";
+    this.$("stop").disabled=!["cleaning","paused","returning"].includes(state);
+    this.$("return_to_base").disabled=!["cleaning","idle","paused"].includes(state);
+    for (const id of ["clear","all","mode","passes"]) this.$(id).disabled = !!this.busy;
+    this.$("start").disabled = !!this.busy || !this.ready || !(zone?this._zone():this.ids.size) ||
       !["idle","docked"].includes(this.vac?.state);
   }
   async start(){
@@ -198,11 +291,13 @@ class JonrRoomCard extends HTMLElement {
     this.busy=true; this.update();
     this.$("msg").textContent="Auftrag wird übermittelt …";
     try {
-      await this.h.callService("xiaomi_cloud_map_extractor","clean_rooms",{
-        entity_id:this.cfg.entity, map_id:this.mapId, room_ids:[...this.ids].map(Number),
+      await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
+        entity_id:this.cfg.entity, map_id:this.mapId, passes:Number(this.$("passes").value),
+        ...(this.zoning?this._zone():{room_ids:[...this.ids].map(Number)}),
         mode:this.$("mode").value
       });
       this.ids.clear();
+      this.points=[];
       this.$("msg").textContent="Auftrag übermittelt";
     } catch (e) {
       this.$("msg").textContent=e.message || "Auftrag fehlgeschlagen";

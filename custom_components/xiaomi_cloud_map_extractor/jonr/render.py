@@ -87,6 +87,12 @@ def draw(generator, data, grid, width, height):
         avoid.ellipse((x-r-2,y-r-2,x+r+2,y+r+2), fill=255)
     layer.draw_map(data)
     rotation = image.dimensions.rotation
+    bounds = data.additional_parameters.get("jonr_bounds")
+    if bounds and rotation % 90 == 0:
+        data._jonr_zone_frame = [
+            bounds[0] + int(trim.left*width/100), bounds[1] + int(trim.top*height/100),
+            *mask.size, rotation % 360,
+        ]
     mask = mask.rotate(rotation, expand=True)
     blocked = blocked.rotate(rotation, expand=True).resize(mask.size, Image.Resampling.BOX)
     mask.paste(0, mask=blocked.point(lambda v: 255 if v else 0))
@@ -103,5 +109,5 @@ def draw_trace(image, data):
         points = [p.to_img(dims) for p in segment]
         if len(points) > 1:
             pen.line([(round(p.x), round(p.y)) for p in points],
-                     fill=135, width=width, joint="curve")
+                     fill=95, width=width, joint="curve")
     image.paste("white", (0, 0, *image.size), opacity)
