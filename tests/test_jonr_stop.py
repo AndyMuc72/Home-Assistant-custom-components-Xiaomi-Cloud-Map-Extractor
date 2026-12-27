@@ -6,6 +6,26 @@ stop = runpy.run_path(str(Path(__file__).parents[1] /
     "custom_components/xiaomi_cloud_map_extractor/jonr/stop.py"))["stop_actions"]
 
 
+def test_start_station():
+    start = runpy.run_path(str(Path(__file__).parents[1] /
+        "custom_components/xiaomi_cloud_map_extractor/jonr/stop.py"))["start_cycle"]
+    device = Mock()
+    c = device.core
+    data = {c.status: 13, c.robot_status: "ChargeAsleep", c.fault: 0, c.station_error: 0}
+    device._batch_get.return_value = data
+    for key, action in [("empty", call.xtl_collect_dust()), ("dry", call.xtl_dry_mop()),
+                        ("wash", call.xtl_wash_mop())]:
+        start(device, key)
+        assert device.method_calls[-1] == action
+    for raw, station in [(18, "HotDry"), (7, "Charging"), (13, "WashMop")]:
+        data.update({c.status: raw, c.robot_status: station})
+        try:
+            start(device, "wash")
+        except ValueError:
+            continue
+        raise AssertionError(station)
+
+
 def test_stop():
     for raw, cycle, expected in [
         (18, "HotDry", [call.xtl_stop_dry_mop()]),

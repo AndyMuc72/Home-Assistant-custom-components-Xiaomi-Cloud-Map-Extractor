@@ -20,7 +20,8 @@ from homeassistant.exceptions import HomeAssistantError
 from .jonr.device import XtlVacuumDevice
 from .jonr.telemetry import Telemetry
 from .jonr.goto import Trip
-from .jonr.stop import stop_actions
+from .jonr.stop import stop_actions, start_cycle
+from .jonr.spec.profiles.xtl import xtl_dnd_label, xtl_dnd_merged, xtl_parse_dnd
 from .jonr.settings import SETTINGS, read_settings, setting_command
 from .jonr.resource import schedule_resource
 
@@ -73,6 +74,9 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("start_station", {vol.Required("cycle"): vol.In(["empty", "dry", "wash"])}),
+        ("set_quiet_hours", {vol.Required(k): vol.Match(r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+                             for k in ("start", "end")}),
         ("configure_robot", {vol.Required("setting"): vol.In(list(SETTINGS)),
                              vol.Required("value"): vol.Coerce(str)}),
         ("goto_point", {vol.Required("map_id"): cv.string,
@@ -119,6 +123,7 @@ class JonrVacuum(StateVacuumEntity):
         self._lock = asyncio.Lock()
         self._last_request = float("-inf")
         self._trip_task = None
+        self._dnd = None
         self._trip_message = None
 
     async def async_added_to_hass(self):
@@ -150,6 +155,8 @@ class JonrVacuum(StateVacuumEntity):
             info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
             self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
             self._attr_extra_state_attributes["jonr_settings"] = read_settings(status, self._device.core)
+            self._dnd = xtl_parse_dnd(status.disturb_time_raw)
+            self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
             self._attr_extra_state_attributes.update(goto_supported=True, goto_message=self._trip_message,
                                                      goto_active=self._trip_task is not None)
             if info:
@@ -162,7 +169,10 @@ class JonrVacuum(StateVacuumEntity):
         if len(info) < 7 or info[4] != map_id or map_id in ("", "None"):
             raise HomeAssistantError("Keine passende Live-Karte")
         coordinator = info[6]
-        await coordinator.force_update_data()
+        coordinator.connector.force_refresh()
+        await coordinator.async_refresh()
+        if not coordinator.last_update_success:
+            raise HomeAssistantError("Live-Karte konnte nicht aktualisiert werden")
         async with self._lock:
             active = self.hass.data.setdefault("xcme_goto", {})
             if self._host in active or monotonic() - self._last_request < 15:
@@ -185,7 +195,7 @@ class JonrVacuum(StateVacuumEntity):
                 await run(trip.begin, self._map())
             self._trip_message = "GoTo: Zonenfahrt"
             self.async_schedule_update_ha_state(True)
-            self.hass.async_create_task(coordinator.async_refresh())
+            refresh = self.hass.async_create_task(coordinator.async_refresh())
             while not self._trip_cancel.is_set():
                 try:
                     await asyncio.wait_for(self._trip_cancel.wait(), 2)
@@ -195,6 +205,8 @@ class JonrVacuum(StateVacuumEntity):
                     pass
                 async with self._lock:
                     info = self.hass.data["xcme_jonr_maps"].get(self._host)
+                    if info and monotonic() - info[0] > 5 and refresh.done():
+                        refresh = self.hass.async_create_task(coordinator.async_refresh())
                     reason = await run(trip.check, info)
                 if reason:
                     self._trip_message = "GoTo: " + reason
@@ -268,6 +280,17 @@ class JonrVacuum(StateVacuumEntity):
         if not (left <= x1 < x2 <= right and top <= y1 < y2 <= bottom):
             raise HomeAssistantError("Invalid zone: check zone_bounds")
         await self._command(partial(self._device.start_zone_clean, [(x1,y1,x2,y2)]))
+
+    async def async_start_station(self, cycle):
+        await self._command(partial(start_cycle, self._device, cycle))
+
+    async def async_set_quiet_hours(self, start, end):
+        if start == end or not xtl_dnd_label(self._dnd):
+            raise HomeAssistantError("Ruhezeit fehlt oder Anfang und Ende sind gleich")
+        sh, sm = map(int, start.split(":"))
+        eh, em = map(int, end.split(":"))
+        payload = xtl_dnd_merged(self._dnd, start_hour=sh, start_min=sm, end_hour=eh, end_min=em)
+        await self._command(partial(self._device.xtl_send_dnd_time, [payload]))
 
     async def async_configure_robot(self, setting, value):
         try:

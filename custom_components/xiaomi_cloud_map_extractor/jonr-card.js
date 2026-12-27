@@ -78,6 +78,14 @@ class JonrRoomCard extends HTMLElement {
         #tools{margin:auto;padding:0 4px;max-width:100%;box-sizing:border-box}
         #tools button{min-width:0}
         #prefs{padding:10px 14px;border-top:1px solid var(--divider-color)}
+        #cycles,#quiet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+        #cycles button,#quiet button{padding:5px 1px;font-size:12px}
+        #cycles ha-icon{display:block;margin:auto auto 3px}
+        #quiet{align-items:end;grid-template-columns:1fr 1fr 38px}
+        #prefs #quiet label{display:grid;gap:2px;min-width:0;color:var(--secondary-text-color)}
+        #quiet input{box-sizing:border-box;width:100%;min-width:0;height:40px;font:inherit;color:inherit;background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:6px}
+        #prefs p{font-size:13px;margin:4px 0}
+        #prefs p:empty{display:none}
         #prefs h3{margin:10px 0 4px;font-size:15px}
         #prefs label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:13px}
         #prefs select{flex:0 0 47%;font-size:13px;padding:4px;min-height:34px}
@@ -308,6 +316,15 @@ class JonrRoomCard extends HTMLElement {
       };
     };
     heading("Station");
+    const cycles=document.createElement("div");
+    cycles.id="cycles";
+    panel.append(cycles);
+    for(const [key,name,symbol] of [["empty","Entleeren","delete-empty-outline"],
+      ["dry","Trocknen","weather-windy"],["wash","Waschen","washing-machine"]]){
+      icon("cycles","cycle-"+key,name,symbol,()=>this._preferenceAction("start_station",{cycle:key},"cycleMsg"));
+      this.$("cycle-"+key).append(name);
+    }
+    cycles.insertAdjacentHTML("afterend",'<p id="cycleMsg" role="status"></p>');
     row("mop_wash_freq","Waschintervall",{5:"5 min",10:"10 min",15:"15 min"});
     row("auto_drying","Automatisch trocknen");
     row("drying_time","Trockenzeit",{120:"2 Stunden",180:"3 Stunden",240:"4 Stunden"});
@@ -317,6 +334,24 @@ class JonrRoomCard extends HTMLElement {
     row("mop_augment","Wischen bis zum Rand");
     row("break_point","Reinigung fortsetzen");
     row("disturb","Nicht stören");
+    panel.insertAdjacentHTML("beforeend",`
+      <div id="quiet">
+        <label>Von<input id="quietFrom" type="time" required></label>
+        <label>Bis<input id="quietTo" type="time" required></label>
+      </div><p id="quietMsg" role="status"></p>`);
+    icon("quiet","saveQuiet","Ruhezeit speichern","check",()=>{
+      const start=this.$("quietFrom").value,end=this.$("quietTo").value;
+      if(!start || !end || start===end){
+        this.$("quietMsg").textContent="Bitte unterschiedliche Uhrzeiten wählen.";
+        return;
+      }
+      this._preferenceAction("set_quiet_hours",{start,end},"quietMsg");
+    });
+    this.$("quiet").oninput=()=>{
+      this.quietDirty=true;
+      this.$("quietMsg").textContent="";
+      this.$("saveQuiet").disabled=false;
+    };
     row("child_lock","Kindersicherung");
     row("voice_language","Stimme",{german:"Deutsch",english:"Englisch",chinese:"Chinesisch",chinese_tw:"Chinesisch (TW)",russian:"Russisch",italian:"Italienisch",french:"Französisch",polish:"Polnisch",spanish:"Spanisch",korean:"Koreanisch",vietnamese:"Vietnamesisch"});
     row("volume","Lautstärke");
@@ -328,9 +363,38 @@ class JonrRoomCard extends HTMLElement {
     const ft=this.unit==="ft2";
     this.$("area").textContent=(area==null?"–":ft?Math.round(area*10.76391*10)/10:area)+(ft?" ft²":" m²");
   }
+  async _preferenceAction(service,data,id){
+    if(this.saving)return;
+    this.saving=true;
+    this._syncPreferences();
+    this.$(id).textContent="Wird gesendet …";
+    try{
+      await this.h.callService("xiaomi_cloud_map_extractor",service,{entity_id:this.cfg.entity,...data});
+      if(service==="set_quiet_hours"){
+        this.pendingHours=data.start+" - "+data.end;
+        this.quietDirty=false;
+      }
+      this.$(id).textContent="Befehl gesendet";
+    }catch(e){this.$(id).textContent=e.message || "Befehl fehlgeschlagen";}
+    finally{this.saving=false;this._syncPreferences();}
+  }
   _syncPreferences(){
     if(!this.inputs || this.$("prefs").hidden)return;
     const a=this.vac?.attributes || {};
+    const busy=!!this.saving || !!a.goto_active || !this.vac || ["unknown","unavailable"].includes(this.vac.state);
+    const docked=this.vac?.state==="docked" && [9,13].includes(Number(a.raw_status))
+      && ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw);
+    for(const button of this.$("cycles").children)button.disabled=busy || !docked;
+    if(this.pendingHours===a.quiet_hours){
+      this.pendingHours=null;
+      this.$("quietMsg").textContent="Ruhezeit gespeichert";
+    }
+    const hours=(this.pendingHours || a.quiet_hours || "").split(" - ");
+    for(const [i,key] of ["quietFrom","quietTo"].entries()){
+      this.$(key).disabled=busy || !a.quiet_hours;
+      if(!this.quietDirty)this.$(key).value=hours[i] || "";
+    }
+    this.$("saveQuiet").disabled=busy || !a.quiet_hours || !this.quietDirty;
     for(const [key,input] of this.inputs){
       if(key==="unit"){input.value=this.unit || "m2";continue;}
       const value=a.jonr_settings?.[key];

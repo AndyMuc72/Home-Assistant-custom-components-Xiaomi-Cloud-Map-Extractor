@@ -12,18 +12,20 @@ def code(value):
 
 
 def distance(info, target, map_id, now):
-    if not info or info[4] != map_id or now - info[0] > 15:
-        return None
+    if not info or info[4] != map_id:
+        raise ValueError("Karte gewechselt")
+    if now - info[0] > 15:
+        raise ValueError(f"Letzte Karte vor {int(now-info[0])} s, keine frische Position")
     pos = info[5]
     if not isinstance(pos, dict):
-        return None
+        raise ValueError("Xiaomi liefert keine Position")
     try:
         x, y = float(pos["x"]), float(pos["y"])
     except (KeyError, TypeError, ValueError):
-        return None
+        raise ValueError("Positionskoordinaten fehlen") from None
     l, t, r, b = info[1]
     if not (l <= x <= r and t-1 <= y <= b) or (x == y == 0):
-        return None
+        raise ValueError("Position außerhalb der Karte oder ungültig")
     return math.dist((x, y), target)
 
 
@@ -64,8 +66,8 @@ class Trip:
     def begin(self, info):
         c = self.device.core
         d = distance(info, self.target, self.map_id, time.monotonic())
-        if d is None or d <= 6:
-            raise ValueError("Keine aktuelle Position oder Ziel bereits erreicht")
+        if d <= 6:
+            raise ValueError("Ziel bereits erreicht")
         x, y = self.target
         l, t, r, b = info[1]
         # 12 grid cells = 60 cm. Never extend the rectangle beyond the map.
@@ -116,9 +118,10 @@ class Trip:
             return "Gerätefehler"
         if not info or info[4] != self.map_id:
             return "Karte gewechselt"
-        d = distance(info, self.target, self.map_id, time.monotonic())
-        if d is None:
-            return "Position fehlt oder veraltet"
+        try:
+            d = distance(info, self.target, self.map_id, time.monotonic())
+        except ValueError as exc:
+            return str(exc)
         if self.seen and info[0] > self.started and d <= 6:
             return "Zielbereich erreicht"
         return None

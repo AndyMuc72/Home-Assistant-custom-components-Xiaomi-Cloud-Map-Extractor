@@ -1,6 +1,19 @@
 """Stop robot work and the current station cycle without changing presets."""
 
 
+def start_cycle(device, cycle):
+    c = device.core
+    data = device._batch_get([c.status, c.robot_status, c.fault, c.station_error])
+    if str(data.get(c.status)) not in ("9", "13") or data.get(c.robot_status) not in (
+        "Charging", "Charged", "ChargeAsleep"
+    ):
+        raise ValueError("Roboter nicht angedockt oder Station beschäftigt")
+    if any(str(data.get(p)) != "0" for p in (c.fault, c.station_error)):
+        raise ValueError("Gerätefehler oder Stationsstatus fehlt")
+    actions = {"empty": device.xtl_collect_dust, "dry": device.xtl_dry_mop, "wash": device.xtl_wash_mop}
+    actions[cycle]()
+
+
 def stop_actions(device, stop_robot=True):
     core = device.core
     try:

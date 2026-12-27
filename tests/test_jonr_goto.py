@@ -68,7 +68,8 @@ def test_goto():
             trip.started -= 1
             assert trip.check(frame(34)) == "Zielbereich erreicht"
         if reason == "stale":
-            assert trip.check((0,*frame()[1:])) == "Position fehlt oder veraltet"
+            assert "keine frische Position" in trip.check((monotonic()-16,*frame()[1:]))
+            assert trip.check((*frame()[:5],None)) == "Xiaomi liefert keine Position"
         if reason == "timeout":
             trip.started -= 301
             assert trip.check(frame()) == "Zeitlimit erreicht"
