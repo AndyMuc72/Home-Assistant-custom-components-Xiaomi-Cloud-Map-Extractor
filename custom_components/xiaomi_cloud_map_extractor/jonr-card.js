@@ -55,7 +55,13 @@ class JonrRoomCard extends HTMLElement {
         ha-card{display:block;overflow:hidden;letter-spacing:0;font:14px/1.35 Roboto,Arial,sans-serif}
         header,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         header,footer{padding:12px 14px}
-        header{justify-content:space-between}
+        header{padding:0 6px 0 12px;flex-wrap:nowrap;height:36px}
+        header strong{font-size:14px}
+        #status{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        #status:before{content:"·";margin-right:8px}
+        header #names{margin-left:auto;display:grid;place-items:center;min-height:32px;width:36px;padding:0;border:none;background:transparent}
+        header #names[aria-pressed=true]{color:#102535;background:#b9e8ff}
+        header #names[hidden]{display:none}
         small{display:block;color:var(--secondary-text-color);font-size:12px}
         #map{position:relative;background:#15578e;isolation:isolate}
         img{display:block;width:100%;height:auto}
@@ -102,7 +108,10 @@ class JonrRoomCard extends HTMLElement {
           #commands label ha-icon{display:none}
           #commands select{padding-left:5px;font-size:13px}
         }
-        #stats>div{flex:1}
+        #stats>div{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;min-width:0}
+        #stats ha-icon{color:var(--secondary-text-color);display:flex}
+        #stats b{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+        @container (max-width:340px){#stats b{font-size:12px}#stats>div{gap:3px}#stats ha-icon{--mdc-icon-size:16px}}
         #stats>div+div{border-left:1px solid var(--divider-color)}
         #settings{padding:6px 12px 0}
         #msg{padding:0 12px}
@@ -129,7 +138,7 @@ class JonrRoomCard extends HTMLElement {
         #pins button:hover,#pins button:focus-visible{z-index:5}
         #pins button:hover span,#pins button:focus-visible span,#pins.all span{display:block}
         #pins.all span{font-size:11px}
-        #stats{display:flex;justify-content:space-around;text-align:center;padding:10px 0;
+        #stats{display:flex;align-items:center;height:34px;
           font-variant-numeric:tabular-nums;border-bottom:1px solid var(--divider-color)}
         section{padding:12px 14px 0}
         .row{justify-content:space-between}
@@ -142,12 +151,15 @@ class JonrRoomCard extends HTMLElement {
         ha-icon{--mdc-icon-size:18px}
       </style>
       <ha-card>
-        <header><div><strong>Robby</strong><small id="status"></small></div>
-          <button id="names" aria-pressed="false"><ha-icon icon="mdi:tag-text-outline"></ha-icon> Namen</button>
+        <header><strong>Robby</strong><small id="status"></small>
+          <button id="names" title="Raumnamen" aria-label="Raumnamen" aria-pressed="false"><ha-icon icon="mdi:tag-text-outline"></ha-icon></button>
         </header>
         <div id="view"><div id="map"><img draggable="false" alt="Live-Karte"><div id="pins"></div><div id="box" hidden></div></div><div id="zoom"></div></div>
-        <div id="stats"><div><small>Akku</small><b id="battery"></b></div>
-          <div><small>Fläche</small><b id="area"></b></div><div><small>Dauer</small><b id="time"></b></div></div>
+        <div id="stats">
+          <div title="Akkustand"><ha-icon icon="mdi:battery" role="img" aria-label="Akkustand"></ha-icon><b id="battery"></b></div>
+          <div title="Gereinigte Fläche"><ha-icon icon="mdi:texture-box" role="img" aria-label="Gereinigte Fläche"></ha-icon><b id="area"></b></div>
+          <div title="Reinigungsdauer"><ha-icon icon="mdi:timer-outline" role="img" aria-label="Reinigungsdauer"></ha-icon><b id="time"></b></div>
+        </div>
         <section hidden id="extra">
           <div class="row"><strong id="count"></strong>
             <button id="all">Alle</button><button id="clear" title="Auswahl löschen" aria-label="Auswahl löschen"><ha-icon icon="mdi:close"></ha-icon></button></div>
@@ -344,8 +356,8 @@ class JonrRoomCard extends HTMLElement {
     marker.id="marker"; marker.setAttribute("icon","mdi:map-marker"); marker.hidden=true;
     map.append(marker);
     this.zoom=1;
-    let x=0,y=0,pan=false,right=null,pinch=null,ignore=false;
-    icon("zoom","lock","Verschieben aktivieren","lock",()=>{
+    let x=0,y=0,pan=true,right=null,pinch=null,ignore=false;
+    icon("zoom","lock","Verschieben sperren","lock-open-variant",()=>{
       pan=!pan;
       const btn=this.$("lock");
       btn.setAttribute("aria-pressed",String(pan));
@@ -353,6 +365,11 @@ class JonrRoomCard extends HTMLElement {
       btn.setAttribute("aria-label",btn.title);
       btn.firstElementChild.setAttribute("icon",pan?"mdi:lock-open-variant":"mdi:lock");
     });
+    this.$("lock").setAttribute("aria-pressed","true");
+    // Let the browser scroll vertically until a second finger joins.
+    map.addEventListener("touchmove",e=>{
+      if(e.touches.length>=2 && e.cancelable)e.preventDefault();
+    },{passive:false});
     const limit=(v,size)=>Math.max(-size,Math.min(size,v));
     this._transform=(scale=this.zoom,dx=0,dy=0,focus=null)=>{
       const next=Math.max(1,Math.min(4,scale)), ratio=next/this.zoom;
@@ -434,7 +451,7 @@ class JonrRoomCard extends HTMLElement {
     };
     map.onpointerdown=e=>{
       if(!this.zoning || this.busy || !this.geometry || !e.isPrimary || e.button!==0)return;
-      e.preventDefault();
+      if(e.pointerType!=="touch")e.preventDefault();
       const start=point(e), before=this.points, corner=e.target.dataset.corner;
       const move=e.target===box && before.length===2;
       let anchor=before.length===1 ? before[0] : start;
@@ -604,7 +621,7 @@ class JonrRoomCard extends HTMLElement {
     const zone=!!this.zoning;
     this.$("target").disabled=!!this.busy;
     if(this.$("target").options)this.$("target").options[2].disabled=!this.geometry;
-    if(this.$("map").style)this.$("map").style.touchAction="none";
+    if(this.$("map").style)this.$("map").style.touchAction="pan-y";
     this.$("extra").hidden=this.ready && (zone || !this.$("list").open);
     this.$("areaIcon").setAttribute?.("icon",zone?"mdi:selection":"mdi:floor-plan");
     const options=this.$("target").options;
