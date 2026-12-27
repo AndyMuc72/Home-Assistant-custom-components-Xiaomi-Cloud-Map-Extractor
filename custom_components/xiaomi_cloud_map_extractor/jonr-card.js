@@ -64,13 +64,24 @@ class JonrRoomCard extends HTMLElement {
         button:focus-visible,select:focus-visible{outline:3px solid #faaf34}
         button:disabled{opacity:.5;cursor:default}
         button[aria-pressed=true],#start{background:#007762;color:white;border-color:#007762}
-        #view{position:relative;overflow:hidden}
+        #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
         #zoom{position:absolute;right:5px;bottom:5px}
         #zoom,#tools{display:flex;background:#b9e8ff;color:#113347;border-radius:22px;width:max-content}
         #tools{margin:0 auto 10px}
         #zoom button,#tools button{background:transparent;border:none;width:40px;padding:0}
         #box{position:absolute;pointer-events:none;border:2px solid white;box-sizing:border-box;background:#00ffc746;outline:1px solid #134355}
-        #passes{flex:0 0 62px}
+        #passes,#start{flex:0 0 40px;border-radius:50%;padding:0;background:#b9e8ff;color:#113347;border:none}
+        #start{background:#0085ad;color:white}
+        #commands{flex-wrap:nowrap;gap:5px;padding:12px 8px}
+        #commands select{flex:1 1 0;padding:5px;font-size:13px;text-overflow:ellipsis}
+        #box{touch-action:none;cursor:move;border-style:dashed}
+        #box i{position:absolute;width:14px;height:14px;background:#009cc0;border:2px solid white;border-radius:4px;transform:translate(-50%,-50%);cursor:crosshair}
+        #alerts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:12px;font-size:13px}
+        #health{color:var(--success-color,#169658)}
+        #health[data-level=error]{color:var(--error-color,#e64a42)}
+        #health[data-level=unknown]{color:inherit}
+        #maintenance{color:var(--warning-color,#ef9a14)}
+        #tools button[aria-pressed=true]{background:#007762;border-radius:50%}
         [hidden]{display:none!important}
         #pins button{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse,1));border-radius:50%;
           background:#172d40;color:white;border:1.5px solid white;padding:0;width:25px;height:25px;
@@ -94,7 +105,7 @@ class JonrRoomCard extends HTMLElement {
         #rooms button{font-size:13px;overflow-wrap:anywhere;max-width:100%}
         #selection,#msg{font-size:13px;overflow-wrap:anywhere;margin-top:8px}
         select{min-width:0;max-width:100%;flex:1 1 165px}
-        #start{flex:1 0 auto;font-weight:600}
+        #start{font-weight:600}
         #msg:empty{display:none}
         ha-icon{--mdc-icon-size:18px}
       </style>
@@ -105,22 +116,25 @@ class JonrRoomCard extends HTMLElement {
         <div id="view"><div id="map"><img draggable="false" alt="Live-Karte"><div id="pins"></div><div id="box" hidden></div></div><div id="zoom"></div></div>
         <div id="stats"><div><small>Akku</small><b id="battery"></b></div>
           <div><small>Fläche</small><b id="area"></b></div><div><small>Dauer</small><b id="time"></b></div></div>
-        <section>
-          <div class="row"><button id="zone">Zone</button><strong id="count"></strong>
+        <section hidden id="extra">
+          <div class="row"><strong id="count"></strong>
             <button id="all">Alle</button><button id="clear" title="Auswahl löschen" aria-label="Auswahl löschen"><ha-icon icon="mdi:close"></ha-icon></button></div>
           <div id="selection"></div>
           <details id="list"><summary>Raumliste</summary><div id="rooms"></div></details>
-          <div id="msg" role="status"></div>
         </section>
-        <footer><select id="mode" aria-label="Reinigungsmodus">
+        <footer id="commands"><select id="target" aria-label="Bereich">
+          <option value="rooms">Räume</option><option value="all">Alle Räume</option><option value="zone">Zone</option>
+        </select><select id="mode" aria-label="Reinigungsmodus">
           <option value="sweep">Saugen</option><option value="mop">Wischen</option>
           <option value="both">Saugen &amp; Wischen</option>
           <option value="sweep_then_mop">Erst saugen, dann wischen</option>
-        </select><select id="passes" aria-label="Durchgänge"><option value="1">1×</option><option value="2">2×</option></select>
-        <button id="start" disabled><ha-icon icon="mdi:play"></ha-icon> Start</button></footer>
+        </select><button id="passes" value="1" title="Durchgänge wechseln">1×</button>
+        <button id="start" title="Reinigung starten" aria-label="Reinigung starten" disabled><ha-icon icon="mdi:play"></ha-icon></button></footer>
         <div id="tools"></div>
-        <footer><select id="fan" aria-label="Saugleistung"></select>
+        <footer hidden id="settings"><select id="fan" aria-label="Saugleistung"></select>
         <select id="water" aria-label="Wasser"><option value="low">Wasser: Niedrig</option><option value="mid">Wasser: Mittel</option><option value="high">Wasser: Hoch</option></select></footer>
+        <div id="msg" role="status"></div>
+        <div id="alerts" aria-live="polite"><span id="health"></span><span id="maintenance"></span></div>
       </ha-card>`;
     const icon=(parent,id,title,symbol,action)=>{
       const btn=document.createElement("button");
@@ -145,28 +159,119 @@ class JonrRoomCard extends HTMLElement {
     }
     this.$("fan").onchange=e=>this._send("vacuum","set_fan_speed",{fan_speed:e.target.value});
     this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
-    this.$("zone").onclick=()=>{
-      this.zoning=!this.zoning;
-      this.$("clear").click();
+    for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
+      icon("tools",key+"Btn",title,symbol,()=>{
+        const close=this.$(key+"Btn").getAttribute("aria-pressed")==="true";
+        this.$("settings").hidden=close;
+        for(const k of ["fan","water"]){
+          this.$(k).hidden=k!==key;
+          this.$(k+"Btn").setAttribute("aria-pressed",String(!close && k===key));
+        }
+      });
+    }
+    this.$("passes").onclick=e=>{
+      const btn=e.currentTarget;
+      btn.value=btn.value==="1"?"2":"1";
+      btn.textContent=btn.value+"×";
     };
-    this.$("map").onclick=e=>{
-      if(!this.zoning || this.busy || !this.geometry)return;
-      const r=this.$("map").getBoundingClientRect();
-      if(this.points.length===2)this.points=[];
-      this.points.push([(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]);
-      this.update();
+    this.$("target").onchange=()=>{
+      const target=this.$("target").value;
+      this.zoning=target==="zone";
+      this.$(target==="all"?"all":"clear").click();
     };
+    this._bindZone();
     this.$("names").onclick = () => {
       const on = this.$("pins").classList.toggle("all");
       this.$("names").setAttribute("aria-pressed", String(on));
       if(on) this._positionRoomLabels();
       else for(const tip of root.querySelectorAll("#pins span")) tip.removeAttribute("style");
     };
-    this.$("all").onclick = () => {this.ids = new Set(Object.keys(this.rooms)); this.update();};
-    this.$("clear").onclick = () => {this.ids.clear(); this.points=[]; this.update();};
+    this.$("all").onclick = () => {this.points=[];this.ids = new Set(Object.keys(this.rooms)); this.update();};
+    this.$("clear").onclick = () => {
+      if(!this.zoning)this.$("target").value="rooms";
+      this.ids.clear(); this.points=[]; this.update();
+    };
     this.$("start").onclick = () => this.start();
   }
   getCardSize(){return 12;}
+  _bindZone(){
+    const map=this.$("map"), box=this.$("box");
+    for(let i=0;i<4;i++){
+      const handle=document.createElement("i");
+      handle.dataset.corner=i;
+      handle.style.left=i&1?"100%":"0";
+      handle.style.top=i&2?"100%":"0";
+      box.append(handle);
+    }
+    const clamp=n=>Math.min(1,Math.max(0,n));
+    const point=e=>{
+      const r=map.getBoundingClientRect();
+      return [clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height)];
+    };
+    map.onpointerdown=e=>{
+      if(!this.zoning || this.busy || !this.geometry || !e.isPrimary || e.button!==0)return;
+      e.preventDefault();
+      const start=point(e), before=this.points, corner=e.target.dataset.corner;
+      const move=e.target===box && before.length===2;
+      let anchor=before.length===1 ? before[0] : start;
+      if(corner!==undefined && before.length===2){
+        anchor=[0,1].map(i=>(corner & (1<<i)?Math.min:Math.max)(before[0][i],before[1][i]));
+      }
+      this.drag={start,before,anchor,move,id:e.pointerId};
+      map.setPointerCapture(e.pointerId);
+      if(!move)this.points=[anchor];
+      this.update();
+    };
+    map.onpointermove=e=>{
+      if(this.drag?.id!==e.pointerId)return;
+      const {start,before,move,anchor}=this.drag, end=point(e);
+      if(move){
+        const delta=end.map((n,i)=>Math.max(-Math.min(before[0][i],before[1][i]),
+          Math.min(n-start[i],1-Math.max(before[0][i],before[1][i]))));
+        this.points=before.map(p=>p.map((n,i)=>n+delta[i]));
+      }else this.points=[anchor,end];
+      this.update();
+    };
+    map.onpointerup=e=>{
+      if(this.drag?.id!==e.pointerId)return;
+      map.onpointermove(e);
+      if(!this._zone())this.points=[this.drag.anchor];
+      this.drag=null;
+      this.update();
+    };
+    map.onpointercancel=e=>{
+      if(this.drag?.id!==e.pointerId)return;
+      this.points=this.drag.before;
+      this.drag=null;
+      this.update();
+    };
+  }
+  _alerts(vac,a){
+    const codes={
+      4001:"Staubbehälter fehlt",4003:"Hauptbürste blockiert",4004:"Seitenbürste blockiert",
+      4005:"Antriebsrad blockiert",4006:"Absturzsensor reinigen",4007:"Lasersensor verdeckt",
+      4008:"Laserradar blockiert",4009:"Antriebsrad rutscht",4011:"Laserabdeckung klemmt",
+      4012:"Roboter festgefahren",4013:"Stoßfänger klemmt",4014:"Kein Bodenkontakt",
+      4016:"Roboter gekippt",4017:"Start in Sperrzone",4018:"Start auf Teppich nicht möglich",
+      4020:"Mopphalter blockiert",4021:"Mopphalter fehlt",4501:"Staubbeutel fehlt",
+      4502:"Frischwassertank leer oder fehlt",4503:"Schmutzwassertank voll oder fehlt",
+      4506:"Waschwanne voll oder fehlt",4507:"Waschwanne voll oder fehlt",
+      4901:"Wasserzufuhr gestört",4902:"Wasserablauf gestört",4903:"Reinigungsmittel knapp"
+    };
+    const health=this.$("health"), faults=[a.fault,a.station_error_raw];
+    const live=vac && !["unknown","unavailable"].includes(vac.state);
+    const messages=live?faults.map((n,i)=>Number(n)>0?
+      (i?"Station: ":"")+(codes[n] || "Fehler "+n):"").filter(Boolean):[];
+    if(vac?.state==="error" && !messages.length)messages.push("Roboterfehler");
+    const ok=live && faults.every(n=>n===0 || n==="0");
+    health.setAttribute?.("data-level",messages.length?"error":ok?"ok":"unknown");
+    health.textContent=messages.join(" · ") || (ok?"✓ Keine Fehler":"Fehlerstatus unbekannt");
+    this.$("maintenance").textContent=live?Object.entries({filter:"Filter",dust_bag:"Beutel",
+      main_brush:"Hauptbürste",side_brush:"Seitenbürste",mop:"Mopp"}).map(([key,name])=>{
+        const n=a[key+"_life"];
+        return Number.isFinite(n) && n>=0 && n<=15?"⚠ "+name+": "+n+" % übrig":"";
+      }).filter(Boolean).join(" · "):"";
+  }
   async _send(domain,action,args={}){
     this.$("msg").textContent="";
     try {await this.h.callService(domain,action,{entity_id:this.cfg.entity,...args});}
@@ -189,6 +294,7 @@ class JonrRoomCard extends HTMLElement {
     if (vac === this.vac && map === this.map) return;
     this.vac = vac; this.map = map;
     const a = vac?.attributes || {}, b = map?.attributes || {};
+    this._alerts(vac,a);
     const speeds=a.fan_speed_list || [];
     if(speeds.length)this.$("fan").replaceChildren(...speeds.map(s=>new Option("Saugen: "+s,s)));
     this.$("fan").value=a.fan_speed || "";
@@ -217,6 +323,8 @@ class JonrRoomCard extends HTMLElement {
     const signature = JSON.stringify([this.cfg.entity,this.mapId,this.rooms,this.geometry]);
     if (signature !== this.signature) {
       this.signature = signature;
+      this.drag=null;
+      if(!this.zoning)this.$("target").value="rooms";
       this.points=[];
       this.ids.clear();
       this.$("rooms").replaceChildren();
@@ -233,6 +341,7 @@ class JonrRoomCard extends HTMLElement {
         item.textContent = id+" · "+name;
         pin.onclick = item.onclick = () => {
           if (this.busy) return;
+          this.$("target").value="rooms";
           if (!this.ids.delete(id)) this.ids.add(id);
           this.$("msg").textContent = "";
           this.update();
@@ -262,11 +371,14 @@ class JonrRoomCard extends HTMLElement {
     this.$("selection").textContent = !this.ready ? "Warte auf passende Live-Karte …" :
       [...this.ids].map(id=>this.rooms[id]).join(" → ");
     const zone=!!this.zoning;
-    this.$("zone").setAttribute?.("aria-pressed",String(zone));
-    this.$("zone").disabled=!!this.busy || (!zone && !this.geometry);
+    this.$("target").disabled=!!this.busy;
+    if(this.$("target").options)this.$("target").options[2].disabled=!this.geometry;
+    if(this.$("map").style)this.$("map").style.touchAction=zone?"none":"auto";
+    this.$("extra").hidden=!zone && !this.ids.size && this.ready;
     for(const id of ["pins","names","all","list"])this.$(id).hidden=zone;
     const box=this.$("box");
     box.hidden=!zone || !this.points.length;
+    if(box.style)box.style.pointerEvents=this.points.length===2?"auto":"none";
     if(zone){
       this.$("count").textContent="Zone";
       this.$("selection").textContent=["Erste Ecke","Zweite Ecke",this._zone()?"Zone markiert":"Zone zu klein"][this.points.length];
@@ -283,7 +395,7 @@ class JonrRoomCard extends HTMLElement {
     this.$("stop").disabled=!["cleaning","paused","returning"].includes(state);
     this.$("return_to_base").disabled=!["cleaning","idle","paused"].includes(state);
     for (const id of ["clear","all","mode","passes"]) this.$(id).disabled = !!this.busy;
-    this.$("start").disabled = !!this.busy || !this.ready || !(zone?this._zone():this.ids.size) ||
+    this.$("start").disabled = !!this.busy || !!this.drag || !this.ready || !(zone?this._zone():this.ids.size) ||
       !["idle","docked"].includes(this.vac?.state);
   }
   async start(){
@@ -299,6 +411,7 @@ class JonrRoomCard extends HTMLElement {
       this.ids.clear();
       this.points=[];
       this.$("msg").textContent="Auftrag übermittelt";
+      if(!this.zoning)this.$("target").value="rooms";
     } catch (e) {
       this.$("msg").textContent=e.message || "Auftrag fehlgeschlagen";
     } finally { this.busy=false; this.update(); }

@@ -1,7 +1,7 @@
 """Install the bundled card once, without editing user YAML."""
 import logging
 
-URL = "/xcme-jonr.js?v=1.0.0-beta.1"
+URL = "/xcme-jonr.js?v=1.0.0-beta.2"
 LOGGER = logging.getLogger(__name__)
 
 
