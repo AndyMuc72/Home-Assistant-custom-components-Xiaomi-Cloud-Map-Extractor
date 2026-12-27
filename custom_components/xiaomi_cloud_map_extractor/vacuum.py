@@ -20,6 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .jonr.device import XtlVacuumDevice
 from .jonr.telemetry import Telemetry
 from .jonr.goto import Trip
+from .jonr.settings import SETTINGS, read_settings, setting_command
 from .jonr.resource import schedule_resource
 
 SCAN_INTERVAL = timedelta(seconds=30)
@@ -71,6 +72,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("configure_robot", {vol.Required("setting"): vol.In(list(SETTINGS)),
+                             vol.Required("value"): vol.Coerce(str)}),
         ("goto_point", {vol.Required("map_id"): cv.string,
                         vol.Required("x"): int, vol.Required("y"): int}),
         ("clean_rooms", {
@@ -145,6 +148,7 @@ class JonrVacuum(StateVacuumEntity):
             }
             info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
             self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
+            self._attr_extra_state_attributes["jonr_settings"] = read_settings(status, self._device.core)
             self._attr_extra_state_attributes.update(goto_supported=True, goto_message=self._trip_message,
                                                      goto_active=self._trip_task is not None)
             if info:
@@ -263,6 +267,13 @@ class JonrVacuum(StateVacuumEntity):
         if not (left <= x1 < x2 <= right and top <= y1 < y2 <= bottom):
             raise HomeAssistantError("Invalid zone: check zone_bounds")
         await self._command(partial(self._device.start_zone_clean, [(x1,y1,x2,y2)]))
+
+    async def async_configure_robot(self, setting, value):
+        try:
+            command = setting_command(self._device, setting, value)
+        except ValueError as exc:
+            raise HomeAssistantError(str(exc)) from exc
+        await self._command(command)
 
     async def async_set_water_level(self, level):
         await self._command(partial(self._device.set_water_level, level))

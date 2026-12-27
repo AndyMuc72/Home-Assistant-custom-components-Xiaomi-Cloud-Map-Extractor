@@ -10,6 +10,20 @@ clean_room:
       required: true
       selector:
         number: {min: 1, max: 255, mode: box}
+configure_robot:
+  name: JONR Einstellungen
+  description: Ändert eine Einstellung am Roboter oder an der Station.
+  target: *target
+  fields:
+    setting:
+      required: true
+      selector:
+        select:
+          options: [mop_wash_freq, auto_drying, drying_time, dust_collection, carpet_prefer, mop_augment, break_point, disturb, child_lock, voice_language, volume]
+    value:
+      required: true
+      selector:
+        text: {}
 goto_point:
   name: JONR GoTo (Zonenreinigung)
   description: Startet eine echte Saugzone und versucht am Ziel zu stoppen.

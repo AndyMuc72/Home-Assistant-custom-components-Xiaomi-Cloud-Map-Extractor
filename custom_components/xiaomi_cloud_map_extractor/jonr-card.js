@@ -69,7 +69,23 @@ class JonrRoomCard extends HTMLElement {
         #zoom button[aria-pressed=true]{background:#007762;border-radius:50%}
         #marker{position:absolute;pointer-events:none;transform:translate(-50%,-100%) scale(var(--inverse,1));transform-origin:bottom;color:#ffdd52;filter:drop-shadow(0 1px 2px #111);--mdc-icon-size:32px}
         #zoom,#tools{display:flex;background:#b9e8ff;color:#113347;border-radius:22px;width:max-content}
-        #tools{margin:auto;padding:0 6px}
+        #tools{margin:auto;padding:0 4px;max-width:100%;box-sizing:border-box}
+        #tools button{min-width:0}
+        #prefs{padding:10px 14px;border-top:1px solid var(--divider-color)}
+        #prefs h3{margin:10px 0 4px;font-size:15px}
+        #prefs label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:13px}
+        #prefs select{flex:0 0 47%;font-size:13px;padding:4px;min-height:34px}
+        #prefs input[type=checkbox]{appearance:none;flex:none;width:38px;height:22px;border-radius:12px;background:#80878e;cursor:pointer}
+        #prefs input[type=checkbox]:before{content:"";display:block;width:16px;height:16px;background:white;border-radius:50%;margin:3px}
+        #prefs input:checked{background:#0085ad}
+        #prefs input:checked:before{transform:translateX(16px)}
+        #prefs input:indeterminate:before{transform:translateX(8px)}
+        #prefs label[data-missing=true] input{margin-left:auto}
+        #prefs input:disabled{opacity:.4}
+        #prefs input[type=range]{width:38%;margin-left:auto}
+        #prefs output{min-width:32px;text-align:right}
+        #pins.cleaning button{opacity:.32;transition:opacity .15s}
+        #pins.cleaning button:is(:hover,:focus-visible,[aria-pressed=true]),#pins.cleaning.all button{opacity:1}
         #tools button{display:grid;place-items:center}
         #tools ha-icon{--mdc-icon-size:21px}
         #tools button:last-child{border-left:1px solid #15334944;border-radius:0 20px 20px 0}
@@ -150,6 +166,7 @@ class JonrRoomCard extends HTMLElement {
         <div id="tools"></div>
         <footer hidden id="settings"><select id="fan" aria-label="Saugleistung"></select>
         <select id="water" aria-label="Wasser"><option value="low">Wasser: Niedrig</option><option value="mid">Wasser: Mittel</option><option value="high">Wasser: Hoch</option></select></footer>
+        <section id="prefs" hidden></section>
         <div id="msg" role="status"></div>
         <div id="alerts" aria-live="polite"><span id="health"></span><span id="maintenance"></span></div>
       </ha-card>`;
@@ -178,6 +195,7 @@ class JonrRoomCard extends HTMLElement {
       this.$("list").open=false;
       this.$("clear").click();
     });
+    this._preferences(icon);
     this.$("fan").onchange=e=>this._send("vacuum","set_fan_speed",{fan_speed:e.target.value});
     this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
     for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
@@ -227,6 +245,99 @@ class JonrRoomCard extends HTMLElement {
     this.$("start").onclick = () => this.start();
   }
   getCardSize(){return 12;}
+  _preferences(icon){
+    const panel=this.$("prefs");
+    icon("tools","gear","Roboter und Station","cog-outline",()=>{
+      panel.hidden=!panel.hidden;
+      this.$("gear").setAttribute("aria-expanded",String(!panel.hidden));
+      if(!panel.hidden)this._syncPreferences();
+    });
+    this.inputs=new Map();
+    const heading=text=>{
+      const h=document.createElement("h3");
+      h.textContent=text;panel.append(h);
+    };
+    const row=(key,title,options)=>{
+      const label=document.createElement("label");
+      label.textContent=title;
+      const input=document.createElement(options?"select":"input");
+      input.id="pref-"+key;
+      if(options){
+        for(const [value,name] of Object.entries(options))input.add(new Option(name,value));
+      }else if(key==="volume"){
+        input.type="range";input.min=0;input.max=100;
+        const out=document.createElement("output");
+        input.oninput=()=>out.textContent=input.value+" %";
+        label.append(input,out);
+      }else{
+        input.type="checkbox";input.setAttribute("role","switch");
+      }
+      if(key!=="volume")label.append(input);
+      panel.append(label);
+      this.inputs.set(key,input);
+      input.onchange=async()=>{
+        const value=input.type==="checkbox"?(input.checked?"on":"off"):input.value;
+        if(key==="unit"){
+          this.unit=value;
+          try{localStorage.setItem("jonr-unit:"+this.cfg.entity,value);}catch{}
+          this._area();
+          return;
+        }
+        this.saving=true;
+        this._syncPreferences();
+        try{
+          await this.h.callService("xiaomi_cloud_map_extractor","configure_robot",
+            {entity_id:this.cfg.entity,setting:key,value});
+          this.$("msg").textContent="";
+        }catch(e){this.$("msg").textContent=e.message || "Einstellung fehlgeschlagen";}
+        finally{this.saving=false;this._syncPreferences();}
+      };
+    };
+    heading("Station");
+    row("mop_wash_freq","Waschintervall",{5:"5 min",10:"10 min",15:"15 min"});
+    row("auto_drying","Automatisch trocknen");
+    row("drying_time","Trockenzeit",{120:"2 Stunden",180:"3 Stunden",240:"4 Stunden"});
+    row("dust_collection","Automatisch entleeren",{none:"Aus",every_clean:"Jedes Mal",medium:"Alle 5 Reinigungen"});
+    heading("Roboter");
+    row("carpet_prefer","Teppichstrategie",{adaptive:"Automatisch",evade:"Meiden",carpet_only:"Nur Teppiche",ignore:"Ignorieren"});
+    row("mop_augment","Wischen bis zum Rand");
+    row("break_point","Reinigung fortsetzen");
+    row("disturb","Nicht stören");
+    row("child_lock","Kindersicherung");
+    row("voice_language","Stimme",{german:"Deutsch",english:"Englisch",chinese:"Chinesisch",chinese_tw:"Chinesisch (TW)",russian:"Russisch",italian:"Italienisch",french:"Französisch",polish:"Polnisch",spanish:"Spanisch",korean:"Koreanisch",vietnamese:"Vietnamesisch"});
+    row("volume","Lautstärke");
+    row("unit","Flächeneinheit (Karte)",{m2:"m²",ft2:"ft²"});
+    try{this.unit=localStorage.getItem("jonr-unit:"+this.cfg.entity);}catch{}
+  }
+  _area(){
+    const area=this.vac?.attributes?.clean_area;
+    const ft=this.unit==="ft2";
+    this.$("area").textContent=(area==null?"–":ft?Math.round(area*10.76391*10)/10:area)+(ft?" ft²":" m²");
+  }
+  _syncPreferences(){
+    if(!this.inputs || this.$("prefs").hidden)return;
+    const a=this.vac?.attributes || {};
+    for(const [key,input] of this.inputs){
+      if(key==="unit"){input.value=this.unit || "m2";continue;}
+      const value=a.jonr_settings?.[key];
+      input.disabled=this.saving || !!a.goto_active || value==null ||
+        ["unknown","unavailable"].includes(this.vac?.state);
+      input.title=value==null?"Nicht verfügbar":"";
+      input.parentElement.dataset.missing=String(value==null && input.type==="checkbox");
+        if(this.saving)continue;
+      if(input.type==="checkbox"){
+        input.indeterminate=value==null;input.checked=value==="on";
+      }else if(key==="volume"){
+        if(value!=null)input.value=value;
+        input.nextElementSibling.textContent=value==null?"–":value+" %";
+      }else{
+        if(value==null && !input.querySelector('option[value=""]'))input.add(new Option("Nicht verfügbar",""));
+        const missing=input.querySelector('option[value=""]');
+        if(missing)missing.disabled=true;
+        input.value=value??"";
+      }
+    }
+  }
   _navigation(icon){
     const map=this.$("map"), view=this.$("view"), touches=new Map();
     const marker=document.createElement("ha-icon");
@@ -428,7 +539,9 @@ class JonrRoomCard extends HTMLElement {
     }
     this.$("status").textContent = a.status_de || vac?.state || "Nicht verfügbar";
     this.$("battery").textContent = (a.battery ?? "–")+" %";
-    this.$("area").textContent = (a.clean_area ?? "–")+" m²";
+    this._area();
+    this._syncPreferences();
+    this.$("pins").classList.toggle?.("cleaning",vac?.state==="cleaning");
     this.$("time").textContent = a.clean_time_label || "–";
     this.mapId = b.jonr_map_id;
     this.ready = !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
