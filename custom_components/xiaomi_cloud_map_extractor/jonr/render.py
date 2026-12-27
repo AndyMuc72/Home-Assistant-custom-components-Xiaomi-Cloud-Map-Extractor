@@ -94,6 +94,8 @@ def draw(generator, data, grid, width, height):
             *mask.size, rotation % 360,
         ]
     mask = mask.rotate(rotation, expand=True)
+    # Interactive pins depend only on room geometry, never on moving icons.
+    data._jonr_room_mask = mask.copy()
     blocked = blocked.rotate(rotation, expand=True).resize(mask.size, Image.Resampling.BOX)
     mask.paste(0, mask=blocked.point(lambda v: 255 if v else 0))
     data._jonr_mask = mask

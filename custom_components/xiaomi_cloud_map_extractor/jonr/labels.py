@@ -80,15 +80,16 @@ def annotate(data, options, names, cleaning, docked=False):
                     (int((u-radius)*mask.width/image.width), int((v-radius)*mask.height/image.height),
                      int((u+radius)*mask.width/image.width), int((v+radius)*mask.height/image.height)), fill=0)
                 break
-    boxes = rectangles(mask)
+    room_mask = getattr(data, "_jonr_room_mask", data._jonr_mask)
     data._jonr_points = {
-        str(k): [round(50*(l+r)/mask.width, 2), round(50*(t+b)/mask.height, 2)]
-        for k, (l,t,r,b) in boxes.items()
+        str(k): [round(50*(l+r)/room_mask.width, 2), round(50*(t+b)/room_mask.height, 2)]
+        for k, (l,t,r,b) in rectangles(room_mask).items()
     }
     clean = BytesIO()
     image.save(clean, format="PNG")
     data._jonr_clean_png = clean.getvalue()
     if options.get("enabled", True) and not options.get("interactive"):
+        boxes = rectangles(mask)
         sx, sy = image.width / mask.width, image.height / mask.height
         params = data.additional_parameters
         current = params.get("jonr_room") if cleaning and options.get("highlight_current_room", True) else None

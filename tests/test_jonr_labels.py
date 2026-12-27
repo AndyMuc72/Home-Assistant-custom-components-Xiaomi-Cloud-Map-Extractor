@@ -24,6 +24,18 @@ def test_merged_rooms():
             assert rotated.crop(box).getextrema() == (rid, rid)
 
 
+def test_dining_room_pin_stays_fixed():
+    room = Image.new("L", (120, 60), 7)
+    data = SimpleNamespace(image=SimpleNamespace(data=Image.new("RGB", room.size)),
+                           _jonr_room_mask=room, _dock_anchor=(0, 0, 6, 4))
+    for x in (10, 30, 50, 80, None):
+        data._jonr_mask = room.copy()
+        if x is not None:
+            ImageDraw.Draw(data._jonr_mask).ellipse((x-8, 22, x+8, 38), fill=0)
+        labels["annotate"](data, {"interactive": True}, {}, x is not None, x is None)
+        assert data._jonr_points == {"7": [50, 50]}
+
+
 def test_highlight():
     data = SimpleNamespace(image=SimpleNamespace(data=Image.new("RGB", (200, 80))),
                            _jonr_mask=Image.new("L", (200, 80), 11),
