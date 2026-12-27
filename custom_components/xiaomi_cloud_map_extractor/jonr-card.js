@@ -10,7 +10,7 @@ class JonrRoomCard extends HTMLElement {
     return {entity,image};
   }
   connectedCallback(){
-    this.resize = new ResizeObserver(()=>this._positionRoomLabels());
+    this.resize = new ResizeObserver(()=>this._transform?.());
     this.resize.observe(this);
   }
   disconnectedCallback(){this.resize?.disconnect();clearTimeout(this.noticeTimer);}
@@ -66,6 +66,8 @@ class JonrRoomCard extends HTMLElement {
         button[aria-pressed=true],#start{background:#007762;color:white;border-color:#007762}
         #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
         #zoom{position:absolute;right:5px;bottom:5px}
+        #zoom button[aria-pressed=true]{background:#007762;border-radius:50%}
+        #marker{position:absolute;pointer-events:none;transform:translate(-50%,-100%) scale(var(--inverse,1));transform-origin:bottom;color:#ffdd52;filter:drop-shadow(0 1px 2px #111);--mdc-icon-size:32px}
         #zoom,#tools{display:flex;background:#b9e8ff;color:#113347;border-radius:22px;width:max-content}
         #tools{margin:auto;padding:0 6px}
         #tools button{display:grid;place-items:center}
@@ -158,20 +160,24 @@ class JonrRoomCard extends HTMLElement {
       btn.onclick=action;
       this.$(parent).append(btn);
     };
-    let zoom=1;
+    this._navigation(icon);
     for(const [id,title,symbol,step] of [["reset","Gesamtansicht","image-filter-center-focus",0],
         ["minus","Verkleinern","magnify-minus",-.25],["plus","Vergrößern","magnify-plus",.25]]){
       icon("zoom",id,title,symbol,()=>{
-        zoom=step?Math.min(3,Math.max(1,zoom+step)):1;
-        this.$("map").style.transform="scale("+zoom+")";
-        this.$("pins").style.setProperty("--inverse",1/zoom);
-        this._positionRoomLabels();
+        this._transform(step?this.zoom+step:1);
       });
     }
     for(const [id,title,symbol] of [["resume","Fortsetzen","play"],["pause","Pause","pause"],
         ["stop","Stopp","stop"],["return_to_base","Zur Station","home-import-outline"]]){
       icon("tools",id,title,symbol,()=>this._send("vacuum",id==="resume"?"start":id));
     }
+    icon("tools","goto","GoTo: Ziel wählen","map-marker-outline",()=>{
+      if(this.busy)return;
+      this.go=!this.go;
+      this.zoning=false;
+      this.$("list").open=false;
+      this.$("clear").click();
+    });
     this.$("fan").onchange=e=>this._send("vacuum","set_fan_speed",{fan_speed:e.target.value});
     this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
     for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
@@ -216,11 +222,91 @@ class JonrRoomCard extends HTMLElement {
     this.$("all").onclick = () => {this.points=[];this.ids = new Set(Object.keys(this.rooms)); this.update();};
     this.$("clear").onclick = () => {
       if(!this.zoning)this.$("target").value="rooms";
-      this.ids.clear(); this.points=[]; this.update();
+      this.ids.clear(); this.points=[]; this.destination=null; this.update();
     };
     this.$("start").onclick = () => this.start();
   }
   getCardSize(){return 12;}
+  _navigation(icon){
+    const map=this.$("map"), view=this.$("view"), touches=new Map();
+    const marker=document.createElement("ha-icon");
+    marker.id="marker"; marker.setAttribute("icon","mdi:map-marker"); marker.hidden=true;
+    map.append(marker);
+    this.zoom=1;
+    let x=0,y=0,pan=false,right=null,pinch=null,ignore=false;
+    icon("zoom","lock","Verschieben aktivieren","lock",()=>{
+      pan=!pan;
+      const btn=this.$("lock");
+      btn.setAttribute("aria-pressed",String(pan));
+      btn.title=pan?"Verschieben sperren":"Verschieben aktivieren";
+      btn.setAttribute("aria-label",btn.title);
+      btn.firstElementChild.setAttribute("icon",pan?"mdi:lock-open-variant":"mdi:lock");
+    });
+    const limit=(v,size)=>Math.max(-size,Math.min(size,v));
+    this._transform=(scale=this.zoom,dx=0,dy=0,focus=null)=>{
+      const next=Math.max(1,Math.min(4,scale)), ratio=next/this.zoom;
+      const r=view.getBoundingClientRect();
+      const fx=focus?focus.clientX-r.left-r.width/2:0;
+      const fy=focus?focus.clientY-r.top-r.height/2:0;
+      x=limit(fx+(x-fx)*ratio+dx,r.width*(next-1)/2);
+      y=limit(fy+(y-fy)*ratio+dy,r.height*(next-1)/2);
+      this.zoom=next;
+      map.style.transform="translate("+x+"px,"+y+"px) scale("+next+")";
+      map.style.setProperty("--inverse",1/next);
+      this._positionRoomLabels();
+    };
+    map.addEventListener("wheel",e=>{
+      if(e.ctrlKey || !e.deltaY)return;
+      e.preventDefault();
+      this._transform(this.zoom*(e.deltaY<0?1.15:1/1.15),0,0,pan?e:null);
+    },{passive:false});
+    map.oncontextmenu=e=>{if(pan)e.preventDefault();};
+    const pair=()=>{
+      const [a,b]=touches.values();
+      return {clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2,
+        distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+    };
+    map.addEventListener("pointerdown",e=>{
+      if(e.button===2 && pan && e.pointerType==="mouse"){
+        e.preventDefault();right=e;map.setPointerCapture(e.pointerId);return;
+      }
+      if(e.pointerType!=="touch"){ignore=false;return;}
+      if(!touches.size)ignore=false;
+      touches.set(e.pointerId,e);
+      if(touches.size<2)return;
+      ignore=true;
+      if(this.drag){this.points=this.drag.before;this.drag=null;this.update();}
+      for(const id of touches.keys())map.setPointerCapture(id);
+      pinch=pair();
+    },true);
+    map.addEventListener("pointermove",e=>{
+      if(right?.pointerId===e.pointerId){
+        this._transform(this.zoom,e.clientX-right.clientX,e.clientY-right.clientY);
+        right=e;
+      }
+      if(!touches.has(e.pointerId))return;
+      touches.set(e.pointerId,e);
+      if(!pinch || touches.size!==2)return;
+      const p=pair();
+      this._transform(this.zoom*p.distance/pinch.distance,pan?p.clientX-pinch.clientX:0,
+        pan?p.clientY-pinch.clientY:0,pan?pinch:null);
+      pinch=p;
+    },true);
+    const end=e=>{
+      if(right?.pointerId===e.pointerId)right=null;
+      if(touches.delete(e.pointerId))pinch=touches.size===2?pair():null;
+    };
+    for(const name of ["pointerup","pointercancel"])map.addEventListener(name,end,true);
+    map.addEventListener("click",e=>{
+      if(ignore && e.detail){e.stopImmediatePropagation();return;}
+      if(!this.go || !this.geometry || !this.ready || this.busy)return;
+      const r=map.getBoundingClientRect();
+      const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
+      this.destination=this._gridPoint([u,v]);
+      marker.style.left=u*100+"%"; marker.style.top=v*100+"%";
+      this.update();
+    },true);
+  }
   _bindZone(){
     const map=this.$("map"), box=this.$("box");
     for(let i=0;i<4;i++){
@@ -304,13 +390,14 @@ class JonrRoomCard extends HTMLElement {
     try {await this.h.callService(domain,action,{entity_id:this.cfg.entity,...args});}
     catch(e){this.$("msg").textContent=e.message || "Befehl fehlgeschlagen";}
   }
+  _gridPoint([x,y]){
+    const [left,top,w,h,angle]=this.geometry;
+    const [u,v]=[[x,y],[1-y,x],[1-x,1-y],[y,1-x]][angle/90];
+    return [left+Math.round(u*(w-1)),top+Math.round(v*(h-1))];
+  }
   _zone(){
     if(this.points.length!==2 || !this.geometry)return null;
-    const [left,top,w,h,angle]=this.geometry;
-    const [[a,b],[c,d]]=this.points.map(([x,y])=>{
-      const [u,v]=[[x,y],[1-y,x],[1-x,1-y],[y,1-x]][angle/90];
-      return [left+Math.round(u*(w-1)),top+Math.round(v*(h-1))];
-    });
+    const [[a,b],[c,d]]=this.points.map(p=>this._gridPoint(p));
     return a===c || b===d ? null :
       {x1:Math.min(a,c),y1:Math.min(b,d),x2:Math.max(a,c),y2:Math.max(b,d)};
   }
@@ -318,7 +405,9 @@ class JonrRoomCard extends HTMLElement {
     this.h = hass;
     if (!this.cfg) return;
     const vac = hass.states[this.cfg.entity], map = hass.states[this.cfg.image];
-    if (vac === this.vac && map === this.map) return;
+    const script=hass.states[this.cfg.goto_script];
+    if (vac === this.vac && map === this.map && this.script===script) return;
+    this.script=script;
     this.vac = vac; this.map = map;
     const a = vac?.attributes || {}, b = map?.attributes || {};
     this._alerts(vac,a);
@@ -350,6 +439,8 @@ class JonrRoomCard extends HTMLElement {
     const signature = JSON.stringify([this.cfg.entity,this.mapId,this.rooms,this.geometry]);
     if (signature !== this.signature) {
       this.signature = signature;
+      this.destination=null;
+      this._transform?.(1);
       this.drag=null;
       if(!this.zoning)this.$("target").value="rooms";
       this.points=[];
@@ -400,7 +491,7 @@ class JonrRoomCard extends HTMLElement {
     const zone=!!this.zoning;
     this.$("target").disabled=!!this.busy;
     if(this.$("target").options)this.$("target").options[2].disabled=!this.geometry;
-    if(this.$("map").style)this.$("map").style.touchAction=zone?"none":"auto";
+    if(this.$("map").style)this.$("map").style.touchAction="none";
     this.$("extra").hidden=this.ready && (zone || !this.$("list").open);
     this.$("areaIcon").setAttribute?.("icon",zone?"mdi:selection":"mdi:floor-plan");
     const options=this.$("target").options;
@@ -431,6 +522,24 @@ class JonrRoomCard extends HTMLElement {
     for (const id of ["clear","all","mode","passes"]) this.$(id).disabled = !!this.busy;
     this.$("start").disabled = !!this.busy || !!this.drag || !this.ready || !(zone?this._zone():this.ids.size) ||
       !["idle","docked"].includes(this.vac?.state);
+    this.$("goto").setAttribute?.("aria-pressed",String(!!this.go));
+    this.$("goto").disabled=!!this.busy || (!this.go && !this.geometry);
+    this.$("marker").hidden=!this.go || !this.destination;
+    this.$("pins").hidden=zone || !!this.go;
+    this.$("names").hidden=zone || !!this.go;
+    this.$("passes").hidden=!!this.go;
+    for(const id of ["target","mode"])if(this.$(id).parentElement)this.$(id).parentElement.hidden=!!this.go;
+    if(this.go){
+      this.$("extra").hidden=false;
+      this.$("all").hidden=this.$("list").hidden=true;
+      this.$("count").textContent="GoTo";
+      const script=this.cfg.goto_script;
+      const available=/^script\.[a-z0-9_]+$/.test(script) && this.h.states[script]?.state==="off";
+      this.$("selection").textContent=(this.destination?this.destination.join(", "):"Ziel antippen")+
+        (available?"":script?" · Skript nicht bereit":" · goto_script fehlt");
+      this.$("start").disabled=!available || !this.destination || !this.ready || this.busy ||
+        !["idle","docked"].includes(this.vac?.state);
+    }
   }
   async start(){
     if (this.$("start").disabled) return;
@@ -438,7 +547,13 @@ class JonrRoomCard extends HTMLElement {
     this.busy=true; this.update();
     this.$("msg").textContent="Auftrag wird übermittelt …";
     try {
-      await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
+      if(this.go){
+        const [x,y]=this.destination;
+        await this.h.callService("script",this.cfg.goto_script.slice(7),{
+          x,y,map_id:this.mapId,vacuum_entity:this.cfg.entity
+        });
+        this.destination=null;
+      }else await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
         entity_id:this.cfg.entity, map_id:this.mapId, passes:Number(this.$("passes").value),
         ...(this.zoning?this._zone():{room_ids:[...this.ids].map(Number)}),
         mode:this.$("mode").value
