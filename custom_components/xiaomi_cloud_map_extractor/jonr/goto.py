@@ -5,6 +5,12 @@ import time
 READY = (1, 9, 13, 16)
 
 
+def code(value):
+    if isinstance(value, str) and value.strip().isdecimal():
+        return int(value)
+    return value if type(value) is int else None
+
+
 def distance(info, target, map_id, now):
     if not info or info[4] != map_id or now - info[0] > 15:
         return None
@@ -33,7 +39,27 @@ class Trip:
 
     def read(self):
         c = self.device.core
-        return self.device._batch_get([c.status, c.clean_type_status, c.fault, c.mode, c.fan_speed])
+        props = [c.status, c.clean_type_status, c.fault, c.mode, c.fan_speed]
+        raw = self.device._batch_get(props)
+        return {p: code(raw.get(p)) for p in props}
+
+    def ready_values(self):
+        c = self.device.core
+        for attempt in range(3):
+            values = self.read()
+            status, fault = values[c.status], values[c.fault]
+            if fault not in (0, None):
+                raise ValueError(f"Gerätefehler {fault} (Status {status})")
+            if status in READY and fault == 0:
+                return values
+            if status not in (None, 2, 3, 18, *READY) or attempt == 2:
+                break
+            time.sleep(.5)
+        if status is None or fault is None:
+            raise ValueError(f"Gerätedaten unvollständig (Status {status}, Fehler {fault})")
+        reason = {2: "Roboter beschäftigt", 3: "Startverzögerung", 11: "Zwischenladung",
+                  17: "Ortung läuft", 18: "Station arbeitet"}.get(status, "Roboter nicht bereit")
+        raise ValueError(f"{reason} (Status {status}, Auftrag {values[c.clean_type_status]})")
 
     def begin(self, info):
         c = self.device.core
@@ -45,9 +71,7 @@ class Trip:
         # 12 grid cells = 60 cm. Never extend the rectangle beyond the map.
         if not (l+6 <= x <= r-6 and t+6 <= y <= b-6):
             raise ValueError("Ziel zu nah am Kartenrand")
-        values = self.read()
-        if values.get(c.status) not in READY or values.get(c.fault) != 0:
-            raise ValueError("Roboter nicht bereit")
+        values = self.ready_values()
         for prop, presets, setter, wanted in (
             (c.mode, c.modes, self.device.set_mode, "sweep"),
             (c.fan_speed, c.fan_speeds, self.device.set_fan_speed, "quiet"),
@@ -57,12 +81,10 @@ class Trip:
                 raise ValueError("Einstellungen nicht lesbar")
             self.saved[prop] = (setter, previous, presets[wanted])
         for prop, (setter, _, wanted) in self.saved.items():
-            if self.read().get(prop) != wanted:
+            if self.ready_values().get(prop) != wanted:
                 setter("sweep" if prop == c.mode else "quiet")
         for _ in range(5):
-            values = self.read()
-            if values.get(c.status) not in READY or values.get(c.fault) != 0:
-                raise ValueError("Roboter nicht mehr bereit")
+            values = self.ready_values()
             if all(values.get(p) == config[2] for p,config in self.saved.items()):
                 self.started = time.monotonic()
                 self.device.start_zone_clean([(x-6,y-6,x+6,y+6)])

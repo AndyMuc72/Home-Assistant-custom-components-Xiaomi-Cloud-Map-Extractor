@@ -39,6 +39,24 @@ def frame(x=10):
     return (monotonic(), (0,0,100,100), {}, None, "A", {"x": x, "y": 40})
 
 
+def test_ready_codes():
+    device = Device()
+    trip = Trip(device, (40,40), "A")
+    device.data = {k: str(v) for k,v in device.data.items()}
+    trip.begin(frame())
+    with patch("time.sleep"):
+        trip.finish()
+        for status, fault, message in [(18,0,"Station arbeitet"), (13,4003,"4003"),
+                                       (13,None,"unvollständig"), (7,0,"Status 7")]:
+            device.data.update(s=status, f=fault)
+            try:
+                trip.begin(frame())
+            except ValueError as exc:
+                assert message in str(exc)
+            else:
+                raise AssertionError(status)
+
+
 def test_goto():
     for reason in ("arrival", "stale", "timeout", "switch", "cancel"):
         device = Device()

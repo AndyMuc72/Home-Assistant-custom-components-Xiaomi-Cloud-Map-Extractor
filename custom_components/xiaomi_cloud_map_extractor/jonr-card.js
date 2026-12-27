@@ -88,7 +88,7 @@ class JonrRoomCard extends HTMLElement {
         #pins.cleaning button:is(:hover,:focus-visible,[aria-pressed=true]),#pins.cleaning.all button{opacity:1}
         #tools button{display:grid;place-items:center}
         #tools ha-icon{--mdc-icon-size:21px}
-        #tools button:last-child{border-left:1px solid #15334944;border-radius:0 20px 20px 0}
+        #tools #gear{border-left:1px solid #15334955;border-radius:0 20px 20px 0}
         #zoom button,#tools button{background:transparent;border:none;width:40px;padding:0}
         #box{position:absolute;pointer-events:none;border:2px solid white;box-sizing:border-box;background:#00ffc746;outline:1px solid #134355}
         #passes,#start{flex:0 0 40px;border-radius:50%;padding:0;background:#b9e8ff;color:#113347;border:none}
@@ -195,7 +195,6 @@ class JonrRoomCard extends HTMLElement {
       this.$("list").open=false;
       this.$("clear").click();
     });
-    this._preferences(icon);
     this.$("fan").onchange=e=>this._send("vacuum","set_fan_speed",{fan_speed:e.target.value});
     this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
     for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
@@ -208,6 +207,7 @@ class JonrRoomCard extends HTMLElement {
         }
       });
     }
+    this._preferences(icon);
     this.$("passes").onclick=e=>{
       const btn=e.currentTarget;
       btn.value=btn.value==="1"?"2":"1";
