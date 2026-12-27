@@ -115,6 +115,7 @@ class JonrRoomCard extends HTMLElement {
         #stats>div+div{border-left:1px solid var(--divider-color)}
         #settings{padding:6px 12px 0}
         #msg{padding:0 12px}
+        #stationNotice:not(:empty){padding:6px 12px;font-size:13px;border-left:3px solid var(--warning-color,#ef9a14)}
         #box{touch-action:none;cursor:move;border-style:dashed}
         #box i{position:absolute;width:14px;height:14px;background:#009cc0;border:2px solid white;border-radius:4px;transform:translate(-50%,-50%);cursor:crosshair}
         #alerts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:9px 12px;font-size:13px}
@@ -179,6 +180,7 @@ class JonrRoomCard extends HTMLElement {
         <footer hidden id="settings"><select id="fan" aria-label="Saugleistung"></select>
         <select id="water" aria-label="Wasser"><option value="low">Wasser: Niedrig</option><option value="mid">Wasser: Mittel</option><option value="high">Wasser: Hoch</option></select></footer>
         <section id="prefs" hidden></section>
+        <div id="stationNotice" role="status" aria-live="polite"></div>
         <div id="msg" role="status"></div>
         <div id="alerts" aria-live="polite"><span id="health"></span><span id="maintenance"></span></div>
       </ha-card>`;
@@ -554,7 +556,12 @@ class JonrRoomCard extends HTMLElement {
       this.frame = url+map.state;
       img.src = (url.startsWith("/") ? hass.hassUrl(url) : url)+(url.includes("?")?"&":"?")+"v=1.0-"+encodeURIComponent(map.state);
     }
-    this.$("status").textContent = a.status_de || vac?.state || "Nicht verfügbar";
+    const station=Number(a.raw_status)===18 ? ({
+      HotDry:"Mopps werden getrocknet", WindDry:"Mopps werden getrocknet",
+      WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
+    }[a.station_status_raw] || "Station ist beschäftigt") : null;
+    this.stationActivity=station;
+    this.$("status").textContent = station || a.status_de || vac?.state || "Nicht verfügbar";
     this.$("battery").textContent = (a.battery ?? "–")+" %";
     this._area();
     this._syncPreferences();
@@ -678,8 +685,13 @@ class JonrRoomCard extends HTMLElement {
       this.$("pause").disabled=true;
       this.$("return_to_base").disabled=true;
     }
-    if(this.go && !this.cfg.goto_script && this.vac?.attributes?.goto_message)
-      this.$("selection").textContent+=" · "+this.vac.attributes.goto_message;
+    const blocked=this.go && !this.cfg.goto_script && !active && this.stationActivity;
+    this.$("stationNotice").textContent=blocked
+      ? this.stationActivity+". GoTo ist gesperrt. Bitte danach erneut starten." : "";
+    if(blocked)this.$("start").disabled=true;
+    const message=this.vac?.attributes?.goto_message;
+    if(this.go && !this.cfg.goto_script && message && !message.startsWith("GoTo: Station arbeitet"))
+      this.$("selection").textContent+=" · "+message;
   }
   async start(){
     if (this.$("start").disabled) return;
