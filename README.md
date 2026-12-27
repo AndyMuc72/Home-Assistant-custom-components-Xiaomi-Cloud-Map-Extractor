@@ -4,6 +4,24 @@ Mit dieser Erweiterung siehst du die Live-Karte deines **JONR P20 Pro** (`xtl.va
 
 [Stabile Ausgabe herunterladen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases/latest) · [Alle Veröffentlichungen und Vorabversionen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases)
 
+## Schnellstart
+
+1. **Xiaomi Home prüfen:** Der JONR P20 Pro muss online sein und seine Karte in der App anzeigen.
+2. **[Über HACS installieren](#installation-über-hacs):** Dieses Repository als benutzerdefinierte Integration hinzufügen, herunterladen und Home Assistant neu starten. Nicht parallel zum Original installieren.
+3. **[Mit Xiaomi verbinden](#mit-der-xiaomi-cloud-verbinden):** Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** nach **Xiaomi Cloud Map Extractor** suchen. Mit dem Konto und der Region aus der App anmelden und den Roboter auswählen.
+4. **Dashboard öffnen:** **Bearbeiten → Karte hinzufügen → Manuell** wählen und dieses Beispiel einfügen:
+
+   ```yaml
+   type: custom:jonr-room-card
+   entity: vacuum.jonr_p20_pro
+   image: image.jonr_p20_pro_live_map
+   ```
+
+   Falls deine Entitäten anders heißen, findest du ihre IDs unter **Entwicklerwerkzeuge → Zustände**. Passe die beiden IDs an und speichere die Karte.
+5. **Erste Reinigung:** Eine Raumnummer antippen, den Reinigungsmodus wählen und **Start** drücken.
+
+**Schon installiert?** In HACS die Integration aktualisieren, Home Assistant neu starten und das Dashboard neu laden. Die bestehende Karte kannst du behalten.
+
 ## Die Karte im Dashboard
 
 <img src="docs/jonr/karte.png" width="45%" alt="JONR Live-Karte mit nummerierten Räumen"> <img src="docs/jonr/auswahl.png" width="45%" alt="Raumauswahl für die Reinigung von Wohnzimmer und Küche">
@@ -30,9 +48,9 @@ Wenn das Zahnrad in der unteren Symbolleiste vorhanden ist, öffnet es die Einst
 | Roboter | Teppichstrategie, Wischen bis zum Rand, Reinigung fortsetzen, Nicht stören, Kindersicherung, Stimme und Lautstärke |
 | Kartenanzeige | Quadratmeter oder Quadratfuß, lokal im Browser gespeichert |
 
-Für den Sprachwechsel muss der Roboter das Sprachpaket unterstützen. Während der Reinigung erscheinen die Raumnummern halbtransparent. Über **Namen** kannst du sie zusammen mit den Raumbezeichnungen wieder deutlich hervorheben.
+Für den Sprachwechsel muss der Roboter das Sprachpaket unterstützen. Die Raumnummern bleiben bei unverändertem Grundriss an ihrem Platz. Während der Reinigung verschwindet die Nummer des aktuellen Raums. Beim Raumwechsel erscheint sie wieder.
 
-**Station starten:** Bei angedocktem Roboter und freier Station kannst du über das Zahnrad den Staubbehälter entleeren, die Mopps trocknen oder sie waschen lassen. Der Stoppknopf beendet erkannte laufende Vorgänge.
+**Station bedienen:** Bei angedocktem Roboter und freier Station unter **Zahnrad → Station** auf **Entleeren**, **Trocknen** oder **Waschen** tippen. Das Symbol wird grün, sobald die Station den Vorgang meldet. Nochmaliges Tippen auf das grüne Symbol sendet denselben Befehl wie **Stopp**. Das kann auch eine gleichzeitig laufende Reinigung beenden.
 
 **Nicht stören:** Stelle unter dem Schalter die Zeiten **Von** und **Bis** ein, auch über Mitternacht. Mit dem Häkchen überträgst du das Zeitfenster. Der Schalter aktiviert es separat. Wenn der Roboter keinen Zeitplan liefert, bleiben die Felder gesperrt.
 
