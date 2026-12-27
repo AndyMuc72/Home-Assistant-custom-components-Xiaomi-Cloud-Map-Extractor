@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime
 from .jonr.labels import annotate
+from .jonr.positions import display_positions
 from datetime import timedelta
 from time import monotonic
 from typing import Self
@@ -36,6 +37,7 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         self.connector = connector
         self._source = None
         self._label_key = None
+        self._position_cache = {}
         self._stop_tracking = None
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=DEFAULT_UPDATE_INTERVAL,
                          update_method=self.update_data)
@@ -77,7 +79,10 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
             state = (self.hass.states.get(local) if local else None) or state
         cleaning = bool(state and state.state == "cleaning")
         docked = bool(state and state.state == "docked")
-        key = (data, options, names, cleaning, docked)
+        sleeping = bool(state and str(state.attributes.get("raw_status")) == "16")
+        positions = display_positions(data, self._position_cache, self._map_received, sleeping)
+        data._jonr_positions = positions
+        key = (data, options, names, cleaning, docked, positions)
         if self._label_key and self._label_key[0] is data and key[1:] == self._label_key[1:]:
             return
         try:

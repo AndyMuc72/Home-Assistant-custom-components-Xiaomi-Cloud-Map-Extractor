@@ -45,18 +45,28 @@ def annotate(data, options, names, cleaning, docked=False):
     image = data.image.data.copy()
     mask = data._jonr_mask
     pen = ImageDraw.Draw(image)
-    at_station = docked and getattr(data, "_dock_anchor", None)
-    if not at_station and getattr(data, "_robot_anchor", None):
-        import math
-        dx, dy, r, angle = data._robot_anchor
+    fallback = getattr(data, "_jonr_positions", {})
+    dock = fallback.get("_dock_anchor") or getattr(data, "_dock_anchor", None)
+    robot = fallback.get("_robot_anchor") or getattr(data, "_robot_anchor", None)
+    if fallback.get("_dock_anchor"):
+        dx, dy, r, _ = dock
         u, v = round(image.width/2+dx), round(image.height/2+dy)
-        pen.ellipse((u-r,v-r,u+r,v+r), fill="#102535", outline="white", width=max(1,r//5))
+        pen.ellipse((u-r,v-r,u+r,v+r), fill="#425565", outline="white")
+        pen.polygon([(u+r*x,v+r*y) for x,y in
+                     [(0.2,-.75),(-.48,.08),(-.05,.08),(-.2,.75),(.48,-.1),(.05,-.1)]], fill="white")
+    at_station = docked and dock
+    if not at_station and robot:
+        import math
+        dx, dy, r, angle = robot
+        u, v = round(image.width/2+dx), round(image.height/2+dy)
+        fill = "#607788" if fallback.get("_robot_anchor") else "#102535"
+        pen.ellipse((u-r,v-r,u+r,v+r), fill=fill, outline="white", width=max(1,r//5))
         u += round(.46*r*math.cos(angle))
         v += round(.46*r*math.sin(angle))
         dot = max(1, r//3)
         pen.ellipse((u-dot,v-dot,u+dot,v+dot), fill="white")
     elif at_station:
-        dx, dy, dock_radius, radius = data._dock_anchor
+        dx, dy, dock_radius, radius = dock
         x, y = round(image.width/2+dx), round(image.height/2+dy)
         gap = dock_radius + radius - max(1, min(dock_radius, radius)//4)
         for u, v in ((x,y+gap), (x,y-gap), (x+gap,y), (x-gap,y)):

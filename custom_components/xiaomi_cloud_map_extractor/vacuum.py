@@ -19,11 +19,11 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .jonr.device import XtlVacuumDevice
 from .jonr.telemetry import Telemetry
-from .jonr.goto import Trip
+from .jonr.goto import Trip, distance
 from .jonr.stop import stop_actions, start_cycle
 from .jonr.spec.profiles.xtl import xtl_dnd_label, xtl_dnd_merged, xtl_parse_dnd
 from .jonr.settings import SETTINGS, read_settings, setting_command
-from .jonr.resource import schedule_resource
+from .jonr.resource import schedule_resource, VERSION
 
 SCAN_INTERVAL = timedelta(seconds=30)
 PLATFORM_SCHEMA = BASE_SCHEMA.extend({
@@ -155,6 +155,7 @@ class JonrVacuum(StateVacuumEntity):
             info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
             self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
             self._attr_extra_state_attributes["jonr_settings"] = read_settings(status, self._device.core)
+            self._attr_extra_state_attributes["integration_version"] = VERSION
             self._dnd = xtl_parse_dnd(status.disturb_time_raw)
             self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
             self._attr_extra_state_attributes.update(goto_supported=True, goto_message=self._trip_message,
@@ -165,14 +166,10 @@ class JonrVacuum(StateVacuumEntity):
                     jonr_map_id=info[4])
 
     async def async_goto_point(self, x, y, map_id):
-        info = self._map()
+        info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host) or ()
         if len(info) < 7 or info[4] != map_id or map_id in ("", "None"):
             raise HomeAssistantError("Keine passende Live-Karte")
         coordinator = info[6]
-        coordinator.connector.force_refresh()
-        await coordinator.async_refresh()
-        if not coordinator.last_update_success:
-            raise HomeAssistantError("Live-Karte konnte nicht aktualisiert werden")
         async with self._lock:
             active = self.hass.data.setdefault("xcme_goto", {})
             if self._host in active or monotonic() - self._last_request < 15:
@@ -181,7 +178,7 @@ class JonrVacuum(StateVacuumEntity):
             trip = Trip(self._device, (x,y), map_id)
             active[self._host] = trip
             self._trip_cancel = asyncio.Event()
-            self._trip_message = "GoTo: Zone wird gestartet"
+            self._trip_message = "GoTo: Warte auf aktuelle Position"
             self._trip_task = self.hass.async_create_background_task(
                 self._watch_trip(trip, coordinator), "JONR GoTo")
         self.async_schedule_update_ha_state(True)
@@ -189,8 +186,33 @@ class JonrVacuum(StateVacuumEntity):
     async def _watch_trip(self, trip, coordinator):
         run = self.hass.async_add_executor_job
         try:
+            # A sleeping robot may omit its position on the first refresh.
+            # Never substitute a display-only cached marker for telemetry.
+            for attempt in range(3):
+                if self._trip_cancel.is_set():
+                    self._trip_message = "GoTo abgebrochen"
+                    return
+                coordinator.connector.force_refresh()
+                async with asyncio.timeout(8):
+                    await coordinator.async_refresh()
+                info = self.hass.data["xcme_jonr_maps"].get(self._host)
+                if not info or info[4] != trip.map_id:
+                    raise ValueError("Karte gewechselt")
+                try:
+                    if not coordinator.last_update_success or info[0] < self._last_request:
+                        raise ValueError("Keine neue Karte von Xiaomi")
+                    distance(info, trip.target, trip.map_id, monotonic())
+                    break
+                except ValueError as exc:
+                    if attempt == 2:
+                        raise ValueError(f"{exc}. Roboter aufwecken und erneut starten.") from exc
+                    try:
+                        await asyncio.wait_for(self._trip_cancel.wait(), 2)
+                    except TimeoutError:
+                        pass
             async with self._lock:
                 if self._trip_cancel.is_set():
+                    self._trip_message = "GoTo abgebrochen"
                     return
                 await run(trip.begin, self._map())
             self._trip_message = "GoTo: Zonenfahrt"
