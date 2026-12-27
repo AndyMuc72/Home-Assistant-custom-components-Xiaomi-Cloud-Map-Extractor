@@ -42,15 +42,9 @@ Mit dem Mausrad oder zwei Fingern zoomen. Bei geöffnetem Schloss verschiebst du
 
 Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger vertikal über die Karte, um das Dashboard zu scrollen. Für eine Zone tippe zwei gegenüberliegende Ecken an. Das Etikett rechts neben dem Status schaltet die Raumnamen um. Akku, Fläche und Dauer stehen mit Symbolen in einer Zeile unter dem Bild.
 
-### GoTo (optional)
+### Positionsdaten
 
-Tippe auf die Stecknadel in der unteren Leiste und markiere einen Punkt. Das Markieren sendet keinen Auftrag. Der Treiber bietet keinen bestätigten direkten Fahrbefehl. Ohne experimentellen Zonenmodus ist für **Start** ein eigenes kompatibles Home-Assistant-Skript erforderlich.
-
-**Experimenteller Zonenmodus:** Wenn die Karte beim Ziel „Start saugt leise in einer Zielzone“ anzeigt, funktioniert GoTo auch ohne Skript. Es startet eine echte Saugzone und versucht anhand der Cloud-Position am Ziel zu stoppen. Nur unter Aufsicht und nicht gleichzeitig über andere Apps steuern. Bei Verbindungsproblemen oder Ausfall von Home Assistant können Stopp und Wiederherstellung der Einstellungen ausbleiben. Bei Bedarf direkt am Gerät stoppen. Ein konfiguriertes Skript hat Vorrang.
-
-**Position fehlt?** Die Bildentität zeigt `vacuum_position`, `charger` und die zugehörigen Quellen `vacuum_position_source` und `charger_source`. `map` steht für Kartendaten, `last_known` für die letzte bekannte Position und `unavailable` für fehlende Daten. Im Schlaf kann die letzte Position bis zu 15 Minuten grau erscheinen. GoTo versucht bis zu drei Kartenabrufe und startet nie allein aufgrund des Zwischenspeichers. Prüfe die geladene Integration über `integration_version` der Roboterentität.
-
-Nur wenn du ein solches Skript eingerichtet hast, ergänze im Dashboard unterhalb von `image:` beispielsweise `goto_script: script.jonr_ziel_anfahren`. Das Skript erhält `x` und `y` als absolute JONR-Rasterkoordinaten sowie `map_id` und `vacuum_entity`. Es muss das Ziel prüfen und die Fahrt selbst auslösen.
+**Position fehlt?** Die Bildentität zeigt `vacuum_position`, `charger` und die zugehörigen Quellen `vacuum_position_source` und `charger_source`. `map` steht für Kartendaten, `last_known` für die letzte bekannte Position und `unavailable` für fehlende Daten. Im Schlaf kann die letzte Position bis zu 15 Minuten grau erscheinen. Prüfe die geladene Integration über `integration_version` der Roboterentität.
 
 ## Installation über HACS
 
