@@ -26,7 +26,9 @@ Mit dem Mausrad oder zwei Fingern zoomen. Öffne das Schloss neben den Zoomtaste
 
 ### GoTo (optional)
 
-Tippe auf die Stecknadel in der unteren Leiste und markiere einen Punkt. Das Markieren sendet keinen Auftrag. Für **Start** ist ein eigenes kompatibles Home-Assistant-Skript erforderlich, da der Treiber keinen bestätigten direkten Fahrbefehl bietet. Eine Punktreinigung ist kein Ersatz dafür.
+Tippe auf die Stecknadel in der unteren Leiste und markiere einen Punkt. Das Markieren sendet keinen Auftrag. Der Treiber bietet keinen bestätigten direkten Fahrbefehl. Ohne experimentellen Zonenmodus ist für **Start** ein eigenes kompatibles Home-Assistant-Skript erforderlich.
+
+**Experimenteller Zonenmodus (Vorabversion):** Wenn die Karte beim Ziel „Start saugt leise in einer Zielzone“ anzeigt, funktioniert GoTo auch ohne Skript. Es startet eine echte Saugzone und versucht anhand der Cloud-Position am Ziel zu stoppen. Nur unter Aufsicht und nicht gleichzeitig über andere Apps steuern. Bei Verbindungsproblemen oder Ausfall von Home Assistant können Stopp und Wiederherstellung der Einstellungen ausbleiben. Bei Bedarf direkt am Gerät stoppen. Ein konfiguriertes Skript hat Vorrang.
 
 Nur wenn du ein solches Skript eingerichtet hast, ergänze im Dashboard unterhalb von `image:` beispielsweise `goto_script: script.jonr_ziel_anfahren`. Das Skript erhält `x` und `y` als absolute JONR-Rasterkoordinaten sowie `map_id` und `vacuum_entity`. Es muss das Ziel prüfen und die Fahrt selbst auslösen.
 
