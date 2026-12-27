@@ -20,6 +20,18 @@ Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ec
 
 Über die Symbolleiste kannst du pausieren, stoppen, zur Station zurückkehren sowie Saugleistung und Wasser direkt ändern. Unter der Leiste stehen Fehler von Roboter und Station sowie Wartungshinweise ab 15 % Restlebensdauer.
 
+### Einstellungen über das Zahnrad
+
+Wenn das Zahnrad in der unteren Symbolleiste vorhanden ist, öffnet es die Einstellungen direkt unter der Karte. Änderungen an Roboter und Station werden sofort gesendet. Nicht gemeldete Einstellungen bleiben deaktiviert.
+
+| Bereich | Einstellungen |
+| --- | --- |
+| Station | Waschintervall, automatische Trocknung, Trockenzeit und automatisches Entleeren |
+| Roboter | Teppichstrategie, Wischen bis zum Rand, Reinigung fortsetzen, Nicht stören, Kindersicherung, Stimme und Lautstärke |
+| Kartenanzeige | Quadratmeter oder Quadratfuß, lokal im Browser gespeichert |
+
+Für den Sprachwechsel muss der Roboter das Sprachpaket unterstützen. Während der Reinigung erscheinen die Raumnummern halbtransparent. Über **Namen** kannst du sie zusammen mit den Raumbezeichnungen wieder deutlich hervorheben.
+
 ### Zoom und Verschieben
 
 Mit dem Mausrad oder zwei Fingern zoomen. Öffne das Schloss neben den Zoomtasten, um die vergrößerte Karte mit der rechten Maustaste oder zwei Fingern zu verschieben. Das Fadenkreuz stellt die Gesamtansicht wieder her. Die Verschiebung ist zunächst gesperrt.
