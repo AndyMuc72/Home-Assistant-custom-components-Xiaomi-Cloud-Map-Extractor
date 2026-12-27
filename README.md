@@ -18,7 +18,17 @@ Mit dieser Erweiterung siehst du die Live-Karte deines **JONR P20 Pro** (`xtl.va
 
 Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ecken an. Ziehe die Fläche zum Verschieben oder die Ecken zum Ändern der Größe. Mit **1× / 2×** wechselst du die Durchgänge. Erst **Start** sendet den Reinigungsauftrag. Bitte teste die erste Zone unter Aufsicht.
 
-Der Zoom bleibt zentriert. Über die Symbolleiste kannst du pausieren, stoppen, zur Station zurückkehren sowie Saugleistung und Wasser direkt ändern. Unter der Leiste stehen Fehler von Roboter und Station sowie Wartungshinweise ab 15 % Restlebensdauer.
+Über die Symbolleiste kannst du pausieren, stoppen, zur Station zurückkehren sowie Saugleistung und Wasser direkt ändern. Unter der Leiste stehen Fehler von Roboter und Station sowie Wartungshinweise ab 15 % Restlebensdauer.
+
+### Zoom und Verschieben
+
+Mit dem Mausrad oder zwei Fingern zoomen. Öffne das Schloss neben den Zoomtasten, um die vergrößerte Karte mit der rechten Maustaste oder zwei Fingern zu verschieben. Das Fadenkreuz stellt die Gesamtansicht wieder her. Die Verschiebung ist zunächst gesperrt.
+
+### GoTo (optional)
+
+Tippe auf die Stecknadel in der unteren Leiste und markiere einen Punkt. Das Markieren sendet keinen Auftrag. Für **Start** ist ein eigenes kompatibles Home-Assistant-Skript erforderlich, da der Treiber keinen bestätigten direkten Fahrbefehl bietet. Eine Punktreinigung ist kein Ersatz dafür.
+
+Nur wenn du ein solches Skript eingerichtet hast, ergänze im Dashboard unterhalb von `image:` beispielsweise `goto_script: script.jonr_ziel_anfahren`. Das Skript erhält `x` und `y` als absolute JONR-Rasterkoordinaten sowie `map_id` und `vacuum_entity`. Es muss das Ziel prüfen und die Fahrt selbst auslösen.
 
 ## Installation über HACS
 
