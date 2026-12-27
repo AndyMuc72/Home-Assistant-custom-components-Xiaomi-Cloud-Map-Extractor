@@ -13,7 +13,7 @@ class JonrRoomCard extends HTMLElement {
     this.resize = new ResizeObserver(()=>this._positionRoomLabels());
     this.resize.observe(this);
   }
-  disconnectedCallback(){this.resize?.disconnect();}
+  disconnectedCallback(){this.resize?.disconnect();clearTimeout(this.noticeTimer);}
   _positionRoomLabels(){
     if (!this.shadowRoot || !this.$("pins").classList.contains("all")) return;
     const map = this.$("map").getBoundingClientRect();
@@ -67,16 +67,30 @@ class JonrRoomCard extends HTMLElement {
         #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
         #zoom{position:absolute;right:5px;bottom:5px}
         #zoom,#tools{display:flex;background:#b9e8ff;color:#113347;border-radius:22px;width:max-content}
-        #tools{margin:0 auto 10px}
+        #tools{margin:auto;padding:0 6px}
+        #tools button{display:grid;place-items:center}
+        #tools ha-icon{--mdc-icon-size:21px}
+        #tools button:last-child{border-left:1px solid #15334944;border-radius:0 20px 20px 0}
         #zoom button,#tools button{background:transparent;border:none;width:40px;padding:0}
         #box{position:absolute;pointer-events:none;border:2px solid white;box-sizing:border-box;background:#00ffc746;outline:1px solid #134355}
         #passes,#start{flex:0 0 40px;border-radius:50%;padding:0;background:#b9e8ff;color:#113347;border:none}
         #start{background:#0085ad;color:white}
-        #commands{flex-wrap:nowrap;gap:5px;padding:12px 8px}
-        #commands select{flex:1 1 0;padding:5px;font-size:13px;text-overflow:ellipsis}
+        #commands{flex-wrap:nowrap;gap:6px;padding:9px 10px}
+        #commands label{display:flex;align-items:center;position:relative;flex:1;min-width:0}
+        #commands label ha-icon{position:absolute;left:9px;pointer-events:none}
+        #commands select{width:100%;padding:5px 3px 5px 32px;font-size:14px;text-overflow:ellipsis;border-radius:12px}
+        ha-card{container-type:inline-size}
+        @container (max-width:390px){
+          #commands label ha-icon{display:none}
+          #commands select{padding-left:5px;font-size:13px}
+        }
+        #stats>div{flex:1}
+        #stats>div+div{border-left:1px solid var(--divider-color)}
+        #settings{padding:6px 12px 0}
+        #msg{padding:0 12px}
         #box{touch-action:none;cursor:move;border-style:dashed}
         #box i{position:absolute;width:14px;height:14px;background:#009cc0;border:2px solid white;border-radius:4px;transform:translate(-50%,-50%);cursor:crosshair}
-        #alerts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:12px;font-size:13px}
+        #alerts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:9px 12px;font-size:13px}
         #health{color:var(--success-color,#169658)}
         #health[data-level=error]{color:var(--error-color,#e64a42)}
         #health[data-level=unknown]{color:inherit}
@@ -122,13 +136,14 @@ class JonrRoomCard extends HTMLElement {
           <div id="selection"></div>
           <details id="list"><summary>Raumliste</summary><div id="rooms"></div></details>
         </section>
-        <footer id="commands"><select id="target" aria-label="Bereich">
+        <footer id="commands"><label><ha-icon id="areaIcon" icon="mdi:floor-plan"></ha-icon><select id="target" aria-label="Bereich">
           <option value="rooms">Räume</option><option value="all">Alle Räume</option><option value="zone">Zone</option>
-        </select><select id="mode" aria-label="Reinigungsmodus">
+          <option value="list">Raumliste</option><option value="clear">Auswahl löschen</option>
+        </select></label><label><ha-icon id="modeIcon" icon="mdi:fan"></ha-icon><select id="mode" aria-label="Reinigungsmodus">
           <option value="sweep">Saugen</option><option value="mop">Wischen</option>
           <option value="both">Saugen &amp; Wischen</option>
           <option value="sweep_then_mop">Erst saugen, dann wischen</option>
-        </select><button id="passes" value="1" title="Durchgänge wechseln">1×</button>
+        </select></label><button id="passes" value="1" title="Durchgänge wechseln">1×</button>
         <button id="start" title="Reinigung starten" aria-label="Reinigung starten" disabled><ha-icon icon="mdi:play"></ha-icon></button></footer>
         <div id="tools"></div>
         <footer hidden id="settings"><select id="fan" aria-label="Saugleistung"></select>
@@ -174,11 +189,23 @@ class JonrRoomCard extends HTMLElement {
       btn.value=btn.value==="1"?"2":"1";
       btn.textContent=btn.value+"×";
     };
+    this.$("mode").onchange=e=>this.$("modeIcon").setAttribute("icon",
+      "mdi:"+["fan","water-outline","water-plus-outline","order-bool-ascending"][e.target.selectedIndex]);
     this.$("target").onchange=()=>{
       const target=this.$("target").value;
-      this.zoning=target==="zone";
+      this.$("list").open=target==="list";
+      if(target==="list"){
+        this.zoning=false;
+        this.points=[];
+        this.$("target").value="rooms";
+        this.update();
+        return;
+      }
+      this.zoning=target==="zone" || (target==="clear" && this.zoning);
+      if(this.zoning)this.$("target").value="zone";
       this.$(target==="all"?"all":"clear").click();
     };
+    this.$("list").ontoggle=()=>{if(this.rooms)this.update();};
     this._bindZone();
     this.$("names").onclick = () => {
       const on = this.$("pins").classList.toggle("all");
@@ -374,7 +401,14 @@ class JonrRoomCard extends HTMLElement {
     this.$("target").disabled=!!this.busy;
     if(this.$("target").options)this.$("target").options[2].disabled=!this.geometry;
     if(this.$("map").style)this.$("map").style.touchAction=zone?"none":"auto";
-    this.$("extra").hidden=!zone && !this.ids.size && this.ready;
+    this.$("extra").hidden=this.ready && (zone || !this.$("list").open);
+    this.$("areaIcon").setAttribute?.("icon",zone?"mdi:selection":"mdi:floor-plan");
+    const options=this.$("target").options;
+    if(options){
+      options[0].textContent=this.ids.size?"Räume ("+this.ids.size+")":"Räume";
+      options[4].disabled=!this.ids.size && !this.points.length;
+      this.$("target").title=this.$("selection").textContent;
+    }
     for(const id of ["pins","names","all","list"])this.$(id).hidden=zone;
     const box=this.$("box");
     box.hidden=!zone || !this.points.length;
@@ -400,6 +434,7 @@ class JonrRoomCard extends HTMLElement {
   }
   async start(){
     if (this.$("start").disabled) return;
+    clearTimeout(this.noticeTimer);
     this.busy=true; this.update();
     this.$("msg").textContent="Auftrag wird übermittelt …";
     try {
@@ -411,6 +446,9 @@ class JonrRoomCard extends HTMLElement {
       this.ids.clear();
       this.points=[];
       this.$("msg").textContent="Auftrag übermittelt";
+      this.noticeTimer=setTimeout(()=>{
+        if(this.$("msg").textContent==="Auftrag übermittelt")this.$("msg").textContent="";
+      },3500);
       if(!this.zoning)this.$("target").value="rooms";
     } catch (e) {
       this.$("msg").textContent=e.message || "Auftrag fehlgeschlagen";
@@ -418,6 +456,7 @@ class JonrRoomCard extends HTMLElement {
   }
 }
 if (!customElements.get("jonr-room-card")) customElements.define("jonr-room-card", JonrRoomCard);
+if (!customElements.get("jonr-compact-card")) customElements.define("jonr-compact-card", class extends JonrRoomCard {});
 window.customCards = window.customCards || [];
 if (!window.customCards.some(card=>card.type==="jonr-room-card")) {
   window.customCards.push({type:"jonr-room-card", name:"JONR P20 Pro",
