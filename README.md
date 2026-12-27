@@ -32,6 +32,10 @@ Wenn das Zahnrad in der unteren Symbolleiste vorhanden ist, öffnet es die Einst
 
 Für den Sprachwechsel muss der Roboter das Sprachpaket unterstützen. Während der Reinigung erscheinen die Raumnummern halbtransparent. Über **Namen** kannst du sie zusammen mit den Raumbezeichnungen wieder deutlich hervorheben.
 
+**Station starten:** Bei angedocktem Roboter und freier Station kannst du über das Zahnrad den Staubbehälter entleeren, die Mopps trocknen oder sie waschen lassen. Der Stoppknopf beendet erkannte laufende Vorgänge.
+
+**Nicht stören:** Stelle unter dem Schalter die Zeiten **Von** und **Bis** ein, auch über Mitternacht. Mit dem Häkchen überträgst du das Zeitfenster. Der Schalter aktiviert es separat. Wenn der Roboter keinen Zeitplan liefert, bleiben die Felder gesperrt.
+
 ### Zoom und Verschieben
 
 Mit dem Mausrad oder zwei Fingern zoomen. Bei geöffnetem Schloss verschiebst du die vergrößerte Karte mit der rechten Maustaste oder zwei Fingern. Das Fadenkreuz stellt die Gesamtansicht wieder her.
