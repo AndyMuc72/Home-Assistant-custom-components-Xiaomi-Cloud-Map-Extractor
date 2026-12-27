@@ -654,7 +654,11 @@ class JonrRoomCard extends HTMLElement {
     this.$("resume").hidden=state!=="paused";
     this.$("pause").hidden=state==="paused";
     this.$("pause").disabled=state!=="cleaning";
-    this.$("stop").disabled=!["cleaning","paused","returning"].includes(state);
+    const raw=Number(this.vac?.attributes?.raw_status);
+    const stationRunning=["HotDry","WindDry","WashMop","ClctDust"].includes(this.vac?.attributes?.station_status_raw);
+    this.$("stop").disabled=!this.vac || ["unknown","unavailable"].includes(state) ||
+      !(stationRunning || [14,17,18].includes(raw) || ["cleaning","paused","returning"].includes(state));
+    this.$("stop").title="Roboter und laufenden Stationsvorgang stoppen";
     this.$("return_to_base").disabled=!["cleaning","idle","paused"].includes(state);
     for (const id of ["clear","all","mode","passes"]) this.$(id).disabled = !!this.busy;
     this.$("start").disabled = !!this.busy || !!this.drag || !this.ready || !(zone?this._zone():this.ids.size) ||

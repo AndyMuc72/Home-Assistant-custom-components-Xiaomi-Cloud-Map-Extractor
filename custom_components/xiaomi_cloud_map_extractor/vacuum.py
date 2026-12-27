@@ -20,6 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .jonr.device import XtlVacuumDevice
 from .jonr.telemetry import Telemetry
 from .jonr.goto import Trip
+from .jonr.stop import stop_actions
 from .jonr.settings import SETTINGS, read_settings, setting_command
 from .jonr.resource import schedule_resource
 
@@ -300,12 +301,13 @@ class JonrVacuum(StateVacuumEntity):
         await self._command(self._device.pause)
 
     async def async_stop(self, **kwargs):
+        stop_robot = True
         if self._trip_task:
             self._trip_cancel.set()
             await self._trip_task
-            if "prüfen" not in (self._trip_message or ""):
-                return
-        await self._command(self._device.stop)
+            # Trip.finish already handles the robot unless its stop failed.
+            stop_robot = "prüfen" in (self._trip_message or "")
+        await self._command(partial(stop_actions, self._device, stop_robot))
 
     async def async_return_to_base(self, **kwargs):
         await self._command(self._device.return_home)
