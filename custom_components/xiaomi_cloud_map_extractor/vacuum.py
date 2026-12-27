@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .jonr.device import XtlVacuumDevice
 from .jonr.telemetry import Telemetry
-from .jonr.stop import stop_actions, start_cycle
+from .jonr.stop import stop_actions, start_cycle, stop_cycle
 from .jonr.spec.profiles.xtl import xtl_dnd_label, xtl_dnd_merged, xtl_parse_dnd
 from .jonr.settings import SETTINGS, read_settings, setting_command
 from .jonr.resource import schedule_resource, VERSION
@@ -74,6 +74,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
         ("start_station", {vol.Required("cycle"): vol.In(["empty", "dry", "wash"])}),
+        ("stop_station", {vol.Required("cycle"): vol.In(["empty", "dry", "wash"])}),
         ("set_quiet_hours", {vol.Required(k): vol.Match(r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
                              for k in ("start", "end")}),
         ("configure_robot", {vol.Required("setting"): vol.In(list(SETTINGS)),
@@ -118,6 +119,7 @@ class JonrVacuum(StateVacuumEntity):
         self._device = device
         self._attr_name = name
         self._lock = asyncio.Lock()
+        self._station_timers = []
         self._last_request = float("-inf")
         self._dnd = None
 
@@ -126,6 +128,7 @@ class JonrVacuum(StateVacuumEntity):
         local = self.hass.data.setdefault("xcme_jonr_local", {})
         local[self._host] = self.entity_id
         self.async_on_remove(lambda: local.pop(self._host, None))
+        self.async_on_remove(self._cancel_station_refresh)
 
     async def async_update(self):
         async with self._lock:
@@ -205,6 +208,26 @@ class JonrVacuum(StateVacuumEntity):
 
     async def async_start_station(self, cycle):
         await self._command(partial(start_cycle, self._device, cycle))
+        self._refresh_station()
+
+    async def async_stop_station(self, cycle):
+        await self._command(partial(stop_cycle, self._device, cycle))
+        self._refresh_station()
+
+    def _cancel_station_refresh(self):
+        for timer in self._station_timers:
+            timer.cancel()
+        self._station_timers.clear()
+
+    def _refresh_station(self):
+        # The device can acknowledge before its station status changes.
+        def refresh():
+            if self.hass:
+                self.async_schedule_update_ha_state(True)
+
+        self._cancel_station_refresh()
+        for delay in (2, 8):
+            self._station_timers.append(self.hass.loop.call_later(delay, refresh))
 
     async def async_set_quiet_hours(self, start, end):
         if start == end or not xtl_dnd_label(self._dnd):

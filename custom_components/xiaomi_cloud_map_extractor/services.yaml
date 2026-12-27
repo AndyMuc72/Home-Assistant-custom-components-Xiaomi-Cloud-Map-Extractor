@@ -13,12 +13,16 @@ clean_room:
 start_station:
   name: JONR Stationsvorgang starten
   target: *target
-  fields:
+  fields: &station_fields
     cycle:
       required: true
       selector:
         select:
           options: [empty, dry, wash]
+stop_station:
+  name: JONR Stationsvorgang stoppen
+  target: *target
+  fields: *station_fields
 set_quiet_hours:
   name: JONR Ruhezeit
   target: *target

@@ -14,6 +14,16 @@ def start_cycle(device, cycle):
     actions[cycle]()
 
 
+def stop_cycle(device, cycle):
+    status = device.core.robot_status
+    current = device._batch_get([status]).get(status)
+    if {"HotDry": "dry", "WindDry": "dry", "WashMop": "wash", "ClctDust": "empty"}.get(current) != cycle:
+        raise ValueError("Stationsvorgang nicht mehr aktiv")
+    actions = {"empty": device.xtl_stop_collect_dust, "dry": device.xtl_stop_dry_mop,
+               "wash": device.xtl_stop_wash_mop}
+    actions[cycle]()
+
+
 def stop_actions(device):
     core = device.core
     try:

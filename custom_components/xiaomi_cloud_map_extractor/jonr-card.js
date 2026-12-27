@@ -73,14 +73,12 @@ class JonrRoomCard extends HTMLElement {
         #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
         #zoom{position:absolute;right:5px;bottom:5px}
         #zoom button[aria-pressed=true]{background:#007762;border-radius:50%}
-        #zoom,#tools{display:flex;background:#b9e8ff;color:#113347;border-radius:22px;width:max-content}
-        #tools{margin:auto;padding:0 4px;max-width:100%;box-sizing:border-box}
-        #tools button{min-width:0}
+        #zoom,#tools,#cycles{display:flex;background:#b9e8ff;color:#113347;border-radius:22px;width:max-content}
+        #tools,#cycles{margin:auto;padding:0 4px;max-width:100%;box-sizing:border-box}
+        #tools button,#cycles button{min-width:0}
         #prefs{padding:10px 14px;border-top:1px solid var(--divider-color)}
-        #cycles,#quiet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-        #cycles button,#quiet button{padding:5px 1px;font-size:12px}
-        #cycles ha-icon{display:block;margin:auto auto 3px}
-        #quiet{align-items:end;grid-template-columns:1fr 1fr 38px}
+        #quiet button{padding:5px 1px;font-size:12px}
+        #quiet{display:grid;gap:5px;align-items:end;grid-template-columns:1fr 1fr 38px}
         #prefs #quiet label{display:grid;gap:2px;min-width:0;color:var(--secondary-text-color)}
         #quiet input{box-sizing:border-box;width:100%;min-width:0;height:40px;font:inherit;color:inherit;background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:6px}
         #prefs p{font-size:13px;margin:4px 0}
@@ -99,10 +97,10 @@ class JonrRoomCard extends HTMLElement {
         #prefs output{min-width:32px;text-align:right}
         #pins.cleaning button{opacity:.32;transition:opacity .15s}
         #pins.cleaning button:is(:hover,:focus-visible,[aria-pressed=true]),#pins.cleaning.all button{opacity:1}
-        #tools button{display:grid;place-items:center}
-        #tools ha-icon{--mdc-icon-size:21px}
+        #tools button,#cycles button{display:grid;place-items:center}
+        #tools ha-icon,#cycles ha-icon{--mdc-icon-size:21px}
         #tools #gear{border-left:1px solid #15334955;border-radius:0 20px 20px 0}
-        #zoom button,#tools button{background:transparent;border:none;width:40px;padding:0}
+        #zoom button,#tools button,#cycles button{background:transparent;border:none;width:40px;padding:0}
         #box{position:absolute;pointer-events:none;border:2px solid white;box-sizing:border-box;background:#00ffc746;outline:1px solid #134355}
         #passes,#start{flex:0 0 40px;border-radius:50%;padding:0;background:#b9e8ff;color:#113347;border:none}
         #start{background:#0085ad;color:white}
@@ -129,7 +127,7 @@ class JonrRoomCard extends HTMLElement {
         #health[data-level=error]{color:var(--error-color,#e64a42)}
         #health[data-level=unknown]{color:inherit}
         #maintenance{color:var(--warning-color,#ef9a14)}
-        #tools button[aria-pressed=true]{background:#007762;border-radius:50%}
+        #tools button[aria-pressed=true],#cycles button[aria-pressed=true]{background:#007762;border-radius:50%;color:white;opacity:1}
         [hidden]{display:none!important}
         #pins button{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse,1));border-radius:50%;
           background:#172d40;color:white;border:1.5px solid white;padding:0;width:25px;height:25px;
@@ -311,8 +309,10 @@ class JonrRoomCard extends HTMLElement {
     panel.append(cycles);
     for(const [key,name,symbol] of [["empty","Entleeren","delete-empty-outline"],
       ["dry","Trocknen","weather-windy"],["wash","Waschen","washing-machine"]]){
-      icon("cycles","cycle-"+key,name,symbol,()=>this._preferenceAction("start_station",{cycle:key},"cycleMsg"));
-      this.$("cycle-"+key).append(name);
+      icon("cycles","cycle-"+key,name,symbol,()=>{
+        const stop=this._activeCycle()===key;
+        return this._preferenceAction(stop?"stop_station":"start_station",{cycle:key},"cycleMsg");
+      });
     }
     cycles.insertAdjacentHTML("afterend",'<p id="cycleMsg" role="status"></p>');
     row("mop_wash_freq","Waschintervall",{5:"5 min",10:"10 min",15:"15 min"});
@@ -368,13 +368,22 @@ class JonrRoomCard extends HTMLElement {
     }catch(e){this.$(id).textContent=e.message || "Befehl fehlgeschlagen";}
     finally{this.saving=false;this._syncPreferences();}
   }
+  _activeCycle(){
+    return {HotDry:"dry",WindDry:"dry",WashMop:"wash",ClctDust:"empty"}[this.vac?.attributes?.station_status_raw];
+  }
   _syncPreferences(){
     if(!this.inputs || this.$("prefs").hidden)return;
     const a=this.vac?.attributes || {};
     const busy=!!this.saving || !this.vac || ["unknown","unavailable"].includes(this.vac.state);
     const docked=this.vac?.state==="docked" && [9,13].includes(Number(a.raw_status))
       && ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw);
-    for(const button of this.$("cycles").children)button.disabled=busy || !docked;
+    const active=this._activeCycle();
+    for(const button of this.$("cycles").children){
+      const running=button.id==="cycle-"+active && !["unknown","unavailable"].includes(this.vac?.state);
+      button.setAttribute("aria-pressed",String(running));
+      button.title=button.getAttribute("aria-label")+(running?" stoppen":" starten");
+      button.disabled=busy || (!running && !docked);
+    }
     if(this.pendingHours===a.quiet_hours){
       this.pendingHours=null;
       this.$("quietMsg").textContent="Ruhezeit gespeichert";
@@ -696,7 +705,7 @@ class JonrRoomCard extends HTMLElement {
     this.$("pause").hidden=state==="paused";
     this.$("pause").disabled=state!=="cleaning";
     const raw=Number(this.vac?.attributes?.raw_status);
-    const stationRunning=["HotDry","WindDry","WashMop","ClctDust"].includes(this.vac?.attributes?.station_status_raw);
+    const stationRunning=!!this._activeCycle();
     this.$("stop").disabled=!this.vac || ["unknown","unavailable"].includes(state) ||
       !(stationRunning || [14,17,18].includes(raw) || ["cleaning","paused","returning"].includes(state));
     this.$("stop").title="Roboter und laufenden Stationsvorgang stoppen";

@@ -26,6 +26,28 @@ def test_start_station():
         raise AssertionError(station)
 
 
+def test_targeted_station_stop():
+    stop_cycle = runpy.run_path(str(Path(__file__).parents[1] /
+        "custom_components/xiaomi_cloud_map_extractor/jonr/stop.py"))["stop_cycle"]
+    for status, key, expected in [
+        ("HotDry", "dry", call.xtl_stop_dry_mop()),
+        ("WindDry", "dry", call.xtl_stop_dry_mop()),
+        ("WashMop", "wash", call.xtl_stop_wash_mop()),
+        ("ClctDust", "empty", call.xtl_stop_collect_dust()),
+    ]:
+        device = Mock()
+        device._batch_get.return_value = {device.core.robot_status: status}
+        stop_cycle(device, key)
+        assert device.method_calls[1:] == [expected]
+        device._batch_get.return_value = {device.core.robot_status: "Charged"}
+        try:
+            stop_cycle(device, key)
+        except ValueError:
+            assert len(device.method_calls) == 3
+        else:
+            raise AssertionError(status)
+
+
 def test_stop():
     for raw, cycle, expected in [
         (18, "HotDry", [call.xtl_stop_dry_mop()]),
