@@ -34,7 +34,9 @@ Für den Sprachwechsel muss der Roboter das Sprachpaket unterstützen. Während 
 
 ### Zoom und Verschieben
 
-Mit dem Mausrad oder zwei Fingern zoomen. Öffne das Schloss neben den Zoomtasten, um die vergrößerte Karte mit der rechten Maustaste oder zwei Fingern zu verschieben. Das Fadenkreuz stellt die Gesamtansicht wieder her. Die Verschiebung ist zunächst gesperrt.
+Mit dem Mausrad oder zwei Fingern zoomen. Bei geöffnetem Schloss verschiebst du die vergrößerte Karte mit der rechten Maustaste oder zwei Fingern. Das Fadenkreuz stellt die Gesamtansicht wieder her.
+
+Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger vertikal über die Karte, um das Dashboard zu scrollen. Für eine Zone tippe zwei gegenüberliegende Ecken an. Das Etikett rechts neben dem Status schaltet die Raumnamen um. Akku, Fläche und Dauer stehen mit Symbolen in einer Zeile unter dem Bild.
 
 ### GoTo (optional)
 
