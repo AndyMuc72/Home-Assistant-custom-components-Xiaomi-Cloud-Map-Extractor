@@ -134,7 +134,7 @@ class JonrRoomCard extends HTMLElement {
         #pins button{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse,1));border-radius:50%;
           background:#172d40;color:white;border:1.5px solid white;padding:0;width:25px;height:25px;
           min-height:0;font-size:12px;font-weight:600;box-shadow:0 1px 3px #0005}
-        #pins button.active{border-color:#ffce55;box-shadow:0 0 0 2px #ffce55}
+        #pins button[hidden]{display:none}
         #pins button[aria-pressed=true]{background:#007762;box-shadow:0 0 0 2px #65ffcc;z-index:2}
         #pins span{display:none;position:absolute;top:-25px;left:50%;transform:translateX(-50%);
           background:#112636;color:white;padding:3px 5px;border-radius:4px;white-space:nowrap;
@@ -647,14 +647,14 @@ class JonrRoomCard extends HTMLElement {
         this.buttons.push({id,pin,item});
       }
     }
+    const cleaningRoom = vac?.state==="cleaning" ? String(b.jonr_room) : null;
     for (const {id,pin} of this.buttons) {
       const pos = b.room_points?.[id];
-      pin.hidden = !pos;
-      if (!pos) continue;
+      pin.hidden = !pos || id===cleaningRoom;
+      if (pin.hidden) continue;
       const [x,y] = pos;
       pin.style.left = x+"%"; pin.style.top = y+"%";
-      pin.className = (x<22?"edgeL":x>78?"edgeR":"")+(y<12?" below":"")+
-        (vac.state==="cleaning" && +id===b.jonr_room?" active":"");
+      pin.className = (x<22?"edgeL":x>78?"edgeR":"")+(y<12?" below":"");
     }
     this.update();
     this._positionRoomLabels();
