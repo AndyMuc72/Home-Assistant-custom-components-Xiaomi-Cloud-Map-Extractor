@@ -2,19 +2,19 @@
 
 Mit dieser Erweiterung siehst du die Live-Karte deines **JONR P20 Pro** (`xtl.vacuum.xm2216`) und kannst einzelne Räume direkt im Dashboard zur Reinigung auswählen. Die Karte kommt aus der Xiaomi Cloud, die Steuerung läuft über dein lokales Netzwerk.
 
-[Stabile Version 1.0.1](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases/tag/v1.0.1) · [Beta 2 mit Zonenreinigung](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases/tag/v1.0.0-beta.2) · [Alle Versionen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases)
+[Stabile Ausgabe herunterladen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases/latest) · [Alle Veröffentlichungen und Vorabversionen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases)
 
 ## Die Karte im Dashboard
 
-<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/v1.0.0-beta.2/docs/jonr/karte.png" width="45%" alt="JONR Live-Karte mit nummerierten Räumen"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/v1.0.0-beta.2/docs/jonr/auswahl.png" width="45%" alt="Raumauswahl für die Reinigung von Wohnzimmer und Küche">
+<img src="docs/jonr/karte.png" width="45%" alt="JONR Live-Karte mit nummerierten Räumen"> <img src="docs/jonr/auswahl.png" width="45%" alt="Raumauswahl für die Reinigung von Wohnzimmer und Küche">
 
-*Links die Übersicht, rechts die Raumauswahl. Die Screenshots zeigen die Karte aus Version 1.0 mit einem Beispielgrundriss und simulierten Werten. Beta 2 hat eine neue Bedienleiste.*
+*Links die Übersicht, rechts die Raumauswahl. Die Bilder verwenden einen Beispielgrundriss und simulierte Werte. Die Bedienleiste kann je nach Installation abweichen.*
 
 - **Räume auswählen:** Tippe auf die Raumnummern. Ein zweiter Tipp entfernt den Raum wieder. Mit der Maus über einer Nummer siehst du den Namen, mit **Namen** alle Beschriftungen.
 - **Reinigung starten:** Wähle Saugen, Wischen, beides gleichzeitig oder erst Saugen und dann Wischen. Der Modus gilt für alle ausgewählten Räume. Die Reihenfolge bestimmt der Roboter.
 - **Fahrt verfolgen:** Die Karte zeigt Roboter und Ladestation. Die Fahrspur erscheint, wenn Xiaomi Streckendaten liefert. Akku, Fläche und Dauer stehen unter der Karte.
 
-### Zusätzlich in Beta 2
+### Zonen und kompakte Steuerung (falls verfügbar)
 
 Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ecken an. Ziehe die Fläche zum Verschieben oder die Ecken zum Ändern der Größe. Mit **1× / 2×** wechselst du die Durchgänge. Erst **Start** sendet den Reinigungsauftrag. Bitte teste die erste Zone unter Aufsicht.
 
@@ -30,13 +30,51 @@ Der Zoom bleibt zentriert. Über die Symbolleiste kannst du pausieren, stoppen, 
    https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor
    ```
 
-2. Suche nach **Xiaomi Cloud Map Extractor** von **AndyMuc72**. Lade **v1.0.1** herunter. Für die Zonensteuerung wähle stattdessen die Vorabversion **v1.0.0-beta.2**. Starte Home Assistant neu.
-3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle **Xiaomi Cloud Map Extractor**. Melde dich mit deinem Xiaomi-Konto an und wähle die passende Region und den JONR. Halte die lokale IP-Adresse und den Gerätetoken bereit.
-4. Lade das Dashboard neu. Wähle **Dashboard bearbeiten → Karte hinzufügen → JONR P20 Pro**. Prüfe die Vorschau und speichere die Karte.
+2. Suche nach **Xiaomi Cloud Map Extractor** von **AndyMuc72**. Installiere die Integration und starte Home Assistant neu. Prüfe für optionale Funktionen die [Hinweise zu den Veröffentlichungen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases).
 
-## Dashboard per YAML
+## Mit der Xiaomi Cloud verbinden
 
-Alternativ unter **Karte hinzufügen → Manuell** einfügen. Dieser Block gehört ins Dashboard, nicht in die `configuration.yaml`.
+Öffne **Xiaomi Home** und prüfe, ob der Roboter online ist und seine Karte angezeigt wird. Verwende dasselbe Xiaomi-Konto und dieselbe Serverregion wie in der App. Die Region richtet sich nach der Einrichtung des Roboters, nicht nach deinem Standort.
+
+### Interaktive Karte einrichten
+
+1. Öffne in Home Assistant **Einstellungen → Geräte & Dienste → Integration hinzufügen → Xiaomi Cloud Map Extractor**. Bei einem bereits eingerichteten Gerät nutze die erneute Anmeldung, falls Home Assistant sie anfordert.
+2. Wähle **QR-Code/Anmeldelink** und bestätige die Anmeldung bei Xiaomi. Alternativ gib die E-Mail-Adresse oder Nutzer-ID deines Xiaomi-Kontos und das zugehörige Passwort ein. Falls Xiaomi ein CAPTCHA oder einen Bestätigungscode per E-Mail anfordert, schließe die Prüfung im Dialog ab.
+3. Wähle den JONR P20 Pro aus der Geräteliste. Prüfe die vorgeschlagene lokale IP-Adresse und den 32-stelligen Gerätetoken. Der Token ist nicht dein Xiaomi-Passwort. Home Assistant muss den Roboter im lokalen Netzwerk erreichen können. Eine feste IP-Zuweisung im Router verhindert spätere Adresswechsel.
+4. Bestätige die Einrichtung und warte auf die erste Karte. Kontrolliere unter **Entwicklerwerkzeuge → Zustände**, ob die Bild- und die Staubsaugerentität verfügbar sind.
+
+**Kein Roboter in der Liste?** Vergleiche Konto und Region mit Xiaomi Home. **Karte da, aber keine Steuerung?** Prüfe zuerst die lokale IP, die Netzwerkverbindung und den Token. Veröffentliche weder Token noch Anmeldelinks, QR-Codes oder Zugangsdaten.
+
+### Alternative: zusätzliche Kamera per YAML
+
+Für die klassische Kamera nach dem [Originalprojekt](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor#configuration) trägst du folgende Werte in `secrets.yaml` ein. Ersetze die Platzhalter lokal. Für die interaktive Karte ist diese zusätzliche Kamera **nicht erforderlich**.
+
+```yaml
+xiaomi_vacuum_host: "192.0.2.10"
+xiaomi_vacuum_token: "DEIN_GERAETETOKEN"
+xiaomi_cloud_username: "name@example.invalid"
+xiaomi_cloud_password: "DEIN_XIAOMI_PASSWORT"
+```
+
+Ergänze in `configuration.yaml` den Kameraeintrag. Wenn `camera:` bereits existiert, füge nur den Listeneintrag darunter ein. `de` ist ein Beispiel für die deutsche Serverregion.
+
+```yaml
+camera:
+  - platform: xiaomi_cloud_map_extractor
+    host: !secret xiaomi_vacuum_host
+    token: !secret xiaomi_vacuum_token
+    username: !secret xiaomi_cloud_username
+    password: !secret xiaomi_cloud_password
+    country: "de"
+    draw: [all]
+    attributes: [calibration_points, rooms, vacuum_position, charger, path]
+```
+
+Prüfe die Konfiguration unter **Entwicklerwerkzeuge → YAML** und starte Home Assistant neu. Die Kamera ersetzt nicht die Bildentität der interaktiven Karte.
+
+## Dashboard einrichten
+
+Lade das Dashboard neu. Wähle **Dashboard bearbeiten → Karte hinzufügen → JONR P20 Pro** oder füge unter **Karte hinzufügen → Manuell** diesen Block ein:
 
 ```yaml
 type: custom:jonr-room-card
@@ -44,17 +82,17 @@ entity: vacuum.jonr_p20_pro
 image: image.jonr_p20_pro_live_map
 ```
 
-Prüfe beide Entitäts-IDs unter **Entwicklerwerkzeuge → Zustände**, falls du den Roboter umbenannt hast.
+Für die kompakte Bedienleiste kannst du bei unterstützten Installationen `type: custom:jonr-compact-card` einsetzen. Prüfe beide Entitäts-IDs unter **Entwicklerwerkzeuge → Zustände**.
 
 ### Optionale Konfigurationsdateien
 
-[Steuerung und Sensoren](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/blob/v1.0.0-beta.2/docs/jonr/configuration.yaml) · [Secrets-Vorlage](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/blob/v1.0.0-beta.2/docs/jonr/secrets.example.yaml) · [Dashboard-Karte](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/blob/v1.0.0-beta.2/docs/jonr/karte.yaml) · [Zusätzliche Kamera](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/blob/v1.0.0-beta.2/docs/jonr/kamera.yaml)
+[Steuerung und Sensoren](docs/jonr/configuration.yaml) · [Secrets-Vorlage](docs/jonr/secrets.example.yaml) · [Dashboard-Karte](docs/jonr/karte.yaml) · [Zusätzliche Kamera](docs/jonr/kamera.yaml)
 
 Übernimm nur die benötigten Abschnitte. Einen vorhandenen YAML-Eintrag für denselben Roboter nicht doppelt anlegen. Zugangsdaten gehören ausschließlich in deine lokale `secrets.yaml`.
 
 ## Häufige Fragen
 
-**Die Karte wird nicht gefunden.** Im normalen Speichermodus wird das JavaScript-Modul automatisch registriert. Prüfe unter **Einstellungen → Dashboards → Ressourcen**, ob es nur einen Eintrag für `/xcme-jonr.js` gibt. Bei manueller Verwaltung verwende für Beta 2 `/xcme-jonr.js?v=1.0.0-beta.2`. Danach den Browser neu laden.
+**Die Karte wird nicht gefunden.** Im normalen Speichermodus wird das JavaScript-Modul automatisch registriert. Prüfe unter **Einstellungen → Dashboards → Ressourcen**, ob es nur einen Eintrag für `/xcme-jonr.js` gibt. Bei manueller Verwaltung trage `/xcme-jonr.js` als JavaScript-Modul ein. Danach den Browser neu laden.
 
 **Es fehlen Räume oder Start bleibt gesperrt.** Warte die erste Kartenaktualisierung ab. Prüfe die Attribute `room_points` der Bildentität und `room_ids` des Roboters. Beide müssen zur selben Karte gehören. Zum Starten muss der Roboter bereit oder angedockt sein.
 

@@ -1,0 +1,16 @@
+# Optional statt automatischer Steuerung. In bestehende Listen einordnen.
+# Die Live-Map (image) wird weiterhin über den UI-Geräteeintrag bereitgestellt.
+vacuum:
+  - platform: xiaomi_cloud_map_extractor
+    name: JONR P20 Pro
+    host: !secret xiaomi_vacuum_host
+    token: !secret xiaomi_vacuum_token
+    room_labels:
+      enabled: true
+      interactive: true
+    # Optional: vorhandene Statusquelle (eigene ID einsetzen)
+    # status_entity: vacuum.mein_roboter
+
+sensor:
+  - platform: xiaomi_cloud_map_extractor
+    source: vacuum.jonr_p20_pro

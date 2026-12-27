@@ -1,0 +1,3 @@
+type: custom:jonr-room-card
+entity: vacuum.jonr_p20_pro
+image: image.jonr_p20_pro_live_map
