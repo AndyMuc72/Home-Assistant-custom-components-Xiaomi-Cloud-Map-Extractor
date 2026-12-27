@@ -94,15 +94,14 @@ def draw(generator, data, grid, width, height):
 
 
 def draw_trace(image, data):
-    """Keep Xiaomi segments separate; outline first so adjacent passes stay visible."""
+    """Blend once so crossing and repeated passes stay equally subtle."""
     dims = data.image.dimensions
-    width = max(1, round(dims.scale))
-    lines = []
+    width = max(1, round(dims.scale * 0.65))
+    opacity = Image.new("L", image.size)
+    pen = ImageDraw.Draw(opacity)
     for segment in data.path.path:
         points = [p.to_img(dims) for p in segment]
         if len(points) > 1:
-            lines.append([(round(p.x), round(p.y)) for p in points])
-    pen = ImageDraw.Draw(image, "RGBA")
-    for color, size in (("#294965", width+2), ("#ffffff", width)):
-        for line in lines:
-            pen.line(line, fill=color, width=size, joint="curve")
+            pen.line([(round(p.x), round(p.y)) for p in points],
+                     fill=135, width=width, joint="curve")
+    image.paste("white", (0, 0, *image.size), opacity)
