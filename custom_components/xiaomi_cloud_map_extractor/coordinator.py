@@ -44,8 +44,6 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
 
     async def update_data(self: Self) -> XiaomiCloudMapExtractorData:
         try:
-            if getattr(self.connector, "map_host", None) in self.hass.data.get("xcme_goto", {}):
-                self.connector.force_refresh()
             result = await self.connector.get_data()
             if result.map_data and "jonr_bounds" in result.map_data.additional_parameters:
                 self._jonr_update(result.map_data.additional_parameters)
@@ -108,7 +106,7 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
             self._map_received = monotonic()
         self.hass.data.setdefault("xcme_jonr_maps", {})[host] = (
             self._map_received, params["jonr_bounds"], params["jonr_rooms"], params.get("jonr_room"),
-            params.get("jonr_map_id"), params.get("xtl_raw_vacuum_position"), self
+            params.get("jonr_map_id")
         )
         if not hasattr(self, "_normal_interval"):
             self._normal_interval = self.update_interval
@@ -129,8 +127,6 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         seconds = {"cleaning": 3, "returning": 3, "paused": 10, "docked": 60, "idle": 60}
         self.update_interval = (timedelta(seconds=seconds[state.state])
                                 if state and state.state in seconds else self._normal_interval)
-        if host in self.hass.data.get("xcme_goto", {}):
-            self.update_interval = timedelta(seconds=2)
 
     async def set_auto_updating(self, updating: bool) -> None:
         self.connector.set_auto_updating(updating)

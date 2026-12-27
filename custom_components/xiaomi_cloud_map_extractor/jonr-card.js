@@ -73,7 +73,6 @@ class JonrRoomCard extends HTMLElement {
         #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
         #zoom{position:absolute;right:5px;bottom:5px}
         #zoom button[aria-pressed=true]{background:#007762;border-radius:50%}
-        #marker{position:absolute;pointer-events:none;transform:translate(-50%,-100%) scale(var(--inverse,1));transform-origin:bottom;color:#ffdd52;filter:drop-shadow(0 1px 2px #111);--mdc-icon-size:32px}
         #zoom,#tools{display:flex;background:#b9e8ff;color:#113347;border-radius:22px;width:max-content}
         #tools{margin:auto;padding:0 4px;max-width:100%;box-sizing:border-box}
         #tools button{min-width:0}
@@ -123,7 +122,6 @@ class JonrRoomCard extends HTMLElement {
         #stats>div+div{border-left:1px solid var(--divider-color)}
         #settings{padding:6px 12px 0}
         #msg{padding:0 12px}
-        #stationNotice:not(:empty){padding:6px 12px;font-size:13px;border-left:3px solid var(--warning-color,#ef9a14)}
         #box{touch-action:none;cursor:move;border-style:dashed}
         #box i{position:absolute;width:14px;height:14px;background:#009cc0;border:2px solid white;border-radius:4px;transform:translate(-50%,-50%);cursor:crosshair}
         #alerts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:9px 12px;font-size:13px}
@@ -188,7 +186,6 @@ class JonrRoomCard extends HTMLElement {
         <footer hidden id="settings"><select id="fan" aria-label="Saugleistung"></select>
         <select id="water" aria-label="Wasser"><option value="low">Wasser: Niedrig</option><option value="mid">Wasser: Mittel</option><option value="high">Wasser: Hoch</option></select></footer>
         <section id="prefs" hidden></section>
-        <div id="stationNotice" role="status" aria-live="polite"></div>
         <div id="msg" role="status"></div>
         <div id="alerts" aria-live="polite"><span id="health"></span><span id="maintenance"></span></div>
       </ha-card>`;
@@ -210,13 +207,6 @@ class JonrRoomCard extends HTMLElement {
         ["stop","Stopp","stop"],["return_to_base","Zur Station","home-import-outline"]]){
       icon("tools",id,title,symbol,()=>this._send("vacuum",id==="resume"?"start":id));
     }
-    icon("tools","goto","GoTo: Ziel wählen","map-marker-outline",()=>{
-      if(this.busy)return;
-      this.go=!this.go;
-      this.zoning=false;
-      this.$("list").open=false;
-      this.$("clear").click();
-    });
     this.$("fan").onchange=e=>this._send("vacuum","set_fan_speed",{fan_speed:e.target.value});
     this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
     for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
@@ -262,7 +252,7 @@ class JonrRoomCard extends HTMLElement {
     this.$("all").onclick = () => {this.points=[];this.ids = new Set(Object.keys(this.rooms)); this.update();};
     this.$("clear").onclick = () => {
       if(!this.zoning)this.$("target").value="rooms";
-      this.ids.clear(); this.points=[]; this.destination=null; this.update();
+      this.ids.clear(); this.points=[]; this.update();
     };
     this.$("start").onclick = () => this.start();
   }
@@ -381,7 +371,7 @@ class JonrRoomCard extends HTMLElement {
   _syncPreferences(){
     if(!this.inputs || this.$("prefs").hidden)return;
     const a=this.vac?.attributes || {};
-    const busy=!!this.saving || !!a.goto_active || !this.vac || ["unknown","unavailable"].includes(this.vac.state);
+    const busy=!!this.saving || !this.vac || ["unknown","unavailable"].includes(this.vac.state);
     const docked=this.vac?.state==="docked" && [9,13].includes(Number(a.raw_status))
       && ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw);
     for(const button of this.$("cycles").children)button.disabled=busy || !docked;
@@ -398,7 +388,7 @@ class JonrRoomCard extends HTMLElement {
     for(const [key,input] of this.inputs){
       if(key==="unit"){input.value=this.unit || "m2";continue;}
       const value=a.jonr_settings?.[key];
-      input.disabled=this.saving || !!a.goto_active || value==null ||
+      input.disabled=this.saving || value==null ||
         ["unknown","unavailable"].includes(this.vac?.state);
       input.title=value==null?"Nicht verfügbar":"";
       input.parentElement.dataset.missing=String(value==null && input.type==="checkbox");
@@ -418,9 +408,6 @@ class JonrRoomCard extends HTMLElement {
   }
   _navigation(icon){
     const map=this.$("map"), view=this.$("view"), touches=new Map();
-    const marker=document.createElement("ha-icon");
-    marker.id="marker"; marker.setAttribute("icon","mdi:map-marker"); marker.hidden=true;
-    map.append(marker);
     this.zoom=1;
     let x=0,y=0,pan=true,right=null,pinch=null,ignore=false;
     icon("zoom","lock","Verschieben sperren","lock-open-variant",()=>{
@@ -493,12 +480,6 @@ class JonrRoomCard extends HTMLElement {
     for(const name of ["pointerup","pointercancel"])map.addEventListener(name,end,true);
     map.addEventListener("click",e=>{
       if(ignore && e.detail){e.stopImmediatePropagation();return;}
-      if(!this.go || !this.geometry || !this.ready || this.busy)return;
-      const r=map.getBoundingClientRect();
-      const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
-      this.destination=this._gridPoint([u,v]);
-      marker.style.left=u*100+"%"; marker.style.top=v*100+"%";
-      this.update();
     },true);
   }
   _bindZone(){
@@ -599,9 +580,7 @@ class JonrRoomCard extends HTMLElement {
     this.h = hass;
     if (!this.cfg) return;
     const vac = hass.states[this.cfg.entity], map = hass.states[this.cfg.image];
-    const script=hass.states[this.cfg.goto_script];
-    if (vac === this.vac && map === this.map && this.script===script) return;
-    this.script=script;
+    if (vac === this.vac && map === this.map) return;
     this.vac = vac; this.map = map;
     const a = vac?.attributes || {}, b = map?.attributes || {};
     this._alerts(vac,a);
@@ -624,7 +603,6 @@ class JonrRoomCard extends HTMLElement {
       HotDry:"Mopps werden getrocknet", WindDry:"Mopps werden getrocknet",
       WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
     }[a.station_status_raw] || "Station ist beschäftigt") : null;
-    this.stationActivity=station;
     this.$("status").textContent = station || a.status_de || vac?.state || "Nicht verfügbar";
     this.$("battery").textContent = (a.battery ?? "–")+" %";
     this._area();
@@ -640,7 +618,6 @@ class JonrRoomCard extends HTMLElement {
     const signature = JSON.stringify([this.cfg.entity,this.mapId,this.rooms,this.geometry]);
     if (signature !== this.signature) {
       this.signature = signature;
-      this.destination=null;
       this._transform?.(1);
       this.drag=null;
       if(!this.zoning)this.$("target").value="rooms";
@@ -727,39 +704,6 @@ class JonrRoomCard extends HTMLElement {
     for (const id of ["clear","all","mode","passes"]) this.$(id).disabled = !!this.busy;
     this.$("start").disabled = !!this.busy || !!this.drag || !this.ready || !(zone?this._zone():this.ids.size) ||
       !["idle","docked"].includes(this.vac?.state);
-    this.$("goto").setAttribute?.("aria-pressed",String(!!this.go));
-    this.$("goto").disabled=!!this.busy || (!this.go && !this.geometry);
-    this.$("marker").hidden=!this.go || !this.destination;
-    this.$("pins").hidden=zone || !!this.go;
-    this.$("names").hidden=zone || !!this.go;
-    this.$("passes").hidden=!!this.go;
-    for(const id of ["target","mode"])if(this.$(id).parentElement)this.$(id).parentElement.hidden=!!this.go;
-    if(this.go){
-      this.$("extra").hidden=false;
-      this.$("all").hidden=this.$("list").hidden=true;
-      this.$("count").textContent="GoTo";
-      const script=this.cfg.goto_script;
-      const available=script ? /^script\.[a-z0-9_]+$/.test(script) && this.h.states[script]?.state==="off"
-        : this.vac?.attributes?.goto_supported;
-      this.$("selection").textContent=(this.destination?this.destination.join(", "):"Ziel antippen")+
-        (script?(available?"":" · Skript nicht bereit"):available?" · Start saugt leise in einer Zielzone.":" · Integration aktualisieren");
-      this.$("start").disabled=!available || !this.destination || !this.ready || this.busy ||
-        !["idle","docked"].includes(this.vac?.state);
-    }
-    const active=this.vac?.attributes?.goto_active;
-    if(active){
-      this.$("start").disabled=true;
-      this.$("stop").disabled=false;
-      this.$("pause").disabled=true;
-      this.$("return_to_base").disabled=true;
-    }
-    const blocked=this.go && !this.cfg.goto_script && !active && this.stationActivity;
-    this.$("stationNotice").textContent=blocked
-      ? this.stationActivity+". GoTo ist gesperrt. Bitte danach erneut starten." : "";
-    if(blocked)this.$("start").disabled=true;
-    const message=this.vac?.attributes?.goto_message;
-    if(this.go && !this.cfg.goto_script && message && !message.startsWith("GoTo: Station arbeitet"))
-      this.$("selection").textContent+=" · "+message;
   }
   async start(){
     if (this.$("start").disabled) return;
@@ -767,19 +711,7 @@ class JonrRoomCard extends HTMLElement {
     this.busy=true; this.update();
     this.$("msg").textContent="Auftrag wird übermittelt …";
     try {
-      if(this.go){
-        const [x,y]=this.destination;
-        if(this.cfg.goto_script){
-          await this.h.callService("script",this.cfg.goto_script.slice(7),{
-            x,y,map_id:this.mapId,vacuum_entity:this.cfg.entity
-          });
-          this.destination=null;
-        }else{
-          await this.h.callService("xiaomi_cloud_map_extractor","goto_point",{
-            x,y,map_id:this.mapId,entity_id:this.cfg.entity
-          });
-        }
-      }else await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
+      await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
         entity_id:this.cfg.entity, map_id:this.mapId, passes:Number(this.$("passes").value),
         ...(this.zoning?this._zone():{room_ids:[...this.ids].map(Number)}),
         mode:this.$("mode").value

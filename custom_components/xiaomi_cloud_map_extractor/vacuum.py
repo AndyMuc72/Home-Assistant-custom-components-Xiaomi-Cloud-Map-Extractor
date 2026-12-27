@@ -19,7 +19,6 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .jonr.device import XtlVacuumDevice
 from .jonr.telemetry import Telemetry
-from .jonr.goto import Trip, distance
 from .jonr.stop import stop_actions, start_cycle
 from .jonr.spec.profiles.xtl import xtl_dnd_label, xtl_dnd_merged, xtl_parse_dnd
 from .jonr.settings import SETTINGS, read_settings, setting_command
@@ -79,8 +78,6 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
                              for k in ("start", "end")}),
         ("configure_robot", {vol.Required("setting"): vol.In(list(SETTINGS)),
                              vol.Required("value"): vol.Coerce(str)}),
-        ("goto_point", {vol.Required("map_id"): cv.string,
-                        vol.Required("x"): int, vol.Required("y"): int}),
         ("clean_rooms", {
             vol.Required("room_ids"): vol.All([vol.All(int, vol.Range(min=3, max=63))],
                                                vol.Length(min=1, max=61), vol.Unique()),
@@ -122,9 +119,7 @@ class JonrVacuum(StateVacuumEntity):
         self._attr_name = name
         self._lock = asyncio.Lock()
         self._last_request = float("-inf")
-        self._trip_task = None
         self._dnd = None
-        self._trip_message = None
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
@@ -158,111 +153,16 @@ class JonrVacuum(StateVacuumEntity):
             self._attr_extra_state_attributes["integration_version"] = VERSION
             self._dnd = xtl_parse_dnd(status.disturb_time_raw)
             self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
-            self._attr_extra_state_attributes.update(goto_supported=True, goto_message=self._trip_message,
-                                                     goto_active=self._trip_task is not None)
             if info:
                 self._attr_extra_state_attributes.update(
                     zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
                     jonr_map_id=info[4])
-
-    async def async_goto_point(self, x, y, map_id):
-        info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host) or ()
-        if len(info) < 7 or info[4] != map_id or map_id in ("", "None"):
-            raise HomeAssistantError("Keine passende Live-Karte")
-        coordinator = info[6]
-        async with self._lock:
-            active = self.hass.data.setdefault("xcme_goto", {})
-            if self._host in active or monotonic() - self._last_request < 15:
-                raise HomeAssistantError("Auftrag läuft bereits")
-            self._last_request = monotonic()
-            trip = Trip(self._device, (x,y), map_id)
-            active[self._host] = trip
-            self._trip_cancel = asyncio.Event()
-            self._trip_message = "GoTo: Warte auf aktuelle Position"
-            self._trip_task = self.hass.async_create_background_task(
-                self._watch_trip(trip, coordinator), "JONR GoTo")
-        self.async_schedule_update_ha_state(True)
-
-    async def _watch_trip(self, trip, coordinator):
-        run = self.hass.async_add_executor_job
-        try:
-            # A sleeping robot may omit its position on the first refresh.
-            # Never substitute a display-only cached marker for telemetry.
-            for attempt in range(3):
-                if self._trip_cancel.is_set():
-                    self._trip_message = "GoTo abgebrochen"
-                    return
-                coordinator.connector.force_refresh()
-                async with asyncio.timeout(8):
-                    await coordinator.async_refresh()
-                info = self.hass.data["xcme_jonr_maps"].get(self._host)
-                if not info or info[4] != trip.map_id:
-                    raise ValueError("Karte gewechselt")
-                try:
-                    if not coordinator.last_update_success or info[0] < self._last_request:
-                        raise ValueError("Keine neue Karte von Xiaomi")
-                    distance(info, trip.target, trip.map_id, monotonic())
-                    break
-                except ValueError as exc:
-                    if attempt == 2:
-                        raise ValueError(f"{exc}. Roboter aufwecken und erneut starten.") from exc
-                    try:
-                        await asyncio.wait_for(self._trip_cancel.wait(), 2)
-                    except TimeoutError:
-                        pass
-            async with self._lock:
-                if self._trip_cancel.is_set():
-                    self._trip_message = "GoTo abgebrochen"
-                    return
-                await run(trip.begin, self._map())
-            self._trip_message = "GoTo: Zonenfahrt"
-            self.async_schedule_update_ha_state(True)
-            refresh = self.hass.async_create_task(coordinator.async_refresh())
-            while not self._trip_cancel.is_set():
-                try:
-                    await asyncio.wait_for(self._trip_cancel.wait(), 2)
-                    self._trip_message = "GoTo abgebrochen"
-                    break
-                except TimeoutError:
-                    pass
-                async with self._lock:
-                    info = self.hass.data["xcme_jonr_maps"].get(self._host)
-                    if info and monotonic() - info[0] > 5 and refresh.done():
-                        refresh = self.hass.async_create_task(coordinator.async_refresh())
-                    reason = await run(trip.check, info)
-                if reason:
-                    self._trip_message = "GoTo: " + reason
-                    break
-            else:
-                self._trip_message = "GoTo abgebrochen"
-        except ValueError as exc:
-            self._trip_message = f"GoTo: {exc}"
-        except Exception:
-            self._trip_message = "GoTo: Verbindungsfehler, Roboter prüfen"
-        finally:
-            async with self._lock:
-                try:
-                    await run(trip.finish)
-                except Exception:
-                    self._trip_message = "GoTo: Stopp oder Einstellungen nicht bestätigt, Roboter prüfen"
-                finally:
-                    self.hass.data["xcme_goto"].pop(self._host, None)
-                    self._trip_task = None
-            self.async_schedule_update_ha_state(True)
-
-    async def async_will_remove_from_hass(self):
-        if self._trip_task:
-            self._trip_cancel.set()
-            await self._trip_task
-        await super().async_will_remove_from_hass()
 
     async def async_clean_rooms(self, room_ids, mode, map_id, passes=None):
         await self._start_selection(room_ids, mode, map_id, passes)
 
     async def _start_selection(self, room_ids, mode, map_id, passes, zone=None):
         async with self._lock:
-            if self._trip_task:
-                raise HomeAssistantError("GoTo zuerst stoppen")
             info = self._map()
             if zone:
                 l, t, r, b = info[1]
@@ -331,8 +231,6 @@ class JonrVacuum(StateVacuumEntity):
 
     async def _command(self, method):
         async with self._lock:
-            if self._trip_task:
-                raise HomeAssistantError("GoTo zuerst stoppen")
             try:
                 await self.hass.async_add_executor_job(method)
             except Exception as exc:
@@ -346,13 +244,7 @@ class JonrVacuum(StateVacuumEntity):
         await self._command(self._device.pause)
 
     async def async_stop(self, **kwargs):
-        stop_robot = True
-        if self._trip_task:
-            self._trip_cancel.set()
-            await self._trip_task
-            # Trip.finish already handles the robot unless its stop failed.
-            stop_robot = "prüfen" in (self._trip_message or "")
-        await self._command(partial(stop_actions, self._device, stop_robot))
+        await self._command(partial(stop_actions, self._device))
 
     async def async_return_to_base(self, **kwargs):
         await self._command(self._device.return_home)

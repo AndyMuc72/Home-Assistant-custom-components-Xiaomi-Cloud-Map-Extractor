@@ -43,23 +43,6 @@ configure_robot:
       required: true
       selector:
         text: {}
-goto_point:
-  name: JONR GoTo (Zonenreinigung)
-  description: Startet eine echte Saugzone und versucht am Ziel zu stoppen.
-  target: *target
-  fields:
-    map_id:
-      required: true
-      selector:
-        text: {}
-    x:
-      required: true
-      selector:
-        number: {min: 0, max: 65535, mode: box}
-    y:
-      required: true
-      selector:
-        number: {min: 0, max: 65535, mode: box}
 clean_rooms:
   name: JONR Räume reinigen
   description: Ausgewählte Räume mit einem gemeinsamen Modus reinigen.
