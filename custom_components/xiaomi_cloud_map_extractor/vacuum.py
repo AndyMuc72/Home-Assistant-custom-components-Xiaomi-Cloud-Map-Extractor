@@ -268,6 +268,7 @@ class JonrVacuum(StateVacuumEntity):
 
     async def async_stop(self, **kwargs):
         await self._command(partial(stop_actions, self._device))
+        self._refresh_station()
 
     async def async_return_to_base(self, **kwargs):
         await self._command(self._device.return_home)

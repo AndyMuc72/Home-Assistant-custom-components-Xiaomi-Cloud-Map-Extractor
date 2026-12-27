@@ -310,8 +310,11 @@ class JonrRoomCard extends HTMLElement {
     for(const [key,name,symbol] of [["empty","Entleeren","delete-empty-outline"],
       ["dry","Trocknen","weather-windy"],["wash","Waschen","washing-machine"]]){
       icon("cycles","cycle-"+key,name,symbol,()=>{
-        const stop=this._activeCycle()===key;
-        return this._preferenceAction(stop?"stop_station":"start_station",{cycle:key},"cycleMsg");
+        if(this._activeCycle()===key){
+          this.$("cycleMsg").textContent="";
+          return this._send("vacuum","stop",{},"cycleMsg");
+        }
+        return this._preferenceAction("start_station",{cycle:key},"cycleMsg");
       });
     }
     cycles.insertAdjacentHTML("afterend",'<p id="cycleMsg" role="status"></p>');
@@ -381,7 +384,7 @@ class JonrRoomCard extends HTMLElement {
     for(const button of this.$("cycles").children){
       const running=button.id==="cycle-"+active && !["unknown","unavailable"].includes(this.vac?.state);
       button.setAttribute("aria-pressed",String(running));
-      button.title=button.getAttribute("aria-label")+(running?" stoppen":" starten");
+      button.title=running?this.$("stop").title:button.getAttribute("aria-label")+" starten";
       button.disabled=busy || (!running && !docked);
     }
     if(this.pendingHours===a.quiet_hours){
@@ -569,10 +572,10 @@ class JonrRoomCard extends HTMLElement {
         return Number.isFinite(n) && n>=0 && n<=15?"⚠ "+name+": "+n+" % übrig":"";
       }).filter(Boolean).join(" · "):"";
   }
-  async _send(domain,action,args={}){
-    this.$("msg").textContent="";
+  async _send(domain,action,args={},message="msg"){
+    this.$(message).textContent="";
     try {await this.h.callService(domain,action,{entity_id:this.cfg.entity,...args});}
-    catch(e){this.$("msg").textContent=e.message || "Befehl fehlgeschlagen";}
+    catch(e){this.$(message).textContent=e.message || "Befehl fehlgeschlagen";}
   }
   _gridPoint([x,y]){
     const [left,top,w,h,angle]=this.geometry;
