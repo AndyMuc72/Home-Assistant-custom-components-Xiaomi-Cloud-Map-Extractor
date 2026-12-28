@@ -10,10 +10,10 @@ class JonrRoomCard extends HTMLElement {
     return {entity,image};
   }
   connectedCallback(){
-    this.resize = new ResizeObserver(()=>this._transform?.());
+    this.resize = new ResizeObserver(()=>{this._transform?.();this._placePopup();});
     this.resize.observe(this);
   }
-  disconnectedCallback(){this.resize?.disconnect();clearTimeout(this.noticeTimer);}
+  disconnectedCallback(){this.resize?.disconnect();this._closePopup();clearTimeout(this.noticeTimer);}
   _positionRoomLabels(){
     if (!this.shadowRoot || !this.$("pins").classList.contains("all")) return;
     const map = this.$("map").getBoundingClientRect();
@@ -107,11 +107,12 @@ class JonrRoomCard extends HTMLElement {
         #commands{flex-wrap:nowrap;gap:6px;padding:9px 10px}
         #commands label{display:flex;align-items:center;position:relative;flex:1;min-width:0}
         #commands label ha-icon{position:absolute;left:9px;pointer-events:none}
-        #commands select{width:100%;padding:5px 3px 5px 32px;font-size:14px;text-overflow:ellipsis;border-radius:12px}
+        #commands label button{width:100%;padding:5px 19px 5px 32px;font-size:14px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left}
+        #commands label button:after{content:"▴";position:absolute;right:6px}
         ha-card{container-type:inline-size}
         @container (max-width:390px){
           #commands label ha-icon{display:none}
-          #commands select{padding-left:5px;font-size:13px}
+          #commands label button{padding-left:5px;font-size:13px}
         }
         #stats>div{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;min-width:0}
         #stats ha-icon{color:var(--secondary-text-color);display:flex}
@@ -154,6 +155,26 @@ class JonrRoomCard extends HTMLElement {
         #start{font-weight:600}
         #msg:empty{display:none}
         ha-icon{--mdc-icon-size:18px}
+        #popup{position:fixed;inset:auto;margin:0;padding:10px;box-sizing:border-box;overflow:auto;
+          color:var(--primary-text-color);background:var(--ha-card-background,var(--card-background-color,#202124));
+          border:1px solid var(--divider-color);border-radius:8px;box-shadow:0 6px 24px #0006;overscroll-behavior:contain}
+        #popupHead,#tabs,.metric{display:flex;align-items:center;justify-content:space-between;gap:4px}
+        #popupHead{padding-left:5px}
+        #popupHead button,#tabs button,#choices button{background:transparent;border:none;min-height:36px;padding:4px}
+        #popupHead button{width:36px;display:grid;place-items:center}
+        #tabs button{flex:1;font-size:12px;line-height:1.2;border-radius:0;border-bottom:2px solid transparent}
+        #tabs button[aria-pressed=true]{color:var(--primary-color);border-color:currentColor}
+        #choices button{width:100%;text-align:left;padding:8px;min-height:40px}
+        #choices button:hover,#stats>div:hover{background:#80808022}
+        #choices button[aria-pressed=true]{background:#007762;color:white}
+        #stats>div{cursor:pointer;height:100%}
+        #popup #prefs{padding:6px 2px 0;border:none;font-size:13px}
+        #popup #prefs label,.metric{min-height:36px;gap:6px}
+        #popup #prefs select{padding:2px;min-height:32px}
+        #popup #extra{padding:6px}
+        #popup #list summary{display:none}
+        .metric{font-size:13px;border-top:1px solid var(--divider-color)}
+        .metric b{text-align:right;overflow-wrap:anywhere}
       </style>
       <ha-card>
         <header><strong>Robby</strong><small id="status"></small>
@@ -183,7 +204,11 @@ class JonrRoomCard extends HTMLElement {
         <div id="tools"></div>
         <footer hidden id="settings"><select id="fan" aria-label="Saugleistung"></select>
         <select id="water" aria-label="Wasser"><option value="low">Wasser: Niedrig</option><option value="mid">Wasser: Mittel</option><option value="high">Wasser: Hoch</option></select></footer>
-        <section id="prefs" hidden></section>
+        <div id="popup" popover="manual" role="dialog" aria-labelledby="popupTitle">
+          <div id="popupHead"><strong id="popupTitle"></strong><button id="dismiss" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
+          <div id="tabs" hidden></div><section id="prefs" hidden></section>
+          <div id="choices"></div><div id="metrics"></div>
+        </div>
         <div id="msg" role="status"></div>
         <div id="alerts" aria-live="polite"><span id="health"></span><span id="maintenance"></span></div>
       </ha-card>`;
@@ -208,16 +233,10 @@ class JonrRoomCard extends HTMLElement {
     this.$("fan").onchange=e=>this._send("vacuum","set_fan_speed",{fan_speed:e.target.value});
     this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
     for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
-      icon("tools",key+"Btn",title,symbol,()=>{
-        const close=this.$(key+"Btn").getAttribute("aria-pressed")==="true";
-        this.$("settings").hidden=close;
-        for(const k of ["fan","water"]){
-          this.$(k).hidden=k!==key;
-          this.$(k+"Btn").setAttribute("aria-pressed",String(!close && k===key));
-        }
-      });
+      icon("tools",key+"Btn",title,symbol,e=>this._openPopup(key,e.currentTarget,title));
     }
     this._preferences(icon);
+    this._setupPopups();
     this.$("passes").onclick=e=>{
       const btn=e.currentTarget;
       btn.value=btn.value==="1"?"2":"1";
@@ -255,17 +274,148 @@ class JonrRoomCard extends HTMLElement {
     this.$("start").onclick = () => this.start();
   }
   getCardSize(){return 12;}
+  _setupPopups(){
+    this.$("dismiss").onclick=()=>this._closePopup();
+    for(const key of ["target","mode"]){
+      const select=this.$(key),button=document.createElement("button");
+      button.id=key+"Btn";
+      select.hidden=true;
+      select.after(button);
+      button.textContent=select.selectedOptions[0].textContent;
+      button.onclick=()=>this._openPopup(key,button,select.getAttribute("aria-label"));
+    }
+    for(const key of ["battery","area","time"]){
+      const el=this.$(key).parentElement;
+      el.tabIndex=0;
+      el.setAttribute("role","button");
+      el.onclick=()=>this._openPopup(key,el,el.title);
+      el.onkeydown=e=>{
+        if(["Enter"," "].includes(e.key)){e.preventDefault();el.click();}
+      };
+    }
+  }
+  _closePopup(){
+    if(!this.anchor)return;
+    this.popupEvents.abort();
+    this.anchor.setAttribute("aria-expanded","false");
+    this.anchor.removeAttribute("aria-pressed");
+    this.anchor=null;
+    this.menu=null;
+    this.$("popup").hidePopover();
+    this.$("prefs").hidden=this.$("tabs").hidden=true;
+    if(this.$("extra").parentElement===this.$("popup")){
+      this.$("list").open=false;
+      this.$("commands").before(this.$("extra"));
+      this.$("extra").hidden=!!this.ready;
+    }
+  }
+  _placePopup(){
+    if(!this.anchor)return;
+    const card=this.shadowRoot.querySelector("ha-card").getBoundingClientRect();
+    const rect=this.anchor.getBoundingClientRect(),popup=this.$("popup");
+    const width=Math.min(this.menu==="prefs" || this.menu==="list"?380:292,card.width-12,innerWidth-12);
+    const left=Math.max(6,Math.min(innerWidth-width-6,card.right-width-6,
+      Math.max(card.left+6,rect.left+(rect.width-width)/2)));
+    const bottom=Math.min(innerHeight-6,rect.top-6);
+    if(bottom<48 || rect.top>innerHeight || !rect.width){this._closePopup();return;}
+    Object.assign(popup.style,{left:left+"px",width:width+"px",bottom:(innerHeight-bottom)+"px",
+      maxHeight:Math.max(42,bottom-Math.max(6,card.top+4))+"px"});
+  }
+  _openPopup(key,anchor,title){
+    const same=this.anchor===anchor && this.menu===key;
+    this._closePopup();
+    if(same)return;
+    this.anchor=anchor;
+    this.menu=key;
+    anchor.setAttribute("aria-expanded","true");
+    if(anchor.parentElement===this.$("tools"))anchor.setAttribute("aria-pressed","true");
+    const popup=this.$("popup"),choices=this.$("choices");
+    this.$("popupTitle").textContent=title;
+    choices.replaceChildren();
+    this.$("metrics").replaceChildren();
+    if(key==="prefs"){
+      this.$("prefs").hidden=this.$("tabs").hidden=false;
+      this._syncPreferences();
+    }else if(key==="list"){
+      popup.append(this.$("extra"));
+      this.$("extra").hidden=false;
+    }else if(["fan","water","mode","target"].includes(key)){
+      const select=this.$(key);
+      for(const opt of select.options){
+        const button=document.createElement("button");
+        button.textContent=({quiet:"Leise",standard:"Standard",strong:"Stark",turbo:"Turbo"})[opt.value] ||
+          opt.textContent.replace(/^(Wasser|Saugen): /,"");
+        button.disabled=select.disabled || opt.disabled;
+        button.setAttribute("aria-pressed",String(opt.selected));
+        button.onclick=()=>{
+          if(select.disabled || opt.disabled)return;
+          this._closePopup();
+          select.value=opt.value;
+          select.dispatchEvent(new Event("change"));
+          if(key==="mode")anchor.textContent=opt.textContent;
+          if(key==="target" && opt.value==="list")this._openPopup("list",anchor,"Raumliste");
+        };
+        choices.append(button);
+      }
+      if(!choices.childElementCount)choices.textContent="Nicht verfügbar";
+    }else this._metrics();
+    popup.showPopover();
+    popup.scrollTop=0;
+    this.popupEvents=new AbortController();
+    const signal=this.popupEvents.signal;
+    document.addEventListener("pointerdown",e=>{
+      const path=e.composedPath();
+      if(!path.includes(popup) && !path.includes(anchor))this._closePopup();
+    },{capture:true,signal});
+    document.addEventListener("keydown",e=>{
+      if(e.key==="Escape"){this._closePopup();anchor.focus();}
+    },{signal});
+    window.addEventListener("resize",()=>this._placePopup(),{signal});
+    for(let node=this;node;node=node.getRootNode().host){
+      node.getRootNode().addEventListener("scroll",()=>this._placePopup(),{capture:true,signal});
+    }
+    this._placePopup();
+  }
+  _metrics(){
+    const a=this.vac?.attributes || {},ft=this.unit==="ft2";
+    const format=n=>n.toLocaleString("de-DE",{maximumFractionDigits:1});
+    const area=n=>n==null?null:format(n*(ft?10.76391:1))+(ft?" ft²":" m²");
+    const duration=s=>s==null?null:Math.floor(s/3600)+" h "+Math.floor(s/60%60)+" min "+s%60+" s";
+    const percent=n=>n==null?null:n+" %";
+    const count=a.total_clean_count;
+    const rows={
+      battery:[["Akku",percent(a.battery)],["Station",a.station_status_de],["Filter",percent(a.filter_life)],
+        ["Hauptbürste",percent(a.main_brush_life)],["Seitenbürste",percent(a.side_brush_life)],
+        ["Mopps",percent(a.mop_life)],["Staubbeutel",percent(a.dust_bag_life)]],
+      area:[["Reinigung",area(a.clean_area)],["Raum",a.current_room_name],["Fortschritt",percent(a.cleaning_progress)],
+        ["Gesamtfläche",area(a.total_clean_area)],["Reinigungen",count],
+        ["Ø pro Reinigung",count && a.total_clean_area!=null?area(a.total_clean_area/count):null]],
+      time:[["Reinigung",duration(a.clean_time)],["Im aktuellen Raum",duration(a.current_room_duration)],
+        ["Gesamtdauer",duration(a.total_clean_time)],["Reinigungen",count],
+        ["Ø pro Reinigung",count && a.total_clean_time!=null?duration(Math.round(a.total_clean_time/count)):null]]
+    }[this.menu];
+    if(!rows)return;
+    this.$("metrics").replaceChildren(...rows.map(([name,value])=>{
+      const row=document.createElement("div"),v=document.createElement("b");
+      row.className="metric";v.textContent=value??"–";row.append(name,v);return row;
+    }));
+  }
   _preferences(icon){
-    const panel=this.$("prefs");
-    icon("tools","gear","Roboter und Station","cog-outline",()=>{
-      panel.hidden=!panel.hidden;
-      this.$("gear").setAttribute("aria-expanded",String(!panel.hidden));
-      if(!panel.hidden)this._syncPreferences();
-    });
+    let panel;
+    icon("tools","gear","Roboter und Station","cog-outline",e=>this._openPopup("prefs",e.currentTarget,"Einstellungen"));
     this.inputs=new Map();
     const heading=text=>{
-      const h=document.createElement("h3");
-      h.textContent=text;panel.append(h);
+      panel=document.createElement("div");
+      this.$("prefs").append(panel);
+      const tab=document.createElement("button"),page=panel;
+      tab.textContent=text;
+      this.$("tabs").append(tab);
+      tab.onclick=()=>{
+        for(const t of this.$("tabs").children)t.setAttribute("aria-pressed",String(t===tab));
+        for(const p of this.$("prefs").children)p.hidden=p!==page;
+        this._placePopup();
+      };
+      if(!panel.previousElementSibling)tab.click();
     };
     const row=(key,title,options)=>{
       const label=document.createElement("label");
@@ -326,6 +476,8 @@ class JonrRoomCard extends HTMLElement {
     row("carpet_prefer","Teppichstrategie",{adaptive:"Automatisch",evade:"Meiden",carpet_only:"Nur Teppiche",ignore:"Ignorieren"});
     row("mop_augment","Wischen bis zum Rand");
     row("break_point","Reinigung fortsetzen");
+    row("child_lock","Kindersicherung");
+    heading("Nicht stören");
     row("disturb","Nicht stören");
     panel.insertAdjacentHTML("beforeend",`
       <div id="quiet">
@@ -345,7 +497,7 @@ class JonrRoomCard extends HTMLElement {
       this.$("quietMsg").textContent="";
       this.$("saveQuiet").disabled=false;
     };
-    row("child_lock","Kindersicherung");
+    heading("Ton & Anzeige");
     row("voice_language","Stimme",{german:"Deutsch",english:"Englisch",chinese:"Chinesisch",chinese_tw:"Chinesisch (TW)",russian:"Russisch",italian:"Italienisch",french:"Französisch",polish:"Polnisch",spanish:"Spanisch",korean:"Koreanisch",vietnamese:"Vietnamesisch"});
     row("volume","Lautstärke");
     row("unit","Flächeneinheit (Karte)",{m2:"m²",ft2:"ft²"});
@@ -621,6 +773,7 @@ class JonrRoomCard extends HTMLElement {
     this._syncPreferences();
     this.$("pins").classList.toggle?.("cleaning",vac?.state==="cleaning");
     this.$("time").textContent = a.clean_time_label || "–";
+    if(this.menu)this._metrics();
     this.mapId = b.jonr_map_id;
     this.ready = !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
       (!b.jonr_control || b.jonr_control===this.cfg.entity) &&
@@ -689,6 +842,8 @@ class JonrRoomCard extends HTMLElement {
       options[0].textContent=this.ids.size?"Räume ("+this.ids.size+")":"Räume";
       options[4].disabled=!this.ids.size && !this.points.length;
       this.$("target").title=this.$("selection").textContent;
+      this.$("targetBtn").textContent=this.$("target").selectedOptions[0]?.textContent || "Räume";
+      this.$("targetBtn").disabled=this.$("modeBtn").disabled=!!this.busy;
     }
     for(const id of ["pins","names","all","list"])this.$(id).hidden=zone;
     const box=this.$("box");

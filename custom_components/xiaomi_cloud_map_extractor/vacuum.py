@@ -147,6 +147,7 @@ class JonrVacuum(StateVacuumEntity):
             self._attr_extra_state_attributes = {
                 key: value for key, value in vars(status).items()
                 if key in ("battery", "fault", "clean_area", "clean_time",
+                           "total_clean_time", "total_clean_area", "total_clean_count",
                            "station_status_raw", "station_error_raw", "raw_status")
                 or key.endswith("_life") or key == "water_level_raw"
             }
