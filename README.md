@@ -100,6 +100,8 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 2. Suche nach **Xiaomi Cloud Map Extractor** von **AndyMuc72**. Installiere die Integration und starte Home Assistant neu. Prüfe für optionale Funktionen die [Hinweise zu den Veröffentlichungen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases).
 
+**Kartenverwaltung:** Neue Karten anlegen, Stockwerke wechseln und Räume bearbeiten oder benennen kannst du in Xiaomi Home. Für die Reinigung in Home Assistant warte, bis die Live-Karte den gewünschten Grundriss zeigt.
+
 ## Mit der Xiaomi Cloud verbinden
 
 Bei Anmeldung mit Benutzername und Passwort erneuert die Integration die gespeicherte Sitzung beim Kartenabruf bereits am Tag vor dem erwarteten Ablauf. Lehnt Xiaomi eine bestehende Sitzung ab, versucht die Integration einmal, sich neu anzumelden und die Karte erneut abzurufen. Captcha oder Zwei-Faktor-Bestätigung musst du weiterhin selbst abschließen.
