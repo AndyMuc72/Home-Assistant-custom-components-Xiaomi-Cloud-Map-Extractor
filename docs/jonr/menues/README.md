@@ -76,6 +76,10 @@ Saugen, Wischen, beides gleichzeitig oder erst saugen und danach wischen.
 
 ### Station
 
+Die Meldung neben **Einstellungen** bestätigt den Versand des Befehls. Die Tasten bleiben an ihrem Platz.
+
+<img src="befehl.png" width="420" alt="Grüne Versandbestätigung rechts neben Einstellungen">
+
 Entleeren, Trocknen oder Waschen starten. Erneutes Tippen auf ein aktives Symbol sendet Stopp und kann auch eine laufende Reinigung beenden.
 
 <img src="station.png" width="420" alt="Station in der JONR-Karte">

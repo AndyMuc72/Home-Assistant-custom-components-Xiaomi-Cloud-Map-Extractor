@@ -48,6 +48,8 @@ Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ec
 
 ### Einstellungen über das Zahnrad
 
+Neben **Einstellungen** zeigt die Karte den Versandstatus: Grau beim Senden, Grün nach erfolgreicher Übermittlung und Rot bei einem Fehler. Ob die Station tatsächlich arbeitet, erkennst du am aktiven Symbol und am pulsierenden Ring auf der Karte. Bei reduzierten Bewegungen bleibt der Ring statisch.
+
 Das Zahnrad öffnet ein Pop-up über der Bedienleiste. Es startet immer mit **Station**, damit Entleeren, Trocknen und Waschen sofort erreichbar sind. Die vier Reiter bleiben beim Wechsel unten an derselben Stelle. Nicht gemeldete Einstellungen bleiben deaktiviert.
 
 | Bereich | Einstellungen |
