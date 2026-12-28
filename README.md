@@ -34,7 +34,8 @@ Mit dieser Erweiterung siehst du die Live-Karte deines **JONR P20 Pro** (`xtl.va
 
 - **Reihenfolge:** Kleine gelbe Zahlen zeigen die Auswahlreihenfolge. Türkis markiert den nächsten geplanten Raum. Die tatsächliche Fahrfolge kann abweichen. Beim Reinigen verschwinden beide Ziffern im aktuellen Raum.
 - **Station:** Tippe auf den Blitz im Grundriss, um die Station zu bedienen. Ein pulsierender Ring zeigt Aktivität oder einen Stationsfehler an. Stopp kann auch eine laufende Reinigung beenden.
-- **Wartung:** Bei einem Punkt neben dem Akku öffnet ein Tipp die Details. Restwerte bis 15 % erscheinen orange, bis 5 % rot.
+- **Wartung:** Tippe auf den Akku. Restwerte über 30 % erscheinen grün, von 11 bis 30 % orange und bis 10 % rot. Gerätefehler werden separat hervorgehoben.
+- **Zähler zurücksetzen:** Nach dem Austausch rechts neben Filter, Hauptbürste, Seitenbürste, Mopps oder Staubbeutel auf den kreisförmigen Pfeil tippen und bestätigen. Nur vom Roboter gemeldete Zähler haben diese Schaltfläche. Der angezeigte Wert kommt vom Gerät und kann sich zeitverzögert ändern.
 
 **[Bildergalerie: alle Menüs und Einstellungen](docs/jonr/menues/README.md)** · Tippe auf Akku, Fläche oder Dauer, um weitere Statistiken zu sehen.
 
