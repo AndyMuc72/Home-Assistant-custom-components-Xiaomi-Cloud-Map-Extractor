@@ -1,8 +1,16 @@
 # JONR P20 Pro für Home Assistant
 
+**[Simulation starten](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/)** · [Video ansehen (44 Sekunden)](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html) · [20 Screenshots zum Ablauf](docs/jonr/simulation/README.md)
+
+Probiere die Karte ohne Anmeldung und ohne Roboter aus: Tippe auf **7**, dann auf **4** und auf **Start**. Die Demo zeigt die Fahrt im Zeitraffer mit Beispieldaten. Sie sendet keine Befehle an Geräte.
+
+<a href="https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/"><img src="docs/jonr/simulation/fahrt.png" width="31%" alt="Simulation starten"></a> <a href="https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html"><img src="docs/jonr/simulation/waschen.png" width="31%" alt="Video ansehen"></a> <a href="docs/jonr/simulation/README.md"><img src="docs/jonr/simulation/fortschritt.png" width="31%" alt="Bildergalerie öffnen"></a>
+
 Mit dieser Erweiterung siehst du die Live-Karte deines **JONR P20 Pro** (`xtl.vacuum.xm2216`) und kannst einzelne Räume direkt im Dashboard zur Reinigung auswählen. Die Karte kommt aus der Xiaomi Cloud, die Steuerung läuft über dein lokales Netzwerk.
 
 [Stabile Ausgabe herunterladen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases/latest) · [Alle Veröffentlichungen und Vorabversionen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases)
+
+**Zum Herunterladen:** [Offline-Demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/raw/refs/heads/master/docs/jonr/demo.html) · [MP4-Video](docs/jonr/simulation/jonr.mp4)
 
 ## Schnellstart
 
@@ -92,6 +100,10 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 2. Suche nach **Xiaomi Cloud Map Extractor** von **AndyMuc72**. Installiere die Integration und starte Home Assistant neu. Prüfe für optionale Funktionen die [Hinweise zu den Veröffentlichungen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases).
 
 ## Mit der Xiaomi Cloud verbinden
+
+Bei Anmeldung mit Benutzername und Passwort erneuert die Integration die gespeicherte Sitzung beim Kartenabruf bereits am Tag vor dem erwarteten Ablauf. Lehnt Xiaomi eine bestehende Sitzung ab, versucht die Integration einmal, sich neu anzumelden und die Karte erneut abzurufen. Captcha oder Zwei-Faktor-Bestätigung musst du weiterhin selbst abschließen.
+
+Bei vorübergehenden Verbindungsproblemen kann die letzte Karte im Arbeitsspeicher sichtbar bleiben. Bei „Karte veraltet“ sind neue Raum- und Zonenstarts auf der Karte gesperrt. Nach einem Neustart ist zunächst ein erfolgreicher Abruf nötig. Unter **Entwicklerwerkzeuge → Zustände** findest du an der Live-Karte die Attribute `cloud_status`, `cloud_session_expires` und `map_stale`.
 
 Öffne **Xiaomi Home** und prüfe, ob der Roboter online ist und seine Karte angezeigt wird. Verwende dasselbe Xiaomi-Konto und dieselbe Serverregion wie in der App. Die Region richtet sich nach der Einrichtung des Roboters, nicht nach deinem Standort.
 

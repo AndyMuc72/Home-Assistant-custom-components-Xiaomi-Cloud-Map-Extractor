@@ -855,7 +855,8 @@ class JonrRoomCard extends HTMLElement {
       HotDry:"Mopps werden getrocknet", WindDry:"Mopps werden getrocknet",
       WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
     }[a.station_status_raw] || "Station ist beschäftigt") : null;
-    this.$("status").textContent = station || a.status_de || vac?.state || "Nicht verfügbar";
+    this.$("status").textContent = (b.map_stale?"Karte veraltet · ":"")+
+      (station || a.status_de || vac?.state || "Nicht verfügbar");
     this.$("battery").textContent = (a.battery ?? "–")+" %";
     this._area();
     this._syncPreferences();
@@ -863,7 +864,7 @@ class JonrRoomCard extends HTMLElement {
     this.$("time").textContent = a.clean_time_label || "–";
     if(this.menu)this._metrics();
     this.mapId = b.jonr_map_id;
-    this.ready = !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
+    this.ready = !b.map_stale && !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
       (!b.jonr_control || b.jonr_control===this.cfg.entity) &&
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
     this.rooms = Object.fromEntries(Object.entries(a.room_ids || {}).filter(([id]) =>
@@ -901,7 +902,7 @@ class JonrRoomCard extends HTMLElement {
       }
     }
     const dock=this.$("dock"),point=b.dock_point;
-    dock.hidden=!url || (b.jonr_control && b.jonr_control!==this.cfg.entity) ||
+    dock.hidden=!!b.map_stale || !url || (b.jonr_control && b.jonr_control!==this.cfg.entity) ||
       (this.mapId!=null && a.jonr_map_id!=null && String(this.mapId)!==String(a.jonr_map_id)) ||
       !Array.isArray(point) || point.length!==2 ||
       !point.every(n=>Number.isFinite(n) && n>=0 && n<=100);

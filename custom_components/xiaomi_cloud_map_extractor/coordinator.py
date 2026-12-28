@@ -57,9 +57,8 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
                 CaptchaRequiredException,
                 DeviceNotFoundException,
         ) as err:
-            _LOGGER.error(err)
-            _LOGGER.debug("Triggering reauth flow...")
-            raise ConfigEntryAuthFailed(err) from err
+            _LOGGER.warning("Xiaomi authentication required: %s", type(err).__name__)
+            raise ConfigEntryAuthFailed(type(err).__name__) from None
         except XiaomiCloudMapExtractorException as err:
             _LOGGER.error(err)
             raise UpdateFailed(err) from err

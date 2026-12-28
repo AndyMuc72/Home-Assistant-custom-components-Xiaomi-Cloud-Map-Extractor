@@ -1,5 +1,6 @@
 import hashlib
 import logging
+from time import monotonic
 from collections.abc import Callable
 from datetime import datetime
 from typing import Self, Type
@@ -18,6 +19,7 @@ from .utils.exceptions import (
     InvalidDeviceTokenException,
     TwoFactorAuthRequiredException,
     FailedLoginException,
+    FailedConnectionException,
     FailedMapDownloadException,
     FailedMapParseException
 )
@@ -83,6 +85,8 @@ class XiaomiCloudMapExtractorConnector:
         self._forced_refresh = False
         self._auto_update = True
         self._last_hash = None
+        self.on_session_renewed = None
+        self._login_retry_after = 0
 
     async def get_data(self: Self) -> XiaomiCloudMapExtractorData:
         if self._should_get_map():
@@ -103,16 +107,39 @@ class XiaomiCloudMapExtractorConnector:
                     self._connector_config, self._session_creator
                 )
 
-        authenticated = self._is_authenticated()
-        _LOGGER.debug("Is user authenticated: %s", authenticated)
-        if not authenticated:
-            if self._config.username is None or self._config.password is None:
-                raise FailedLoginException()
+        reused = self._is_authenticated()
+        if not reused:
+            await self._renew_session()
+        try:
+            await self._download_map()
+        except FailedLoginException:
+            # Only retry a rejected existing session, never a fresh login.
+            if not reused:
+                raise
+            await self._renew_session()
+            await self._download_map()
+
+    @property
+    def session_expiration(self):
+        return self._connector_config.expiration if self._connector_config else None
+
+    async def _renew_session(self):
+        if not self._config.username or not self._config.password:
+            raise FailedLoginException()
+        if monotonic() < self._login_retry_after:
+            raise FailedConnectionException(TimeoutError("Login cooldown"))
+        try:
             await self._cloud_connector.login_with_credentials(self._config.username, self._config.password)
-            if not self._is_authenticated():
-                _LOGGER.error("Not authenticated!")
-                raise FailedLoginException()
-            _LOGGER.debug("Logged in.")
+        except (FailedConnectionException, TimeoutError):
+            self._login_retry_after = monotonic() + 300
+            raise
+        if not self._is_authenticated():
+            raise FailedLoginException()
+        self._connector_config = self._cloud_connector.to_config()
+        if self.on_session_renewed:
+            await self.on_session_renewed(self._connector_config)
+
+    async def _download_map(self):
         if self._vacuum_connector is None or self._status == XiaomiCloudMapExtractorConnectorStatus.UNINITIALIZED:
             _LOGGER.debug("Initializing...")
             await self._initialize()
@@ -181,6 +208,10 @@ class XiaomiCloudMapExtractorConnector:
             raise e
         except FailedMapDownloadException:
             self._map_cache.status = XiaomiCloudMapExtractorConnectorStatus.FAILED_MAP_DOWNLOAD
+        except (FailedConnectionException, TimeoutError):
+            self._map_cache.status = XiaomiCloudMapExtractorConnectorStatus.FAILED_MAP_DOWNLOAD
+            if self._map_cache.map_image is None:
+                raise
         except FailedMapParseException:
             self._map_cache.status = XiaomiCloudMapExtractorConnectorStatus.FAILED_MAP_PARSING
         except TwoFactorAuthRequiredException as e:

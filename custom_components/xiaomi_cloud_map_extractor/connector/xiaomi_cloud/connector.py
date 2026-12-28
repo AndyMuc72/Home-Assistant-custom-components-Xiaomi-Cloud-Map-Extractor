@@ -14,7 +14,7 @@ from typing import Optional, Self, Unpack, Any
 from urllib.parse import parse_qs, urlparse
 
 import tzlocal
-from aiohttp import ClientSession, ClientResponse
+from aiohttp import ClientError, ClientSession, ClientResponse
 from aiohttp.client import _RequestOptions, ClientTimeout
 from aiohttp.typedefs import StrOrURL
 from yarl import URL
@@ -89,8 +89,9 @@ class XiaomiCloudSessionData:
     expiration: datetime.datetime | None = None
 
     def is_authenticated(self) -> bool:
-        _LOGGER.debug("Authentication check: " + self.__repr__())
-        return self.serviceToken is not None and self.expiration > datetime.datetime.now() + datetime.timedelta(days=1)
+        if not self.serviceToken or not self.expiration:
+            return False
+        return self.expiration > datetime.datetime.now(self.expiration.tzinfo) + datetime.timedelta(days=1)
 
     async def get(self: Self, url: StrOrURL, **kwargs: Unpack[_RequestOptions]):
         passed_headers = kwargs.pop("headers", {})
@@ -184,15 +185,17 @@ class XiaomiCloudConnector:
             response = await self._session_data.get(url, cookies=cookies)
             _LOGGER.debug("Xiaomi cloud login - step 1 status: %s", response.status)
             response_text = await response.text()
-            _LOGGER.debug("Xiaomi cloud login - step 1 content: %s", response_text)
+            if response.status >= 500 or response.status == 429:
+                raise TimeoutError("Xiaomi login unavailable")
             response_json = to_json(response_text)
+        except (ClientError, TimeoutError) as err:
+            raise FailedConnectionException(err) from err
         except Exception:
             raise FailedLoginException()
 
         successful = response.status == 200 and "_sign" in response_json
         if successful:
             sign = response_json["_sign"]
-            _LOGGER.debug("Xiaomi cloud login - step 1 sign: %s", sign)
             return sign
 
         _LOGGER.debug("Xiaomi cloud login - step 1 sign missing")
@@ -216,8 +219,11 @@ class XiaomiCloudConnector:
             response = await self._session_data.post(url, params=params)
             _LOGGER.debug("Xiaomi cloud login - step 2 status: %s", response.status)
             response_text = await response.text()
-            _LOGGER.debug("Xiaomi cloud login - step 2 content: %s", response_text)
+            if response.status >= 500 or response.status == 429:
+                raise TimeoutError("Xiaomi login unavailable")
             response_json = to_json(response_text)
+        except (ClientError, TimeoutError) as err:
+            raise FailedConnectionException(err) from err
         except Exception:
             raise InvalidCredentialsException()
         if response.status == 200:
@@ -248,12 +254,14 @@ class XiaomiCloudConnector:
         raise InvalidCredentialsException()
 
     async def _login_with_credentials_step_3(self: Self, location: str) -> None:
-        _LOGGER.debug("Xiaomi cloud login - step 3 (location: %s)", location)
         try:
             response = await self._session_data.get(location)
             _LOGGER.debug("Xiaomi cloud login - step 3 status: %s", response.status)
-            response_text = await response.text()
-            _LOGGER.debug("Xiaomi cloud login - step 3 content: %s", response_text)
+            await response.read()
+            if response.status >= 500 or response.status == 429:
+                raise TimeoutError("Xiaomi login unavailable")
+        except (ClientError, TimeoutError) as err:
+            raise FailedConnectionException(err) from err
         except Exception:
             raise InvalidCredentialsException()
         if response.status == 200 and "serviceToken" in response.cookies:
@@ -339,7 +347,6 @@ class XiaomiCloudConnector:
 
         self._session_data.serviceToken = resp.cookies.get("serviceToken").value
         self._session_data.expiration = datetime.datetime.now() + datetime.timedelta(seconds=max_age)
-        _LOGGER.debug("Xiaomi cloud qr login - session data: %s", self._session_data)
 
     async def continue_login_with_captcha(self: Self, captcha_code: str) -> str | None:
         _LOGGER.debug("Continuing login with captcha entered.")
@@ -646,6 +653,8 @@ class XiaomiCloudConnector:
         homes = []
         try:
             homes_response = await self.execute_api_call_encrypted(url, params)
+        except (FailedLoginException, FailedConnectionException, TimeoutError):
+            raise
         except Exception as e:
             _LOGGER.debug("Error when retrieving homes from server %s: %s", server, e)
             homes_response = None
@@ -672,11 +681,7 @@ class XiaomiCloudConnector:
                 }
             )
         }
-        try:
-            if (response := await self.execute_api_call_encrypted(url, params)) is None:
-                return []
-        except FailedConnectionException | TimeoutError as e:
-            _LOGGER.error("Failed to get devices from home: %s", e)
+        if (response := await self.execute_api_call_encrypted(url, params)) is None:
             return []
 
         if (raw_devices := response["result"]["device_info"]) is None:
@@ -700,7 +705,13 @@ class XiaomiCloudConnector:
     async def get_devices(self: Self, server: Optional[str] = None) -> list[XiaomiCloudDeviceInfo]:
         countries_to_check = AVAILABLE_SERVERS if server is None else [server]
         device_coro_list = [self._get_devices_from_server(server) for server in countries_to_check]
-        device_lists = await asyncio.gather(*device_coro_list)
+        device_lists = await asyncio.gather(*device_coro_list, return_exceptions=server is None)
+        if server is None:
+            # Discovery probes multiple regions; one unavailable region is not fatal.
+            successful = [devices for devices in device_lists if isinstance(devices, list)]
+            if not successful and device_lists:
+                raise device_lists[0]
+            device_lists = successful
         return [device for device_list in device_lists for device in device_list]
 
     async def _get_devices_from_server(self: Self, server: str) -> list[XiaomiCloudDeviceInfo]:
@@ -759,6 +770,8 @@ class XiaomiCloudConnector:
             return json.loads(decoded)
         if response.status in [401, 403]:
             raise FailedLoginException()
+        if response.status >= 500 or response.status == 429:
+            raise FailedConnectionException(ConnectionError("Xiaomi API unavailable"))
         else:
             return None
 
