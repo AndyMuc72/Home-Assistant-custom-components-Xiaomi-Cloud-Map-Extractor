@@ -24,6 +24,10 @@ Mit dieser Erweiterung siehst du die Live-Karte deines **JONR P20 Pro** (`xtl.va
 
 ## Die Karte im Dashboard
 
+**[Bildergalerie: alle Menüs und Einstellungen](docs/jonr/menues/README.md)** · Die Galerie zeigt die optionale Vorabansicht mit Pop-ups. In der stabilen Ausgabe öffnen sich die Einstellungen unter der Karte.
+
+<a href="docs/jonr/menues/README.md"><img src="docs/jonr/menues/station.png" width="47%" alt="Station mit vier Einstellungsreitern"> <img src="docs/jonr/menues/area.png" width="47%" alt="Statistik zur gereinigten Fläche"></a>
+
 <img src="docs/jonr/karte.png" width="45%" alt="JONR Live-Karte mit nummerierten Räumen"> <img src="docs/jonr/auswahl.png" width="45%" alt="Raumauswahl für die Reinigung von Wohnzimmer und Küche">
 
 *Links die Übersicht, rechts die Raumauswahl. Die Bilder verwenden einen Beispielgrundriss und simulierte Werte. Die Bedienleiste kann je nach Installation abweichen.*
