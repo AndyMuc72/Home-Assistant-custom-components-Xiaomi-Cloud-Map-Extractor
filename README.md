@@ -100,6 +100,12 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 2. Suche nach **Xiaomi Cloud Map Extractor** von **AndyMuc72**. Installiere die Integration und starte Home Assistant neu. Prüfe für optionale Funktionen die [Hinweise zu den Veröffentlichungen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases).
 
+### Kartenverwaltung (Beta)
+
+Öffne **Zahnrad → Karten** und wähle einen Raum auf der aktiven Karte. Alternativ die Raumnummer lange drücken oder mit der rechten Maustaste anklicken. Name, Kategorie, Symbol und Farbe lassen sich vor dem Speichern in der Vorschau prüfen. „Zurücksetzen“ stellt die Originaldarstellung des ausgewählten Raums wieder her.
+
+Home Assistant speichert die Darstellung pro Roboter, Karten-ID und Raumnummer. Alle Dashboards mit derselben JONR-Karte verwenden sie. Nach Änderungen des Grundrisses in Xiaomi Home bitte die Zuordnung prüfen, falls Raumnummern neu vergeben wurden. Kartierung und Stockwerkwechsel bleiben in Xiaomi Home.
+
 ## Mit der Xiaomi Cloud verbinden
 
 Bei Anmeldung mit Benutzername und Passwort erneuert die Integration die gespeicherte Sitzung beim Kartenabruf bereits am Tag vor dem erwarteten Ablauf. Lehnt Xiaomi eine bestehende Sitzung ab, versucht die Integration einmal, sich neu anzumelden und die Karte erneut abzurufen. Captcha oder Zwei-Faktor-Bestätigung musst du weiterhin selbst abschließen.
