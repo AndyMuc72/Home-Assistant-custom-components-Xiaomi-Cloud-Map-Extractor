@@ -168,7 +168,11 @@ class JonrRoomCard extends HTMLElement {
         #choices button:hover,#stats>div:hover{background:#80808022}
         #choices button[aria-pressed=true]{background:#007762;color:white}
         #stats>div{cursor:pointer;height:100%}
-        #popup #prefs{padding:6px 2px 0;border:none;font-size:13px}
+        #popup:popover-open:has(#prefs:not([hidden])){display:flex;flex-direction:column;overflow:hidden}
+        #popupHead,#tabs{flex:none}
+        #tabs{border-top:1px solid var(--divider-color);padding-top:4px}
+        #tabs button{min-width:0;overflow-wrap:anywhere;align-self:stretch}
+        #popup #prefs{padding:6px 2px;border:none;font-size:13px;overflow:auto;overscroll-behavior:contain}
         #popup #prefs label,.metric{min-height:36px;gap:6px}
         #popup #prefs select{padding:2px;min-height:32px}
         #popup #extra{padding:6px}
@@ -206,7 +210,7 @@ class JonrRoomCard extends HTMLElement {
         <select id="water" aria-label="Wasser"><option value="low">Wasser: Niedrig</option><option value="mid">Wasser: Mittel</option><option value="high">Wasser: Hoch</option></select></footer>
         <div id="popup" popover="manual" role="dialog" aria-labelledby="popupTitle">
           <div id="popupHead"><strong id="popupTitle"></strong><button id="dismiss" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
-          <div id="tabs" hidden></div><section id="prefs" hidden></section>
+          <section id="prefs" hidden></section><div id="tabs" hidden></div>
           <div id="choices"></div><div id="metrics"></div>
         </div>
         <div id="msg" role="status"></div>
@@ -335,6 +339,7 @@ class JonrRoomCard extends HTMLElement {
     this.$("metrics").replaceChildren();
     if(key==="prefs"){
       this.$("prefs").hidden=this.$("tabs").hidden=false;
+      this.$("tabs").firstElementChild.click();
       this._syncPreferences();
     }else if(key==="list"){
       popup.append(this.$("extra"));
@@ -413,9 +418,9 @@ class JonrRoomCard extends HTMLElement {
       tab.onclick=()=>{
         for(const t of this.$("tabs").children)t.setAttribute("aria-pressed",String(t===tab));
         for(const p of this.$("prefs").children)p.hidden=p!==page;
+        this.$("prefs").scrollTop=0;
         this._placePopup();
       };
-      if(!panel.previousElementSibling)tab.click();
     };
     const row=(key,title,options)=>{
       const label=document.createElement("label");
