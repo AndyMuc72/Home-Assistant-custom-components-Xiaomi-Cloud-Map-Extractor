@@ -102,6 +102,8 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 ### Karten und Stockwerke (Beta)
 
+Mit dem Stift neben einer Karte vergibst du einen Namen für diesen Browser. Ein leerer Name stellt die Originalanzeige wieder her. Xiaomi Home bleibt unverändert.
+
 Tippe neben dem Zahnrad auf das Ebenen-Symbol. Die Karte fragt die gespeicherten Stockwerke ab. „Aktiv“ markiert die verwendete Karte. Setze den Roboter auf die gewünschte Etage, wähle die passende Karte und bestätige. Ein Wechsel ist nur bei übereinstimmender aktiver Karte und Livebild möglich. Warte vor der Reinigung, bis der neue Grundriss angezeigt wird. Bei fehlender Liste zuerst in Xiaomi Home prüfen und „Karten aktualisieren“ wählen.
 
 **Achtung:** Schnellkartierung und „Kartieren und reinigen“ starten eine echte Fahrt. Ein neuer Speicherplatz ist nicht garantiert, eine vorhandene Karte kann überschrieben werden. Zum Wechseln der Etage keine Kartierung starten. Wenn du die vorhandene Karte behalten musst, lege neue Etagen zunächst in Xiaomi Home an.

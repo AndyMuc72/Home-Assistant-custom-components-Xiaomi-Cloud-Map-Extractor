@@ -175,6 +175,9 @@ class JonrRoomCard extends HTMLElement {
         #tabs button{flex:1;font-size:12px;line-height:1.2;border-radius:0;border-bottom:2px solid transparent}
         #tabs button[aria-pressed=true]{color:var(--primary-color);border-color:currentColor}
         #choices button{width:100%;text-align:left;padding:8px;min-height:40px}
+        #choices .floorRow{display:flex;align-items:center}
+        #choices .floorRow button:first-child{min-width:0;overflow-wrap:anywhere}
+        #choices .floorRow button:last-child{flex:0 0 40px}
         #choices button:hover,#stats>div:hover{background:#80808022}
         #choices button[aria-pressed=true]{background:#007762;color:white}
         #stats>div{cursor:pointer;height:100%}
@@ -537,19 +540,38 @@ class JonrRoomCard extends HTMLElement {
     const active=maps.filter(m=>m.active);
     const verified=active.length===1 && String(active[0].id)===current && this.ready;
     for(const m of maps){
-      const label=m.name+" · "+m.id;
+      const key="jonr.floor."+this.cfg.entity+"."+m.id;
+      let alias;
+      try{alias=localStorage.getItem(key);}catch{}
+      const label=(alias||m.name)+" · "+m.id;
       const b=add(label+(m.active?" · Aktiv":""),m.active?"check-circle":"layers-outline",()=>{
         if(window.confirm("Zu "+label+" wechseln? Der Roboter muss sich auf dieser Etage befinden."))
           this._floorAction("switch_floor",{map_id:m.id,current});
       },blocked || m.active || !verified);
       b.setAttribute("aria-pressed",String(m.active));
+      const edit=add("","pencil-outline",()=>{
+        const name=window.prompt("Name auf diesem Gerät (leer = Originalname)",alias||m.name);
+        if(name===null)return;
+        if(name.trim().length>40){window.alert("Maximal 40 Zeichen");return;}
+        try{
+          if(name.trim())localStorage.setItem(key,name.trim());
+          else localStorage.removeItem(key);
+        }catch{window.alert("Lokaler Speicher nicht verfügbar");return;}
+        this.floorSignature=null;
+        this._floorMenu();
+      },!!this.floorBusy);
+      edit.title="Lokal umbenennen: "+label;
+      edit.setAttribute("aria-label",edit.title);
+      const row=document.createElement("div");
+      row.className="floorRow";
+      row.append(b,edit);
+      box.append(row);
     }
-    const note=document.createElement("p");
-    note.setAttribute("role","status");
+    const note=this.$("feedback");
     note.textContent=this.floorMessage || (a.pending_floor?"Warte auf Karte "+a.pending_floor:
-      !maps.length?"Keine Kartenliste verfügbar. Live-Karte: "+(current||"–"):
-      !verified?"Livebild und aktive Karte noch nicht bestätigt.":"");
-    if(note.textContent)box.append(note);
+      !maps.length?"Keine Liste · Karte "+(current||"–"):
+      !verified?"Karte nicht bestätigt":"");
+    note.title=note.textContent;
     for(const [mode,label] of [["quick","Schnellkartierung"],["clean","Kartieren und reinigen"]]){
       add(label,"map-plus",()=>{
         if(window.confirm(label+" starten? Eine bestehende Karte kann überschrieben werden. Ein neuer Speicherplatz ist nicht garantiert."))
