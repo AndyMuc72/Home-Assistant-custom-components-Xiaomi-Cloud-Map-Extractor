@@ -384,7 +384,10 @@ class JonrRoomCard extends HTMLElement {
     this.$("popupTitle").textContent=title;
     choices.replaceChildren();
     this.$("metrics").replaceChildren();
-    if(key==="dock"){
+    if(key==="floors"){
+      this._floorMenu();
+      this._floorAction("refresh_maps");
+    }else if(key==="dock"){
       popup.insertAdjacentHTML("beforeend",'<p id="dockStatus"></p>');
       popup.append(this.$("cycles"));
       popup.insertAdjacentHTML("beforeend",'<button id="quickStop">Stopp</button>');
@@ -490,8 +493,73 @@ class JonrRoomCard extends HTMLElement {
       return row;
     }));
   }
+  async _floorAction(service,data={}){
+    if(this.floorBusy)return;
+    this.floorBusy=true;
+    this.floorMessage=service==="refresh_maps"?"Karten werden geladen …":"Befehl wird gesendet …";
+    this._floorMenu();
+    try{
+      await this.h.callService("xiaomi_cloud_map_extractor",service,{entity_id:this.cfg.entity,...data});
+      this.floorMessage=service==="refresh_maps"?"":"Befehl gesendet. Livebild abwarten.";
+      if(service!=="refresh_maps"){
+        this.ids.clear();
+        this.points=[];
+        this.plan=null;
+        this.update();
+      }
+    }catch(e){
+      this.floorMessage=e.message || "Kartenbefehl fehlgeschlagen";
+    }finally{
+      this.floorBusy=false;
+      this._floorMenu();
+    }
+  }
+  _floorMenu(){
+    if(this.menu!=="floors")return;
+    const box=this.$("choices"),a=this.vac?.attributes||{},maps=a.saved_maps||[];
+    const current=String(a.jonr_map_id||"");
+    const blocked=!!this.floorBusy || !!a.pending_floor || ![1,9,13,16].includes(a.raw_status) ||
+      !["idle","docked"].includes(this.vac?.state) || !!a.fault || !!a.station_error_raw;
+    const signature=JSON.stringify([maps,current,blocked,this.ready,this.floorMessage,a.pending_floor,this.floorBusy]);
+    if(box.childElementCount && signature===this.floorSignature)return;
+    this.floorSignature=signature;
+    box.replaceChildren();
+    const add=(label,icon,click,disabled=false)=>{
+      const b=document.createElement("button"),i=document.createElement("ha-icon");
+      i.setAttribute("icon","mdi:"+icon);
+      b.append(i," "+label);
+      b.disabled=disabled;
+      b.onclick=click;
+      box.append(b);
+      return b;
+    };
+    add("Karten aktualisieren","refresh",()=>this._floorAction("refresh_maps"),!!this.floorBusy);
+    const active=maps.filter(m=>m.active);
+    const verified=active.length===1 && String(active[0].id)===current && this.ready;
+    for(const m of maps){
+      const label=m.name+" · "+m.id;
+      const b=add(label+(m.active?" · Aktiv":""),m.active?"check-circle":"layers-outline",()=>{
+        if(window.confirm("Zu "+label+" wechseln? Der Roboter muss sich auf dieser Etage befinden."))
+          this._floorAction("switch_floor",{map_id:m.id,current});
+      },blocked || m.active || !verified);
+      b.setAttribute("aria-pressed",String(m.active));
+    }
+    const note=document.createElement("p");
+    note.setAttribute("role","status");
+    note.textContent=this.floorMessage || (a.pending_floor?"Warte auf Karte "+a.pending_floor:
+      !maps.length?"Keine Kartenliste verfügbar. Live-Karte: "+(current||"–"):
+      !verified?"Livebild und aktive Karte noch nicht bestätigt.":"");
+    if(note.textContent)box.append(note);
+    for(const [mode,label] of [["quick","Schnellkartierung"],["clean","Kartieren und reinigen"]]){
+      add(label,"map-plus",()=>{
+        if(window.confirm(label+" starten? Eine bestehende Karte kann überschrieben werden. Ein neuer Speicherplatz ist nicht garantiert."))
+          this._floorAction("start_mapping",{mode,confirm_overwrite:"OVERWRITE"});
+      },blocked);
+    }
+  }
   _preferences(icon){
     let panel;
+    icon("tools","floors","Karten und Stockwerke","layers-outline",e=>this._openPopup("floors",e.currentTarget,"Karten & Stockwerke"));
     icon("tools","gear","Roboter und Station","cog-outline",e=>this._openPopup("prefs",e.currentTarget,"Einstellungen"));
     this.inputs=new Map();
     const heading=text=>{
@@ -883,7 +951,8 @@ class JonrRoomCard extends HTMLElement {
       WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
     }[a.station_status_raw] || "Station ist beschäftigt") : null;
     this.$("status").textContent = (b.map_stale?"Karte veraltet · ":"")+
-      (station || a.status_de || vac?.state || "Nicht verfügbar");
+      (a.pending_floor?"Warte auf Karte "+a.pending_floor:
+        ({14:"Kartierung läuft",19:"Kartierung pausiert"}[a.raw_status] || station || a.status_de || vac?.state || "Nicht verfügbar"));
     this.$("battery").textContent = (a.battery ?? "–")+" %";
     this._area();
     this._syncPreferences();
@@ -891,9 +960,10 @@ class JonrRoomCard extends HTMLElement {
     this.$("time").textContent = a.clean_time_label || "–";
     if(this.menu)this._metrics();
     this.mapId = b.jonr_map_id;
-    this.ready = !b.map_stale && !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
+    this.ready = !a.pending_floor && ![14,19].includes(a.raw_status) && !b.map_stale && !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
       (!b.jonr_control || b.jonr_control===this.cfg.entity) &&
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
+    this._floorMenu();
     this.rooms = Object.fromEntries(Object.entries(a.room_ids || {}).filter(([id]) =>
       Object.hasOwn(b.rooms || {},id) && Number.isInteger(+id) && +id>=3 && +id<=63));
     const signature = JSON.stringify([this.cfg.entity,this.mapId,this.rooms,this.geometry]);

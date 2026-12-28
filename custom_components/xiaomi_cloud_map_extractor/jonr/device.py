@@ -725,10 +725,15 @@ class XtlVacuumDevice:
 
     # Mapping aids (no in-params).
     def xtl_fast_building(self) -> None:
-        self._action(self._xtl_core().fast_building_action)
+        self._map_action(self._xtl_core().fast_building_action)
 
     def xtl_clean_building(self) -> None:
-        self._action(self._xtl_core().clean_building_action)
+        self._map_action(self._xtl_core().clean_building_action)
+
+    def _map_action(self, action, params=None):
+        result = self._action(action, params)
+        if isinstance(result, dict) and result.get("code", 0) != 0:
+            raise RuntimeError("Robot rejected map command")
 
     # Manual drive: control-order 0 stop, 1 forward, 2 turn left, 3 turn
     # right, 4 backward. Like the plugin's remote pad, motion persists until
@@ -1011,7 +1016,7 @@ class XtlVacuumDevice:
         if isinstance(cap, XtlMapCapability):
             if cap.set_current_map is None:
                 raise ValueError(f"{self.model} has no map-switch capability")
-            self._action(cap.set_current_map, [int(map_id)])
+            self._map_action(cap.set_current_map, [int(map_id)])
             return
         raise ValueError(f"{self.model} has no map-switch capability")
 

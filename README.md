@@ -100,6 +100,12 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 2. Suche nach **Xiaomi Cloud Map Extractor** von **AndyMuc72**. Installiere die Integration und starte Home Assistant neu. Prüfe für optionale Funktionen die [Hinweise zu den Veröffentlichungen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases).
 
+### Karten und Stockwerke (Beta)
+
+Tippe neben dem Zahnrad auf das Ebenen-Symbol. Die Karte fragt die gespeicherten Stockwerke ab. „Aktiv“ markiert die verwendete Karte. Setze den Roboter auf die gewünschte Etage, wähle die passende Karte und bestätige. Ein Wechsel ist nur bei übereinstimmender aktiver Karte und Livebild möglich. Warte vor der Reinigung, bis der neue Grundriss angezeigt wird. Bei fehlender Liste zuerst in Xiaomi Home prüfen und „Karten aktualisieren“ wählen.
+
+**Achtung:** Schnellkartierung und „Kartieren und reinigen“ starten eine echte Fahrt. Ein neuer Speicherplatz ist nicht garantiert, eine vorhandene Karte kann überschrieben werden. Zum Wechseln der Etage keine Kartierung starten. Wenn du die vorhandene Karte behalten musst, lege neue Etagen zunächst in Xiaomi Home an.
+
 ## Mit der Xiaomi Cloud verbinden
 
 Bei Anmeldung mit Benutzername und Passwort erneuert die Integration die gespeicherte Sitzung beim Kartenabruf bereits am Tag vor dem erwarteten Ablauf. Lehnt Xiaomi eine bestehende Sitzung ab, versucht die Integration einmal, sich neu anzumelden und die Karte erneut abzurufen. Captcha oder Zwei-Faktor-Bestätigung musst du weiterhin selbst abschließen.

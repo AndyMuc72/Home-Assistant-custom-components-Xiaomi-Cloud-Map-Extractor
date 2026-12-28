@@ -73,6 +73,11 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("refresh_maps", {}),
+        ("switch_floor", {vol.Required("map_id"): vol.All(int, vol.Range(min=1)),
+                          vol.Required("current"): cv.string}),
+        ("start_mapping", {vol.Required("mode"): vol.In(["quick", "clean"]),
+                           vol.Required("confirm_overwrite"): vol.In(["OVERWRITE"])}),
         ("reset_consumable", {vol.Required("consumable"): vol.In(
             ["filter", "rollBrush", "sideBrush", "mop", "dustbag"])}),
         ("start_station", {vol.Required("cycle"): vol.In(["empty", "dry", "wash"])}),
@@ -122,6 +127,8 @@ class JonrVacuum(StateVacuumEntity):
         self._attr_name = name
         self._lock = asyncio.Lock()
         self._station_timers = []
+        self._floors = []
+        self._pending_floor = None
         self._last_request = float("-inf")
         self._dnd = None
 
@@ -157,12 +164,80 @@ class JonrVacuum(StateVacuumEntity):
             self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
             self._attr_extra_state_attributes["jonr_settings"] = read_settings(status, self._device.core)
             self._attr_extra_state_attributes["integration_version"] = VERSION
+            if self._pending_floor and info and info[4] == self._pending_floor:
+                self._pending_floor = None
+            self._attr_extra_state_attributes.update(
+                saved_maps=self._floors, pending_floor=self._pending_floor)
             self._dnd = xtl_parse_dnd(status.disturb_time_raw)
             self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
             if info:
                 self._attr_extra_state_attributes.update(
                     zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
                     jonr_map_id=info[4])
+
+    async def _read_floors(self):
+        self._device.last_map_infos_file = None
+        maps = await self.hass.async_add_executor_job(self._device.map_list)
+        # A file reference is not a map ID. Resolve only its slot using
+        # the authenticated connector's own account and device prefix.
+        path = self._device.last_map_infos_file
+        if path:
+            cloud = self.hass.data.get("xcme_jonr_catalogs", {}).get(self._host)
+            maps = await cloud.jonr_catalog(path.split("/")[-1]) if cloud else []
+        return [{"id": m["id"], "name": m["name"] or f"Karte {m['id']}",
+                 "active": bool(m["cur"])} for m in maps if m["id"] > 0]
+
+    async def async_refresh_maps(self):
+        async with self._lock:
+            self._floors = []
+            try:
+                self._floors = await self._read_floors()
+                if self._pending_floor and monotonic() - self._last_request > 60:
+                    info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
+                    active = [str(m["id"]) for m in self._floors if m["active"]]
+                    if info and info[0] > self._last_request and active == [info[4]]:
+                        self._pending_floor = None
+                        self._attr_extra_state_attributes["pending_floor"] = None
+            except Exception as exc:
+                raise HomeAssistantError("Kartenliste nicht verfügbar") from exc
+            finally:
+                self._attr_extra_state_attributes["saved_maps"] = self._floors
+                self.async_write_ha_state()
+
+    async def async_switch_floor(self, map_id, current):
+        async with self._lock:
+            maps = await self._read_floors()
+            active = [str(m["id"]) for m in maps if m["active"]]
+            if (active != [current] or self._map()[4] != current
+                    or not any(m["id"] == map_id and not m["active"] for m in maps)):
+                raise HomeAssistantError("Kartenliste oder aktive Karte nicht eindeutig")
+            await self._run_map_command(partial(self._device.set_current_map, map_id))
+            self._pending_floor = str(map_id)
+            self._floors = []
+        self.async_schedule_update_ha_state(True)
+
+    async def async_start_mapping(self, mode, confirm_overwrite):
+        if confirm_overwrite != "OVERWRITE":
+            raise HomeAssistantError("Bestätigung fehlt")
+        async with self._lock:
+            await self._run_map_command(self._device.xtl_fast_building if mode == "quick"
+                                        else self._device.xtl_clean_building)
+            self._floors = []
+        self.async_schedule_update_ha_state(True)
+
+    async def _run_map_command(self, command):
+        if self._pending_floor:
+            raise HomeAssistantError("Warte auf die neue Karte")
+        if monotonic() - self._last_request < 15:
+            raise HomeAssistantError("Bitte auf die Rückmeldung des Roboters warten")
+        status = await self.hass.async_add_executor_job(self._device.status)
+        if status.raw_status not in (1, 9, 13, 16) or status.fault or status.station_error_raw:
+            raise HomeAssistantError("Roboter oder Station nicht bereit")
+        self._last_request = monotonic()
+        try:
+            await self.hass.async_add_executor_job(command)
+        except Exception as exc:
+            raise HomeAssistantError("Kartenbefehl nicht bestätigt") from exc
 
     async def async_clean_rooms(self, room_ids, mode, map_id, passes=None):
         await self._start_selection(room_ids, mode, map_id, passes)
@@ -189,6 +264,10 @@ class JonrVacuum(StateVacuumEntity):
         self.async_schedule_update_ha_state(True)
 
     def _map(self):
+        if (self._attr_extra_state_attributes or {}).get("raw_status") in (14, 19):
+            raise HomeAssistantError("Kartierung noch nicht abgeschlossen")
+        if self._pending_floor:
+            raise HomeAssistantError("Warte auf die neue Karte")
         info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
         if not info or monotonic() - info[0] > 120:
             raise HomeAssistantError("No current JONR map for this host")

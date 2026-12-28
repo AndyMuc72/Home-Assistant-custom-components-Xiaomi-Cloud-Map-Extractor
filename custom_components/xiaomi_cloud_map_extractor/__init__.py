@@ -89,6 +89,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: XiaomiCloudMapExtractorC
     xcme_connector.on_session_renewed = persist_session
     xcme_update_coordinator = XiaomiCloudMapExtractorDataUpdateCoordinator(hass, xcme_connector)
     await xcme_update_coordinator.async_config_entry_first_refresh()
+    catalogs = hass.data.setdefault("xcme_jonr_catalogs", {})
+    host = xcme_connector.map_host
+    catalogs[host] = xcme_connector
+    entry.async_on_unload(lambda: catalogs.pop(host, None))
     entry.runtime_data = XiaomiCloudMapExtractorRuntimeData(xcme_update_coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, _platforms(hass, entry))
 

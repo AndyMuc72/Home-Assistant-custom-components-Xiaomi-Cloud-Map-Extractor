@@ -139,6 +139,14 @@ class XiaomiCloudMapExtractorConnector:
         if self.on_session_renewed:
             await self.on_session_renewed(self._connector_config)
 
+    async def jonr_catalog(self, slot):
+        from ..jonr.spec.profiles.xtl import xtl_parse_map_infos_catalog
+
+        if not self._vacuum_connector or not slot.isdecimal():
+            return []
+        raw = await self._vacuum_connector.get_raw_map_data(slot)
+        return xtl_parse_map_infos_catalog(raw)
+
     async def _download_map(self):
         if self._vacuum_connector is None or self._status == XiaomiCloudMapExtractorConnectorStatus.UNINITIALIZED:
             _LOGGER.debug("Initializing...")

@@ -33,6 +33,52 @@ set_quiet_hours:
       selector:
         text: {}
     end: *clock_time
+refresh_maps:
+  name: Kartenliste aktualisieren
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+switch_floor:
+  name: Stockwerk wechseln
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+  fields:
+    map_id:
+      name: Zielkarte
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 2147483647
+          mode: box
+    current:
+      name: Aktuelle Karten-ID
+      required: true
+      selector:
+        text:
+start_mapping:
+  name: Kartierungsfahrt starten
+  description: Kann eine gespeicherte Karte überschreiben.
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+  fields:
+    mode:
+      name: Modus
+      required: true
+      selector:
+        select:
+          options: [quick, clean]
+    confirm_overwrite:
+      name: Mögliches Überschreiben mit OVERWRITE bestätigen
+      required: true
+      selector:
+        text:
+
 reset_consumable:
   name: Wartungszähler zurücksetzen
   description: Setzt nach dem Austausch genau einen Zähler am Roboter zurück.
