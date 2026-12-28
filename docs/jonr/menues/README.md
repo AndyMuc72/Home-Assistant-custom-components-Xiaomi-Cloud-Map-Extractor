@@ -8,6 +8,20 @@ Das Zahnrad öffnet immer **Station**. Über die Reiter unten wechselst du zu **
 
 ### Übersicht
 
+**Reihenfolge:** Die gelben Zahlen folgen der Auswahl. Türkis markiert den nächsten geplanten Raum, nicht zwingend das nächste Ziel des Roboters.
+
+<img src="reihenfolge.png" width="420" alt="Raumauswahl 7, 5 und 4">
+
+**Station direkt auf der Karte:** Auf den Blitz tippen. Grün zeigt die aktive Aktion. Stopp kann auch eine gleichzeitige Reinigung beenden.
+
+<img src="direkt.png" width="420" alt="Stationsmenü während der Trocknung">
+
+**Wartung:** Auf den Akku tippen. Orange zeigt bis zu 15 % Restlebensdauer, Rot bis zu 5 % oder einen erkannten Defekt wie eine blockierte Bürste.
+
+<img src="wartung.png" width="420" alt="Wartungshinweise für Bürste und Staubbeutel">
+
+### Karte
+
 Live-Karte mit den Raumnummern und der Bedienleiste.
 
 <img src="karte.png" width="420" alt="Übersicht in der JONR-Karte">

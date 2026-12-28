@@ -24,6 +24,10 @@ Mit dieser Erweiterung siehst du die Live-Karte deines **JONR P20 Pro** (`xtl.va
 
 ## Die Karte im Dashboard
 
+- **Reihenfolge:** Kleine gelbe Zahlen zeigen die Auswahlreihenfolge. Türkis markiert den nächsten geplanten Raum. Die tatsächliche Fahrfolge kann abweichen. Beim Reinigen verschwinden beide Ziffern im aktuellen Raum.
+- **Station:** Tippe auf den Blitz im Grundriss, um die Station zu bedienen. Ein pulsierender Ring zeigt Aktivität oder einen Stationsfehler an. Stopp kann auch eine laufende Reinigung beenden.
+- **Wartung:** Bei einem Punkt neben dem Akku öffnet ein Tipp die Details. Restwerte bis 15 % erscheinen orange, bis 5 % rot.
+
 **[Bildergalerie: alle Menüs und Einstellungen](docs/jonr/menues/README.md)** · Tippe auf Akku, Fläche oder Dauer, um weitere Statistiken zu sehen.
 
 <a href="docs/jonr/menues/README.md"><img src="docs/jonr/menues/station.png" width="47%" alt="Station mit vier Einstellungsreitern"> <img src="docs/jonr/menues/area.png" width="47%" alt="Statistik zur gereinigten Fläche"></a>
