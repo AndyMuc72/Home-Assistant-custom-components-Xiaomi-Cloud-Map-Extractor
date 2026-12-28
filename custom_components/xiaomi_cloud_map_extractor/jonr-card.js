@@ -165,7 +165,11 @@ class JonrRoomCard extends HTMLElement {
           color:var(--primary-text-color);background:var(--ha-card-background,var(--card-background-color,#202124));
           border:1px solid var(--divider-color);border-radius:8px;box-shadow:0 6px 24px #0006;overscroll-behavior:contain}
         #popupHead,#tabs,.metric{display:flex;align-items:center;justify-content:space-between;gap:4px}
-        #popupHead{padding-left:5px}
+        #popupHead{padding-left:5px;height:36px}
+        #feedback{flex:1;min-width:0;text-align:right;font-size:12px;line-height:15px;
+          max-height:30px;overflow:hidden;color:var(--secondary-text-color,#aaa)}
+        #feedback[data-state=ok]{color:var(--success-color,#32ce87)}
+        #feedback[data-state=error]{color:var(--error-color,#ff6767)}
         #popupHead button,#tabs button,#choices button{background:transparent;border:none;min-height:36px;padding:4px}
         #popupHead button{width:36px;display:grid;place-items:center}
         #tabs button{flex:1;font-size:12px;line-height:1.2;border-radius:0;border-bottom:2px solid transparent}
@@ -193,8 +197,9 @@ class JonrRoomCard extends HTMLElement {
         #dock{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse,1));border:none;
           padding:0;background:transparent;width:34px;height:34px;min-height:0;border-radius:50%;z-index:3}
         #dock[data-color]::before{content:"";position:absolute;inset:5px;border-radius:50%;
-          box-shadow:0 0 0 3px var(--pulse);animation:ring 1.8s ease-out infinite}
-        @keyframes ring{from{transform:scale(.9);opacity:.95}to{transform:scale(1.95);opacity:0}}
+          border:3px solid var(--pulse);box-shadow:0 0 6px var(--pulse),0 0 0 1px #112536;
+          animation:jonrDockPulse 1.25s ease-in-out infinite alternate}
+        @keyframes jonrDockPulse{from{transform:scale(1.05);opacity:1}to{transform:scale(1.85);opacity:.45}}
         @media(prefers-reduced-motion:reduce){#dock[data-color]::before{animation:none}}
         #battery{position:relative}
         #battery.warn:before{content:"";display:inline-block;width:7px;height:7px;background:#ffab40;border-radius:50%;margin-right:4px}
@@ -236,7 +241,7 @@ class JonrRoomCard extends HTMLElement {
         <footer hidden id="settings"><select id="fan" aria-label="Saugleistung"></select>
         <select id="water" aria-label="Wasser"><option value="low">Wasser: Niedrig</option><option value="mid">Wasser: Mittel</option><option value="high">Wasser: Hoch</option></select></footer>
         <div id="popup" popover="manual" role="dialog" aria-labelledby="popupTitle">
-          <div id="popupHead"><strong id="popupTitle"></strong><button id="dismiss" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
+          <div id="popupHead"><strong id="popupTitle"></strong><span id="feedback" role="status" aria-live="polite"></span><button id="dismiss" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
           <section id="prefs" hidden></section><div id="tabs" hidden></div>
           <div id="choices"></div><div id="metrics"></div>
         </div>
@@ -329,13 +334,14 @@ class JonrRoomCard extends HTMLElement {
   _closePopup(){
     if(!this.anchor)return;
     this.popupEvents.abort();
+    this._feedback("");
     this.anchor.setAttribute("aria-expanded","false");
     this.anchor.removeAttribute("aria-pressed");
     this.anchor=null;
     this.menu=null;
     this.$("popup").hidePopover();
     if(this.$("quickStop")){
-      this.$("stationHome").after(this.$("cycles"),this.$("cycleMsg"));
+      this.$("stationHome").after(this.$("cycles"));
       this.$("quickStop").remove();
       this.$("dockStatus").remove();
     }
@@ -379,9 +385,9 @@ class JonrRoomCard extends HTMLElement {
     this.$("metrics").replaceChildren();
     if(key==="dock"){
       popup.insertAdjacentHTML("beforeend",'<p id="dockStatus"></p>');
-      popup.append(this.$("cycles"),this.$("cycleMsg"));
+      popup.append(this.$("cycles"));
       popup.insertAdjacentHTML("beforeend",'<button id="quickStop">Stopp</button>');
-      this.$("quickStop").onclick=()=>this._send("vacuum","stop",{},"cycleMsg");
+      this.$("quickStop").onclick=()=>this._preferenceAction("stop",{});
       this._syncPreferences();
     }else if(key==="prefs"){
       this.$("prefs").hidden=this.$("tabs").hidden=false;
@@ -500,14 +506,7 @@ class JonrRoomCard extends HTMLElement {
           this._area();
           return;
         }
-        this.saving=true;
-        this._syncPreferences();
-        try{
-          await this.h.callService("xiaomi_cloud_map_extractor","configure_robot",
-            {entity_id:this.cfg.entity,setting:key,value});
-          this.$("msg").textContent="";
-        }catch(e){this.$("msg").textContent=e.message || "Einstellung fehlgeschlagen";}
-        finally{this.saving=false;this._syncPreferences();}
+        await this._preferenceAction("configure_robot",{setting:key,value});
       };
     };
     heading("Station");
@@ -519,13 +518,11 @@ class JonrRoomCard extends HTMLElement {
       ["dry","Trocknen","weather-windy"],["wash","Waschen","washing-machine"]]){
       icon("cycles","cycle-"+key,name,symbol,()=>{
         if(this._activeCycle()===key){
-          this.$("cycleMsg").textContent="";
-          return this._send("vacuum","stop",{},"cycleMsg");
+          return this._preferenceAction("stop",{});
         }
-        return this._preferenceAction("start_station",{cycle:key},"cycleMsg");
+        return this._preferenceAction("start_station",{cycle:key});
       });
     }
-    cycles.insertAdjacentHTML("afterend",'<p id="cycleMsg" role="status"></p>');
     row("mop_wash_freq","Waschintervall",{5:"5 min",10:"10 min",15:"15 min"});
     row("auto_drying","Automatisch trocknen");
     row("drying_time","Trockenzeit",{120:"2 Stunden",180:"3 Stunden",240:"4 Stunden"});
@@ -541,18 +538,18 @@ class JonrRoomCard extends HTMLElement {
       <div id="quiet">
         <label>Von<input id="quietFrom" type="time" required></label>
         <label>Bis<input id="quietTo" type="time" required></label>
-      </div><p id="quietMsg" role="status"></p>`);
+      </div>`);
     icon("quiet","saveQuiet","Ruhezeit speichern","check",()=>{
       const start=this.$("quietFrom").value,end=this.$("quietTo").value;
       if(!start || !end || start===end){
-        this.$("quietMsg").textContent="Bitte unterschiedliche Uhrzeiten wählen.";
+        this._feedback("invalid","Zeiten prüfen");
         return;
       }
-      this._preferenceAction("set_quiet_hours",{start,end},"quietMsg");
+      this._preferenceAction("set_quiet_hours",{start,end});
     });
     this.$("quiet").oninput=()=>{
       this.quietDirty=true;
-      this.$("quietMsg").textContent="";
+      this._feedback("");
       this.$("saveQuiet").disabled=false;
     };
     heading("Ton & Anzeige");
@@ -566,19 +563,30 @@ class JonrRoomCard extends HTMLElement {
     const ft=this.unit==="ft2";
     this.$("area").textContent=(area==null?"–":ft?Math.round(area*10.76391*10)/10:area)+(ft?" ft²":" m²");
   }
-  async _preferenceAction(service,data,id){
+  _feedback(state,detail=""){
+    clearTimeout(this.feedbackTimer);
+    const el=this.$("feedback");
+    el.dataset.state=state==="invalid"?"error":state;
+    el.title=detail;
+    el.textContent=({pending:"Wird gesendet …",ok:"✓ Befehl gesendet",error:"Fehler beim Senden"})[state] || detail;
+    if(state && state!=="pending"){
+      this.feedbackTimer=setTimeout(()=>this._feedback(""),state==="ok"?3000:8000);
+    }
+  }
+  async _preferenceAction(service,data){
     if(this.saving)return;
     this.saving=true;
     this._syncPreferences();
-    this.$(id).textContent="Wird gesendet …";
+    this._feedback("pending");
     try{
-      await this.h.callService("xiaomi_cloud_map_extractor",service,{entity_id:this.cfg.entity,...data});
+      const domain=service==="stop"?"vacuum":"xiaomi_cloud_map_extractor";
+      await this.h.callService(domain,service,{entity_id:this.cfg.entity,...data});
       if(service==="set_quiet_hours"){
         this.pendingHours=data.start+" - "+data.end;
         this.quietDirty=false;
       }
-      this.$(id).textContent="Befehl gesendet";
-    }catch(e){this.$(id).textContent=e.message || "Befehl fehlgeschlagen";}
+      this._feedback("ok");
+    }catch(e){this._feedback("error",e.message);}
     finally{this.saving=false;this._syncPreferences();}
   }
   _activeCycle(){
@@ -604,7 +612,6 @@ class JonrRoomCard extends HTMLElement {
     }
     if(this.pendingHours===a.quiet_hours){
       this.pendingHours=null;
-      this.$("quietMsg").textContent="Ruhezeit gespeichert";
     }
     const hours=(this.pendingHours || a.quiet_hours || "").split(" - ");
     for(const [i,key] of ["quietFrom","quietTo"].entries()){
@@ -894,13 +901,15 @@ class JonrRoomCard extends HTMLElement {
       }
     }
     const dock=this.$("dock"),point=b.dock_point;
-    dock.hidden=!this.ready || !Array.isArray(point) || point.length!==2 ||
+    dock.hidden=!url || (b.jonr_control && b.jonr_control!==this.cfg.entity) ||
+      (this.mapId!=null && a.jonr_map_id!=null && String(this.mapId)!==String(a.jonr_map_id)) ||
+      !Array.isArray(point) || point.length!==2 ||
       !point.every(n=>Number.isFinite(n) && n>=0 && n<=100);
     if(!dock.hidden){
       dock.style.left=point[0]+"%";dock.style.top=point[1]+"%";
       const color=Number(a.station_error_raw)>0?"#ff4141":
         ({dry:"#ff922c",wash:"#44acff",empty:"#12e6df"})[this._activeCycle()] ||
-        (a.station_status_raw==="Charging"?"#49ed87":null);
+        (a.station_status_raw==="Charging"?"#49ed87":Number(a.raw_status)===18?"#21ebcc":null);
       dock.toggleAttribute("data-color",!!color);
       dock.style.setProperty("--pulse",color||"transparent");
     }else if(this.menu==="dock")this._closePopup();
