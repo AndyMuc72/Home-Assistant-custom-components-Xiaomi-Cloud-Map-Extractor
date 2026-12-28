@@ -101,6 +101,10 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 ## Mit der Xiaomi Cloud verbinden
 
+Bei Anmeldung mit Benutzername und Passwort erneuert die Integration die gespeicherte Sitzung beim Kartenabruf bereits am Tag vor dem erwarteten Ablauf. Lehnt Xiaomi eine bestehende Sitzung ab, versucht die Integration einmal, sich neu anzumelden und die Karte erneut abzurufen. Captcha oder Zwei-Faktor-Bestätigung musst du weiterhin selbst abschließen.
+
+Bei vorübergehenden Verbindungsproblemen kann die letzte Karte im Arbeitsspeicher sichtbar bleiben. Bei „Karte veraltet“ sind neue Raum- und Zonenstarts auf der Karte gesperrt. Nach einem Neustart ist zunächst ein erfolgreicher Abruf nötig. Unter **Entwicklerwerkzeuge → Zustände** findest du an der Live-Karte die Attribute `cloud_status`, `cloud_session_expires` und `map_stale`.
+
 Öffne **Xiaomi Home** und prüfe, ob der Roboter online ist und seine Karte angezeigt wird. Verwende dasselbe Xiaomi-Konto und dieselbe Serverregion wie in der App. Die Region richtet sich nach der Einrichtung des Roboters, nicht nach deinem Standort.
 
 ### Interaktive Karte einrichten
