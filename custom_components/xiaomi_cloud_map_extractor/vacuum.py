@@ -5,6 +5,9 @@ from homeassistant.components.http import StaticPathConfig
 from functools import partial
 from time import monotonic
 from homeassistant.helpers.service import async_register_platform_entity_service
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from hashlib import sha256
 from .const import DOMAIN
 from datetime import timedelta
 import re
@@ -73,6 +76,14 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("set_room_style", {
+            vol.Required("map_id"): cv.string,
+            vol.Required("room_id"): vol.All(int, vol.Range(min=3, max=63)),
+            vol.Optional("name", default=""): vol.All(str, str.strip, vol.Length(max=40)),
+            vol.Optional("category", default=""): vol.All(str, vol.Length(max=32)),
+            vol.Optional("icon", default=""): vol.Match(r"^(?:[a-z0-9-]{1,40})?\Z"),
+            vol.Optional("color", default=""): vol.Match(r"^(?:#[0-9a-fA-F]{6})?\Z"),
+        }),
         ("reset_consumable", {vol.Required("consumable"): vol.In(
             ["filter", "rollBrush", "sideBrush", "mop", "dustbag"])}),
         ("start_station", {vol.Required("cycle"): vol.In(["empty", "dry", "wash"])}),
@@ -105,6 +116,11 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
                         config["room_names"], config.get("target_area_m2"))
     if entry_id:
         entity._attr_unique_id = f"{entry_id}_jonr_control"
+    key = entry_id or sha256(config["token"].lower().encode()).hexdigest()[:24]
+    entity.style_store = Store(hass, 1, f"{DOMAIN}.rooms.{key}")
+    entity.styles = await entity.style_store.async_load() or {}
+    hass.data.setdefault("xcme_room_styles", {})[config["host"]] = entity.styles
+    async_dispatcher_send(hass, f"xcme_styles_{config['host']}")
     async_add_entities([entity], True)
 
 
@@ -160,9 +176,30 @@ class JonrVacuum(StateVacuumEntity):
             self._dnd = xtl_parse_dnd(status.disturb_time_raw)
             self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
             if info:
+                self._attr_extra_state_attributes["room_styles"] = self.styles.get(info[4], {})
                 self._attr_extra_state_attributes.update(
                     zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
                     jonr_map_id=info[4])
+
+    async def async_set_room_style(self, map_id, room_id, **fields):
+        async with self._lock:
+            info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
+            rid = str(room_id)
+            if not info or map_id in ("", "None", "0") or info[4] != map_id or rid not in info[2]:
+                raise HomeAssistantError("Karte oder Raum nicht mehr verfügbar")
+            rooms = dict(self.styles.get(map_id, {}))
+            style = {k: fields[k] for k in ("name", "category", "icon", "color") if fields.get(k)}
+            if style:
+                rooms[rid] = style
+            else:
+                rooms.pop(rid, None)
+            updated = {**self.styles, map_id: rooms}
+            await self.style_store.async_save(updated)
+            self.styles = updated
+            self.hass.data["xcme_room_styles"][self._host] = updated
+            self._attr_extra_state_attributes = {**self._attr_extra_state_attributes, "room_styles": rooms}
+            self.async_write_ha_state()
+            async_dispatcher_send(self.hass, f"xcme_styles_{self._host}")
 
     async def async_clean_rooms(self, room_ids, mode, map_id, passes=None):
         await self._start_selection(room_ids, mode, map_id, passes)

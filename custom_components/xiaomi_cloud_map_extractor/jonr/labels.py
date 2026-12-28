@@ -2,7 +2,7 @@
 from functools import lru_cache
 from io import BytesIO
 
-from PIL import ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 
 def rectangles(mask):
@@ -44,6 +44,10 @@ def font(size):
 def annotate(data, options, names, cleaning, docked=False):
     image = data.image.data.copy()
     mask = data._jonr_mask
+    for rid, color in options.get("room_colors", {}).items():
+        # Blend on the display copy only, preserving traces and protected icons.
+        alpha = mask.convert("L").point(lambda p: 165 if p == rid else 0)
+        image.paste(color, (0, 0, *image.size), alpha.resize(image.size, Image.Resampling.NEAREST))
     pen = ImageDraw.Draw(image)
     fallback = getattr(data, "_jonr_positions", {})
     dock = fallback.get("_dock_anchor") or getattr(data, "_dock_anchor", None)

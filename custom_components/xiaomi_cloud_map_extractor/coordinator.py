@@ -79,6 +79,10 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         sleeping = bool(state and str(state.attributes.get("raw_status")) == "16")
         positions = display_positions(data, self._position_cache, self._map_received, sleeping)
         data._jonr_positions = positions
+        styles = self.hass.data.get("xcme_room_styles", {}).get(self.connector.map_host, {}).get(
+            data.additional_parameters.get("jonr_map_id"), {})
+        names = {**names, **{int(k): v["name"] for k, v in styles.items() if v.get("name")}}
+        options = {**options, "room_colors": {int(k): v["color"] for k, v in styles.items() if v.get("color")}}
         key = (data, options, names, cleaning, docked, positions)
         if self._label_key and self._label_key[0] is data and key[1:] == self._label_key[1:]:
             return

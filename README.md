@@ -102,6 +102,12 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 **Kartenverwaltung:** Neue Karten anlegen, Stockwerke wechseln und Räume bearbeiten oder benennen kannst du in Xiaomi Home. Für die Reinigung in Home Assistant warte, bis die Live-Karte den gewünschten Grundriss zeigt.
 
+### Kartenverwaltung (Beta)
+
+Öffne **Zahnrad → Karten** und wähle einen Raum auf der aktiven Karte. Alternativ die Raumnummer lange drücken oder mit der rechten Maustaste anklicken. Name, Kategorie, Symbol und Farbe lassen sich vor dem Speichern in der Vorschau prüfen. „Zurücksetzen“ stellt die Originaldarstellung des ausgewählten Raums wieder her.
+
+Home Assistant speichert die Darstellung pro Roboter, Karten-ID und Raumnummer. Alle Dashboards mit derselben JONR-Karte verwenden sie. Nach Änderungen des Grundrisses in Xiaomi Home bitte die Zuordnung prüfen, falls Raumnummern neu vergeben wurden. Kartierung und Stockwerkwechsel bleiben in Xiaomi Home.
+
 ## Mit der Xiaomi Cloud verbinden
 
 Bei Anmeldung mit Benutzername und Passwort erneuert die Integration die gespeicherte Sitzung beim Kartenabruf bereits am Tag vor dem erwarteten Ablauf. Lehnt Xiaomi eine bestehende Sitzung ab, versucht die Integration einmal, sich neu anzumelden und die Karte erneut abzurufen. Captcha oder Zwei-Faktor-Bestätigung musst du weiterhin selbst abschließen.

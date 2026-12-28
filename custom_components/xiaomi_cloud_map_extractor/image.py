@@ -4,6 +4,7 @@ from typing import Self, Any
 
 from homeassistant.components.image import ImageEntity, ImageEntityDescription, DOMAIN
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .config_flow import XiaomiCloudMapExtractorConfigEntry
@@ -39,6 +40,20 @@ class XiaomiCloudMapExtractorImageEntity(XiaomiCloudMapExtractorEntity, ImageEnt
         ImageEntity.__init__(self, hass)
         self.content_type = CONTENT_TYPE
         self.entity_description = ImageEntityDescription(key=KEY, translation_key=KEY)
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        host = self.coordinator.connector.map_host
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, f"xcme_styles_{host}", self._refresh_styles
+        ))
+        await self._refresh_styles()
+
+    async def _refresh_styles(self):
+        data = self._data()
+        if data and hasattr(data.map_data, "_jonr_mask"):
+            await self.coordinator._label_map(data)
+            self.async_write_ha_state()
 
     def image(self: Self) -> bytes | None:
         data = self._data()
