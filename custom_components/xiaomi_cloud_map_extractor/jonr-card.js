@@ -73,6 +73,11 @@ class JonrRoomCard extends HTMLElement {
         button[aria-pressed=true],#start{background:#007762;color:white;border-color:#007762}
         #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
         #zoom{position:absolute;right:5px;bottom:5px}
+        #lock[aria-pressed=true]:is(:hover,:focus-visible)::after{
+          content:attr(data-hint);position:absolute;right:0;bottom:calc(100% + 7px);
+          width:min(240px,80cqw);padding:8px 10px;box-sizing:border-box;border-radius:6px;
+          color:white;background:#122536;font:13px/1.4 Roboto,Arial,sans-serif;
+          text-align:left;white-space:normal;pointer-events:none;box-shadow:0 2px 6px #0005}
         #zoom button[aria-pressed=true]{background:#007762;border-radius:50%}
         #zoom,#tools,#cycles{display:flex;background:#b9e8ff;color:#113347;border-radius:22px;width:max-content}
         #tools,#cycles{margin:auto;padding:0 4px;max-width:100%;box-sizing:border-box}
@@ -632,15 +637,19 @@ class JonrRoomCard extends HTMLElement {
     const map=this.$("map"), view=this.$("view"), touches=new Map();
     this.zoom=1;
     let x=0,y=0,pan=true,right=null,pinch=null,ignore=false;
+    const hint="Erst zoomen, dann mit gedrückter rechter Maustaste oder zwei Fingern ziehen. Zum Sperren klicken.";
     icon("zoom","lock","Verschieben sperren","lock-open-variant",()=>{
       pan=!pan;
       const btn=this.$("lock");
       btn.setAttribute("aria-pressed",String(pan));
-      btn.title=pan?"Verschieben sperren":"Verschieben aktivieren";
-      btn.setAttribute("aria-label",btn.title);
+      btn.title=pan?"":"Verschieben aktivieren";
+      btn.setAttribute("aria-label",pan?hint:btn.title);
       btn.firstElementChild.setAttribute("icon",pan?"mdi:lock-open-variant":"mdi:lock");
     });
     this.$("lock").setAttribute("aria-pressed","true");
+    this.$("lock").title="";
+    this.$("lock").dataset.hint=hint;
+    this.$("lock").setAttribute("aria-label",hint);
     // Let the browser scroll vertically until a second finger joins.
     map.addEventListener("touchmove",e=>{
       if(e.touches.length>=2 && e.cancelable)e.preventDefault();
