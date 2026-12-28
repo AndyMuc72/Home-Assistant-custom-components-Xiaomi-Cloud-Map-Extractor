@@ -44,6 +44,7 @@ class JonrRoomCard extends HTMLElement {
   setConfig(config) {
     this.cfg = {entity:"vacuum.jonr_p20_pro", image:"image.jonr_p20_pro_live_map", ...config};
     this.ids = new Set();
+    this.plan=null;
     this.points=[];
     this.vac=this.map=null;
     this.signature = null;
@@ -179,12 +180,33 @@ class JonrRoomCard extends HTMLElement {
         #popup #list summary{display:none}
         .metric{font-size:13px;border-top:1px solid var(--divider-color)}
         .metric b{text-align:right;overflow-wrap:anywhere}
+        #pins button[data-order]::after{content:attr(data-order);position:absolute;top:-8px;right:-8px;
+          background:#ffdf49;color:#132535;font:bold 10px/16px Arial;min-width:16px;border:1px solid #142b37;
+          border-radius:50%;pointer-events:none}
+        #pins button[data-order]{opacity:1}
+        #pins button[data-next]{background:#52f5df;color:#092933;box-shadow:0 0 0 2px #12354a}
+        #dock{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse,1));border:none;
+          padding:0;background:transparent;width:34px;height:34px;min-height:0;border-radius:50%;z-index:3}
+        #dock[data-color]::before{content:"";position:absolute;inset:5px;border-radius:50%;
+          box-shadow:0 0 0 3px var(--pulse);animation:ring 1.8s ease-out infinite}
+        @keyframes ring{from{transform:scale(.9);opacity:.95}to{transform:scale(1.95);opacity:0}}
+        @media(prefers-reduced-motion:reduce){#dock[data-color]::before{animation:none}}
+        #battery{position:relative}
+        #battery.warn:before{content:"";display:inline-block;width:7px;height:7px;background:#ffab40;border-radius:50%;margin-right:4px}
+        .metric[data-warning]{color:#ffab40}
+        .metric[data-warning=urgent]{color:#ff6565}
+        #popup #quickStop{width:100%;margin-top:8px}
+        #popup > #cycles{width:100%;justify-content:space-around;background:none;color:inherit;padding:0}
+        #popup > #cycles button{width:32%;border-radius:8px;gap:4px;padding:6px 0;font-size:12px}
+        #popup > #cycles button::after{content:attr(aria-label)}
+        #popup > #cycles button[aria-pressed=true]{background:#007762;color:white}
+        #popup #dockStatus{text-align:center;margin:4px 0 10px}
       </style>
       <ha-card>
         <header><strong>Robby</strong><small id="status"></small>
           <button id="names" title="Raumnamen" aria-label="Raumnamen" aria-pressed="false"><ha-icon icon="mdi:tag-text-outline"></ha-icon></button>
         </header>
-        <div id="view"><div id="map"><img draggable="false" alt="Live-Karte"><div id="pins"></div><div id="box" hidden></div></div><div id="zoom"></div></div>
+        <div id="view"><div id="map"><img draggable="false" alt="Live-Karte"><div id="pins"></div><button hidden id="dock" title="Station" aria-label="Station"></button><div id="box" hidden></div></div><div id="zoom"></div></div>
         <div id="stats">
           <div title="Akkustand"><ha-icon icon="mdi:battery" role="img" aria-label="Akkustand"></ha-icon><b id="battery"></b></div>
           <div title="Gereinigte Fläche"><ha-icon icon="mdi:texture-box" role="img" aria-label="Gereinigte Fläche"></ha-icon><b id="area"></b></div>
@@ -280,6 +302,7 @@ class JonrRoomCard extends HTMLElement {
   getCardSize(){return 12;}
   _setupPopups(){
     this.$("dismiss").onclick=()=>this._closePopup();
+    this.$("dock").onclick=e=>this._openPopup("dock",e.currentTarget,"Station");
     for(const key of ["target","mode"]){
       const select=this.$(key),button=document.createElement("button");
       button.id=key+"Btn";
@@ -306,6 +329,11 @@ class JonrRoomCard extends HTMLElement {
     this.anchor=null;
     this.menu=null;
     this.$("popup").hidePopover();
+    if(this.$("quickStop")){
+      this.$("stationHome").after(this.$("cycles"),this.$("cycleMsg"));
+      this.$("quickStop").remove();
+      this.$("dockStatus").remove();
+    }
     this.$("prefs").hidden=this.$("tabs").hidden=true;
     if(this.$("extra").parentElement===this.$("popup")){
       this.$("list").open=false;
@@ -320,6 +348,13 @@ class JonrRoomCard extends HTMLElement {
     const width=Math.min(this.menu==="prefs" || this.menu==="list"?380:292,card.width-12,innerWidth-12);
     const left=Math.max(6,Math.min(innerWidth-width-6,card.right-width-6,
       Math.max(card.left+6,rect.left+(rect.width-width)/2)));
+    if(this.menu==="dock" && rect.top-Math.max(card.top,0)<215){
+      const top=Math.max(6,rect.bottom+5);
+      Object.assign(popup.style,{left:left+"px",width:width+"px",top:top+"px",bottom:"auto",
+        maxHeight:Math.max(40,Math.min(innerHeight,card.bottom)-top-6)+"px"});
+      return;
+    }
+    popup.style.top="auto";
     const bottom=Math.min(innerHeight-6,rect.top-6);
     if(bottom<48 || rect.top>innerHeight || !rect.width){this._closePopup();return;}
     Object.assign(popup.style,{left:left+"px",width:width+"px",bottom:(innerHeight-bottom)+"px",
@@ -337,7 +372,13 @@ class JonrRoomCard extends HTMLElement {
     this.$("popupTitle").textContent=title;
     choices.replaceChildren();
     this.$("metrics").replaceChildren();
-    if(key==="prefs"){
+    if(key==="dock"){
+      popup.insertAdjacentHTML("beforeend",'<p id="dockStatus"></p>');
+      popup.append(this.$("cycles"),this.$("cycleMsg"));
+      popup.insertAdjacentHTML("beforeend",'<button id="quickStop">Stopp</button>');
+      this.$("quickStop").onclick=()=>this._send("vacuum","stop",{},"cycleMsg");
+      this._syncPreferences();
+    }else if(key==="prefs"){
       this.$("prefs").hidden=this.$("tabs").hidden=false;
       this.$("tabs").firstElementChild.click();
       this._syncPreferences();
@@ -402,7 +443,13 @@ class JonrRoomCard extends HTMLElement {
     if(!rows)return;
     this.$("metrics").replaceChildren(...rows.map(([name,value])=>{
       const row=document.createElement("div"),v=document.createElement("b");
-      row.className="metric";v.textContent=value??"–";row.append(name,v);return row;
+      row.className="metric";v.textContent=value??"–";row.append(name,v);
+      const warning=this._warnings(a).get(name);
+      if(warning){
+        row.dataset.warning=warning.level;
+        row.firstChild.textContent=name+" · "+warning.hint;
+      }
+      return row;
     }));
   }
   _preferences(icon){
@@ -461,6 +508,7 @@ class JonrRoomCard extends HTMLElement {
     heading("Station");
     const cycles=document.createElement("div");
     cycles.id="cycles";
+    panel.insertAdjacentHTML("beforeend",'<span hidden id="stationHome"></span>');
     panel.append(cycles);
     for(const [key,name,symbol] of [["empty","Entleeren","delete-empty-outline"],
       ["dry","Trocknen","weather-windy"],["wash","Waschen","washing-machine"]]){
@@ -532,7 +580,7 @@ class JonrRoomCard extends HTMLElement {
     return {HotDry:"dry",WindDry:"dry",WashMop:"wash",ClctDust:"empty"}[this.vac?.attributes?.station_status_raw];
   }
   _syncPreferences(){
-    if(!this.inputs || this.$("prefs").hidden)return;
+    if(!this.inputs || (this.$("prefs").hidden && this.menu!=="dock"))return;
     const a=this.vac?.attributes || {};
     const busy=!!this.saving || !this.vac || ["unknown","unavailable"].includes(this.vac.state);
     const docked=this.vac?.state==="docked" && [9,13].includes(Number(a.raw_status))
@@ -543,6 +591,11 @@ class JonrRoomCard extends HTMLElement {
       button.setAttribute("aria-pressed",String(running));
       button.title=running?this.$("stop").title:button.getAttribute("aria-label")+" starten";
       button.disabled=busy || (!running && !docked);
+    }
+    if(this.menu==="dock"){
+      this.$("dockStatus").textContent=a.station_status_de || this.$("status").textContent;
+      this.$("quickStop").disabled=busy || !active;
+      return;
     }
     if(this.pendingHours===a.quiet_hours){
       this.pendingHours=null;
@@ -666,7 +719,7 @@ class JonrRoomCard extends HTMLElement {
       return [clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height)];
     };
     map.onpointerdown=e=>{
-      if(!this.zoning || this.busy || !this.geometry || !e.isPrimary || e.button!==0)return;
+      if(e.target===this.$("dock") || !this.zoning || this.busy || !this.geometry || !e.isPrimary || e.button!==0)return;
       if(e.pointerType!=="touch")e.preventDefault();
       const start=point(e), before=this.points, corner=e.target.dataset.corner;
       const move=e.target===box && before.length===2;
@@ -703,6 +756,19 @@ class JonrRoomCard extends HTMLElement {
       this.update();
     };
   }
+  _warnings(a){
+    const warnings=new Map();
+    for(const [key,name,code] of [["filter","Filter"],["main_brush","Hauptbürste",4003],
+      ["side_brush","Seitenbürste",4004],["mop","Mopps"],["dust_bag","Staubbeutel",4501]]){
+      const life=a[key+"_life"];
+      if(code && [Number(a.fault),Number(a.station_error_raw)].includes(code)){
+        warnings.set(name,{level:"urgent",hint:code===4501?"Beutel fehlt":"Blockierung prüfen"});
+      }else if(Number.isFinite(life) && life>=0 && life<=15){
+        warnings.set(name,{level:life<=5?"urgent":"low",hint:key==="dust_bag"?"Wechsel prüfen":"Wartung prüfen"});
+      }
+    }
+    return warnings;
+  }
   _alerts(vac,a){
     const codes={
       4001:"Staubbehälter fehlt",4003:"Hauptbürste blockiert",4004:"Seitenbürste blockiert",
@@ -717,6 +783,7 @@ class JonrRoomCard extends HTMLElement {
     };
     const health=this.$("health"), faults=[a.fault,a.station_error_raw];
     const live=vac && !["unknown","unavailable"].includes(vac.state);
+    this.$("battery").classList.toggle("warn",!!live && !!this._warnings(a).size);
     const messages=live?faults.map((n,i)=>Number(n)>0?
       (i?"Station: ":"")+(codes[n] || "Fehler "+n):"").filter(Boolean):[];
     if(vac?.state==="error" && !messages.length)messages.push("Roboterfehler");
@@ -817,7 +884,28 @@ class JonrRoomCard extends HTMLElement {
         this.buttons.push({id,pin,item});
       }
     }
-    const cleaningRoom = vac?.state==="cleaning" ? String(b.jonr_room) : null;
+    const dock=this.$("dock"),point=b.dock_point;
+    dock.hidden=!this.ready || !Array.isArray(point) || point.length!==2 ||
+      !point.every(n=>Number.isFinite(n) && n>=0 && n<=100);
+    if(!dock.hidden){
+      dock.style.left=point[0]+"%";dock.style.top=point[1]+"%";
+      const color=Number(a.station_error_raw)>0?"#ff4141":
+        ({dry:"#ff922c",wash:"#44acff",empty:"#12e6df"})[this._activeCycle()] ||
+        (a.station_status_raw==="Charging"?"#49ed87":null);
+      dock.toggleAttribute("data-color",!!color);
+      dock.style.setProperty("--pulse",color||"transparent");
+    }else if(this.menu==="dock")this._closePopup();
+    const cleaningRoom = vac?.state==="cleaning" ? String(b.jonr_room??a.current_room_id) : null;
+    this.cleaningRoom=cleaningRoom;
+    if(this.plan){
+      if(this.plan.map!==this.mapId || ["returning","error"].includes(vac?.state) ||
+        (["idle","docked"].includes(vac?.state) && (this.plan.started || Date.now()>this.plan.until))){
+        this.plan=null;
+      }else if(cleaningRoom){
+        this.plan.started=true;
+        if(this.plan.ids.includes(cleaningRoom))this.plan.seen.add(cleaningRoom);
+      }
+    }
     for (const {id,pin} of this.buttons) {
       const pos = b.room_points?.[id];
       pin.hidden = !pos || id===cleaningRoom;
@@ -830,7 +918,14 @@ class JonrRoomCard extends HTMLElement {
     this._positionRoomLabels();
   }
   update(){
+    const order=this.ids.size?[...this.ids]:(this.plan?.ids || []);
+    const next=order.find(id=>id!==this.cleaningRoom && (this.ids.size || !this.plan?.seen.has(id)));
     for (const {id,pin,item} of this.buttons || []) {
+      const rank=order.indexOf(id)+1;
+      if(rank)pin.dataset.order=String(rank);
+      else delete pin.dataset.order;
+      pin.toggleAttribute("data-next",id===next);
+      pin.title=rank?"Auswahl "+rank+(id===next?" · Als Nächstes geplant":""):"";
       for (const el of [pin,item]) el.setAttribute("aria-pressed",String(this.ids.has(id)));
     }
     this.$("count").textContent = this.ids.size+" / "+Object.keys(this.rooms).length+" Räume";
@@ -882,12 +977,14 @@ class JonrRoomCard extends HTMLElement {
     clearTimeout(this.noticeTimer);
     this.busy=true; this.update();
     this.$("msg").textContent="Auftrag wird übermittelt …";
+    const plan=this.zoning?null:{ids:[...this.ids],map:this.mapId,seen:new Set(),until:Date.now()+90000};
     try {
       await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
         entity_id:this.cfg.entity, map_id:this.mapId, passes:Number(this.$("passes").value),
         ...(this.zoning?this._zone():{room_ids:[...this.ids].map(Number)}),
         mode:this.$("mode").value
       });
+      this.plan=plan;
       this.ids.clear();
       this.points=[];
       this.$("msg").textContent="Auftrag übermittelt";

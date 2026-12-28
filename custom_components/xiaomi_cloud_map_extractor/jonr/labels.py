@@ -48,6 +48,9 @@ def annotate(data, options, names, cleaning, docked=False):
     fallback = getattr(data, "_jonr_positions", {})
     dock = fallback.get("_dock_anchor") or getattr(data, "_dock_anchor", None)
     robot = fallback.get("_robot_anchor") or getattr(data, "_robot_anchor", None)
+    data._jonr_dock_point = (
+        [50 + 100 * dock[0] / image.width, 50 + 100 * dock[1] / image.height] if dock else None
+    )
     if fallback.get("_dock_anchor"):
         dx, dy, r, _ = dock
         u, v = round(image.width/2+dx), round(image.height/2+dy)
