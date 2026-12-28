@@ -188,7 +188,8 @@ class JonrRoomCard extends HTMLElement {
         #popup #extra{padding:6px}
         #popup #list summary{display:none}
         .metric{font-size:13px;border-top:1px solid var(--divider-color)}
-        .metric b{text-align:right;overflow-wrap:anywhere}
+        .metric b{text-align:right;overflow-wrap:anywhere;margin-left:auto}
+        .metric .reset{flex:0 0 36px;height:36px;padding:0;--mdc-icon-size:18px;color:var(--primary-text-color)}
         #pins button[data-order]::after{content:attr(data-order);position:absolute;top:-8px;right:-8px;
           background:#ffdf49;color:#132535;font:bold 10px/16px Arial;min-width:16px;border:1px solid #142b37;
           border-radius:50%;pointer-events:none}
@@ -441,9 +442,9 @@ class JonrRoomCard extends HTMLElement {
     const percent=n=>n==null?null:n+" %";
     const count=a.total_clean_count;
     const rows={
-      battery:[["Akku",percent(a.battery)],["Station",a.station_status_de],["Filter",percent(a.filter_life)],
-        ["Hauptbürste",percent(a.main_brush_life)],["Seitenbürste",percent(a.side_brush_life)],
-        ["Mopps",percent(a.mop_life)],["Staubbeutel",percent(a.dust_bag_life)]],
+      battery:[["Akku",percent(a.battery)],["Station",a.station_status_de],["Filter",a.filter_life,"filter"],
+        ["Hauptbürste",a.main_brush_life,"rollBrush"],["Seitenbürste",a.side_brush_life,"sideBrush"],
+        ["Mopps",a.mop_life,"mop"],["Staubbeutel",a.dust_bag_life,"dustbag"]],
       area:[["Reinigung",area(a.clean_area)],["Raum",a.current_room_name],["Fortschritt",percent(a.cleaning_progress)],
         ["Gesamtfläche",area(a.total_clean_area)],["Reinigungen",count],
         ["Ø pro Reinigung",count && a.total_clean_area!=null?area(a.total_clean_area/count):null]],
@@ -452,9 +453,35 @@ class JonrRoomCard extends HTMLElement {
         ["Ø pro Reinigung",count && a.total_clean_time!=null?duration(Math.round(a.total_clean_time/count)):null]]
     }[this.menu];
     if(!rows)return;
-    this.$("metrics").replaceChildren(...rows.map(([name,value])=>{
+    this.$("metrics").replaceChildren(...rows.map(([name,value,type])=>{
       const row=document.createElement("div"),v=document.createElement("b");
-      row.className="metric";v.textContent=value??"–";row.append(name,v);
+      row.className="metric";v.textContent=(type?percent(value):value)??"–";row.append(name,v);
+      if(type && Number.isFinite(value) && value>=0 && value<=100){
+        if(value>30)v.style.color="var(--success-color,#43a047)";
+        if(a.consumable_types?.includes(type)){
+          const btn=document.createElement("button");
+          btn.className="reset";
+          btn.title=name+" zurücksetzen";
+          btn.setAttribute("aria-label",btn.title);
+          btn.innerHTML='<ha-icon icon="mdi:restore"></ha-icon>';
+          btn.disabled=!!this.resetting || ["unknown","unavailable"].includes(this.vac?.state);
+          btn.onclick=async ()=>{
+            if(this.resetting || !window.confirm(name+" wirklich zurücksetzen? Nur nach dem Austausch bestätigen."))return;
+            this.resetting=true;
+            this._metrics();
+            try{
+              await this.h.callService("xiaomi_cloud_map_extractor","reset_consumable",
+                {entity_id:this.cfg.entity,consumable:type});
+            }catch{
+              window.alert(name+": Zurücksetzen fehlgeschlagen. Bitte den Zähler am Roboter prüfen.");
+            }finally{
+              this.resetting=false;
+              if(this.menu==="battery")this._metrics();
+            }
+          };
+          row.append(btn);
+        }
+      }
       const warning=this._warnings(a).get(name);
       if(warning){
         row.dataset.warning=warning.level;
@@ -779,8 +806,8 @@ class JonrRoomCard extends HTMLElement {
       const life=a[key+"_life"];
       if(code && [Number(a.fault),Number(a.station_error_raw)].includes(code)){
         warnings.set(name,{level:"urgent",hint:code===4501?"Beutel fehlt":"Blockierung prüfen"});
-      }else if(Number.isFinite(life) && life>=0 && life<=15){
-        warnings.set(name,{level:life<=5?"urgent":"low",hint:key==="dust_bag"?"Wechsel prüfen":"Wartung prüfen"});
+      }else if(Number.isFinite(life) && life>=0 && life<=30){
+        warnings.set(name,{level:life<=10?"urgent":"low",hint:key==="dust_bag"?"Wechsel prüfen":"Wartung prüfen"});
       }
     }
     return warnings;

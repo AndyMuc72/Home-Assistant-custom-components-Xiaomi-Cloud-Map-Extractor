@@ -73,6 +73,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("reset_consumable", {vol.Required("consumable"): vol.In(
+            ["filter", "rollBrush", "sideBrush", "mop", "dustbag"])}),
         ("start_station", {vol.Required("cycle"): vol.In(["empty", "dry", "wash"])}),
         ("stop_station", {vol.Required("cycle"): vol.In(["empty", "dry", "wash"])}),
         ("set_quiet_hours", {vol.Required(k): vol.Match(r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
@@ -149,7 +151,7 @@ class JonrVacuum(StateVacuumEntity):
                 if key in ("battery", "fault", "clean_area", "clean_time",
                            "total_clean_time", "total_clean_area", "total_clean_count",
                            "station_status_raw", "station_error_raw", "raw_status")
-                or key.endswith("_life") or key == "water_level_raw"
+                or key.endswith("_life") or key in ("water_level_raw", "consumable_types")
             }
             info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
             self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
@@ -237,6 +239,12 @@ class JonrVacuum(StateVacuumEntity):
         eh, em = map(int, end.split(":"))
         payload = xtl_dnd_merged(self._dnd, start_hour=sh, start_min=sm, end_hour=eh, end_min=em)
         await self._command(partial(self._device.xtl_send_dnd_time, [payload]))
+
+    async def async_reset_consumable(self, consumable):
+        attrs = self._attr_extra_state_attributes or {}
+        if not self.available or consumable not in (attrs.get("consumable_types") or ()):
+            raise HomeAssistantError("Verbrauchsmaterial nicht verfügbar")
+        await self._command(partial(self._device.reset_consumable, consumable))
 
     async def async_configure_robot(self, setting, value):
         try:

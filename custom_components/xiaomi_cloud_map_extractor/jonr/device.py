@@ -821,7 +821,9 @@ class XtlVacuumDevice:
         cons = self.profile.consumables
         if not isinstance(cons, XtlConsumablesCapability) or cons.reset_action is None:
             raise ValueError(f"{self.model} has no consumable-reset capability")
-        self._action(cons.reset_action, [ctype])
+        result = self._action(cons.reset_action, [ctype])
+        if isinstance(result, dict) and result.get("code", 0) != 0:
+            raise RuntimeError("Robot rejected consumable reset")
 
     def start_rooms(self, room_ids, mode, passes=None, *, zone=None):
         if bool(room_ids) == bool(zone) or mode not in ("sweep", "mop", "both", "sweep_then_mop"):

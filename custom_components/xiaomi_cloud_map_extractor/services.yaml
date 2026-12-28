@@ -33,6 +33,21 @@ set_quiet_hours:
       selector:
         text: {}
     end: *clock_time
+reset_consumable:
+  name: Wartungszähler zurücksetzen
+  description: Setzt nach dem Austausch genau einen Zähler am Roboter zurück.
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+  fields:
+    consumable:
+      name: Verbrauchsmaterial
+      required: true
+      selector:
+        select:
+          options: [filter, rollBrush, sideBrush, mop, dustbag]
+
 configure_robot:
   name: JONR Einstellungen
   description: Ändert eine Einstellung am Roboter oder an der Station.
