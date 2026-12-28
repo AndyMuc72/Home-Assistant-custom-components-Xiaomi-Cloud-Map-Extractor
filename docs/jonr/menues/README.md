@@ -2,9 +2,9 @@
 
 [Zurück zur Anleitung](../../../README.md) · [Bereich wählen](#bereich-wählen) · [Station](#station) · [Statistiken](#akku-und-wartung)
 
-Diese Browseraufnahmen zeigen die interaktive Karte mit einem fiktiven Grundriss und simulierten Werten. Die Pop-ups sind in der [Vorabversion](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases) verfügbar. Ein Strich bedeutet, dass der Wert gerade nicht vorliegt.
+Diese Browseraufnahmen zeigen die interaktive Karte mit einem fiktiven Grundriss und simulierten Werten. Ein Strich bedeutet, dass der Wert gerade nicht vorliegt.
 
-Über das Zahnrad öffnest du die vier Einstellungsreiter. Schließe ein Pop-up mit dem Kreuz, durch Tippen außerhalb oder mit der Escape-Taste.
+Das Zahnrad öffnet immer **Station**. Über die Reiter unten wechselst du zu **Roboter**, **Nicht stören** oder **Ton & Anzeige**. Schließe ein Pop-up mit dem Kreuz, durch Tippen außerhalb oder mit der Escape-Taste.
 
 ### Übersicht
 

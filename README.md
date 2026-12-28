@@ -24,7 +24,7 @@ Mit dieser Erweiterung siehst du die Live-Karte deines **JONR P20 Pro** (`xtl.va
 
 ## Die Karte im Dashboard
 
-**[Bildergalerie: alle Menüs und Einstellungen](docs/jonr/menues/README.md)** · Die Galerie zeigt die optionale Vorabansicht mit Pop-ups. In der stabilen Ausgabe öffnen sich die Einstellungen unter der Karte.
+**[Bildergalerie: alle Menüs und Einstellungen](docs/jonr/menues/README.md)** · Tippe auf Akku, Fläche oder Dauer, um weitere Statistiken zu sehen.
 
 <a href="docs/jonr/menues/README.md"><img src="docs/jonr/menues/station.png" width="47%" alt="Station mit vier Einstellungsreitern"> <img src="docs/jonr/menues/area.png" width="47%" alt="Statistik zur gereinigten Fläche"></a>
 
@@ -44,7 +44,7 @@ Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ec
 
 ### Einstellungen über das Zahnrad
 
-Wenn das Zahnrad in der unteren Symbolleiste vorhanden ist, öffnet es die Einstellungen direkt unter der Karte. Änderungen an Roboter und Station werden sofort gesendet. Nicht gemeldete Einstellungen bleiben deaktiviert.
+Das Zahnrad öffnet ein Pop-up über der Bedienleiste. Es startet immer mit **Station**, damit Entleeren, Trocknen und Waschen sofort erreichbar sind. Die vier Reiter bleiben beim Wechsel unten an derselben Stelle. Nicht gemeldete Einstellungen bleiben deaktiviert.
 
 | Bereich | Einstellungen |
 | --- | --- |
