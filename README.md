@@ -64,7 +64,12 @@ Für den Sprachwechsel muss der Roboter das Sprachpaket unterstützen. Die Raumn
 
 ### Zoom und Verschieben
 
-Mit dem Mausrad oder zwei Fingern zoomen. Bei geöffnetem Schloss verschiebst du die vergrößerte Karte mit der rechten Maustaste oder zwei Fingern. Das Fadenkreuz stellt die Gesamtansicht wieder her.
+<img src="docs/jonr/menues/zoom.png" width="360" alt="Vergrößerte Karte mit Bedienhinweis am offenen Schloss">
+
+1. **Zoomen:** Bewege den Mauszeiger über die Karte und drehe das Mausrad. Auf dem Handy ziehst du zwei Finger auseinander oder zusammen. Alternativ nutzt du die Lupen mit **+** und **−**. Die Karte lässt sich bis auf das Vierfache vergrößern.
+2. **Verschieben:** Erst nach dem Vergrößern gibt es Platz zum Verschieben. Bei offenem Schloss hältst du die rechte Maustaste gedrückt und ziehst die Karte. Auf dem Handy bewegst du zwei Finger gemeinsam in dieselbe Richtung.
+3. **Sperren:** Tippe auf das Schloss, um das Verschieben zu sperren oder wieder zu erlauben. Zoomen bleibt möglich. Am PC zeigt der Mauszeiger über dem offenen Schloss einen Hinweis.
+4. **Zurück zur Übersicht:** Tippe auf das Fadenkreuz neben dem Schloss.
 
 Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger vertikal über die Karte, um das Dashboard zu scrollen. Für eine Zone tippe zwei gegenüberliegende Ecken an. Das Etikett rechts neben dem Status schaltet die Raumnamen um. Akku, Fläche und Dauer stehen mit Symbolen in einer Zeile unter dem Bild.
 

@@ -20,6 +20,12 @@ Das Zahnrad öffnet immer **Station**. Über die Reiter unten wechselst du zu **
 
 <img src="wartung.png" width="420" alt="Wartungshinweise für Bürste und Staubbeutel">
 
+### Zoom und Verschieben
+
+Zoome mit dem Mausrad, den Lupen oder zwei Fingern. Bei offenem Schloss kannst du den Ausschnitt mit gedrückter rechter Maustaste oder zwei Fingern verschieben. Das Fadenkreuz stellt die Gesamtansicht wieder her.
+
+<img src="zoom.png" width="420" alt="Geöffnetes Schloss mit Hinweis zum Verschieben">
+
 ### Karte
 
 Live-Karte mit den Raumnummern und der Bedienleiste.
