@@ -1,6 +1,6 @@
 # JONR P20 Pro für Home Assistant
 
-[JONR-Wiki: Bedienung, Sperrzonen und Tastenkürzel](docs/jonr/Wiki.md)
+[JONR-Wiki: Bedienung, Sperrzonen und Tastenkürzel](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/wiki) · [Kurzanleitung im Repository](docs/jonr/Wiki.md)
 
 **[Simulation starten](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/)** · [Video ansehen (44 Sekunden)](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html) · [20 Screenshots zum Ablauf](docs/jonr/simulation/README.md)
 
