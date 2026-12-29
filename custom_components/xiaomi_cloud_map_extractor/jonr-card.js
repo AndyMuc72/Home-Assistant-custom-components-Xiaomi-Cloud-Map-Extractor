@@ -140,6 +140,11 @@ class JonrRoomCard extends HTMLElement {
         #pins.cleaning button:is(:hover,:focus-visible,[aria-pressed=true]),#pins.cleaning.all button{opacity:1}
         #tools button,#cycles button{display:grid;place-items:center}
         #tools ha-icon,#cycles ha-icon{--mdc-icon-size:21px}
+        #tools .level ha-icon{grid-area:1/1;pointer-events:none}
+        #tools .level ha-icon:first-child{opacity:.34}
+        #tools .level ha-icon:last-child{clip-path:inset(var(--empty,0%) 0 0)}
+        #choices label{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+        #choices #confirmStart{background:#007762;color:white;text-align:center}
         #tools #gear{border-left:1px solid #15334955;border-radius:0 20px 20px 0}
         #zoom button,#tools button,#cycles button{background:transparent;border:none;width:40px;padding:0}
         #box{position:absolute;pointer-events:none;border:2px solid white;box-sizing:border-box;background:#00ffc746;outline:1px solid #134355}
@@ -416,6 +421,11 @@ class JonrRoomCard extends HTMLElement {
     this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
     for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
       icon("tools",key+"Btn",title,symbol,e=>this._openPopup(key,e.currentTarget,title));
+      const btn=this.$(key+"Btn");
+      btn.classList.add("level");
+      const fill=btn.firstElementChild.cloneNode(false);
+      if(key==="water")fill.setAttribute("icon","mdi:water");
+      btn.append(fill);
     }
     icon("tools","remote","Fernsteuerung","gamepad-variant-outline",e=>this._openPopup("remote",e.currentTarget,"Fernsteuerung"));
     this._preferences(icon);
@@ -530,7 +540,9 @@ class JonrRoomCard extends HTMLElement {
     this.$("popupTitle").textContent=title;
     choices.replaceChildren();
     this.$("metrics").replaceChildren();
-    if(key==="remote"){
+    if(key==="review"){
+      this._reviewLevels(choices);
+    }else if(key==="remote"){
       choices.innerHTML='<div id="drive"></div><p id="driveStatus" role="status"></p>';
       for(const [dir,label,symbol,pos] of [
         ["forward","Vorwärts","arrow-up","1/2"],["left","Links drehen","rotate-left","2/1"],
@@ -661,6 +673,7 @@ class JonrRoomCard extends HTMLElement {
       tab.textContent=text;
       this.$("tabs").append(tab);
       const select=()=>{
+        this.$("prefs").hidden=false;
         for(const t of this.$("tabs").children)t.setAttribute("aria-pressed",String(t===tab));
         for(const p of this.$("prefs").children)p.hidden=p!==page;
         if(page.id==="roomEditor")this._editRoom(this.editId);
@@ -668,7 +681,12 @@ class JonrRoomCard extends HTMLElement {
         this._placePopup();
       };
       if(tab===this.$("tabs").firstElementChild)this.selectStation=select;
-      tab.onclick=()=>tab.getAttribute("aria-pressed")==="true"?this._closePopup():select();
+      tab.onclick=()=>{
+        if(tab.getAttribute("aria-pressed")!=="true")return select();
+        tab.setAttribute("aria-pressed","false");
+        this.$("prefs").hidden=true;
+        this._placePopup();
+      };
     };
     const row=(key,title,options)=>{
       const label=document.createElement("label");
@@ -1592,6 +1610,13 @@ class JonrRoomCard extends HTMLElement {
     this.$("fan").value=a.fan_speed || "";
     this.$("fan").disabled=!speeds.length;
     this.$("water").value=["low","mid","high"][a.water_level_raw] || "";
+    for(const key of ["fan","water"]){
+      const btn=this.$(key+"Btn"),select=this.$(key);
+      const index=select.selectedIndex;
+      btn.style.setProperty("--empty",index<0?"100%":(80*(1-(index+1)/select.length))+"%");
+      btn.title=select.getAttribute("aria-label")+": "+(this._levelName(select.value)||"Unbekannt");
+      btn.setAttribute("aria-label",btn.title);
+    }
     const frame=b.zone_frame;
     this.geometry=Array.isArray(frame) && frame.length===5 && frame.every(Number.isInteger)
       && [0,90,180,270].includes(frame[4]) ? frame : null;
@@ -1761,13 +1786,56 @@ class JonrRoomCard extends HTMLElement {
     this.$("start").disabled = !!this.busy || !!this.drag || !this.ready || !(zone?this._zone():this.ids.size) ||
       !["idle","docked"].includes(this.vac?.state);
   }
-  async start(){
+  _levelName(value){
+    return ({quiet:"Leise",standard:"Standard",strong:"Stark",turbo:"Turbo",low:"Niedrig",mid:"Mittel",high:"Hoch"})[value] || value;
+  }
+  _quietNow(){
+    const a=this.vac?.attributes;
+    if(a?.jonr_settings?.disturb!=="on")return false;
+    const [from,to]=(a.quiet_hours || "").split(" - ");
+    if(!from || !to)return false;
+    const now=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit",timeZone:this.h.config?.time_zone});
+    return from<=to?now>=from && now<to:now>=from || now<to;
+  }
+  _lowLevels(){
+    const keys=[];
+    if(this.$("mode").value!=="mop" && this.$("fan").value==="quiet" && !this._quietNow())keys.push("fan");
+    if(this.$("water").value==="low")keys.push("water");
+    return keys;
+  }
+  _reviewLevels(choices){
+    const fields=[];
+    for(const key of this._lowLevels()){
+      const source=this.$(key),select=document.createElement("select"),label=document.createElement("label");
+      label.textContent=key==="fan"?"Saugen: Leise":"Wasser: Niedrig";
+      for(const opt of source.options)select.add(new Option(this._levelName(opt.value),opt.value));
+      select.value=source.value;
+      fields.push({key,select,original:source.value});
+      label.append(select);
+      choices.append(label);
+    }
+    const button=document.createElement("button");
+    button.id="confirmStart";
+    button.textContent="Reinigung starten";
+    button.onclick=()=>{
+      this._closePopup();
+      this.start(fields);
+    };
+    choices.append(button);
+  }
+  async start(fields){
     if (this.$("start").disabled) return;
+    if(!fields && this._lowLevels().length)return this._openPopup("review",this.$("start"),"Stufen prüfen");
     clearTimeout(this.noticeTimer);
     this.busy=true; this.update();
     this.$("msg").textContent="Auftrag wird übermittelt …";
     const plan=this.zoning?null:{ids:[...this.ids],map:this.mapId,seen:new Set(),until:Date.now()+90000};
     try {
+      for(const {key,select,original} of fields || []){
+        if(select.value===original)continue;
+        if(key==="fan")await this.h.callService("vacuum","set_fan_speed",{entity_id:this.cfg.entity,fan_speed:select.value});
+        else await this.h.callService("xiaomi_cloud_map_extractor","set_water_level",{entity_id:this.cfg.entity,level:select.value});
+      }
       await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
         entity_id:this.cfg.entity, map_id:this.mapId, passes:Number(this.$("passes").value),
         ...(this.zoning?this._zone():{room_ids:[...this.ids].map(Number)}),
