@@ -186,6 +186,10 @@ class JonrRoomCard extends HTMLElement {
         #tabs button{flex:1;font-size:12px;line-height:1.2;border-radius:0;border-bottom:2px solid transparent}
         #tabs button[aria-pressed=true]{color:var(--primary-color);border-color:currentColor}
         #choices button{width:100%;text-align:left;padding:8px;min-height:40px}
+        #choices #drive{display:grid;grid-template-columns:repeat(3,48px);justify-content:center;gap:5px}
+        #choices #drive button{height:46px;background:#b9e8ff;color:#113347;text-align:center;border-radius:50%}
+        #choices #drive #driveStop{background:#bd263e;color:white}
+        #driveStatus{font-size:13px;text-align:center;min-height:36px;margin:6px 0 0}
         #choices button:hover,#stats>div:hover{background:#80808022}
         #choices button[aria-pressed=true]{background:#007762;color:white}
         #stats>div{cursor:pointer;height:100%}
@@ -283,6 +287,7 @@ class JonrRoomCard extends HTMLElement {
     for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
       icon("tools",key+"Btn",title,symbol,e=>this._openPopup(key,e.currentTarget,title));
     }
+    icon("tools","remote","Fernsteuerung","gamepad-variant-outline",e=>this._openPopup("remote",e.currentTarget,"Fernsteuerung"));
     this._preferences(icon);
     this._setupPopups();
     this.$("passes").onclick=e=>{
@@ -395,7 +400,21 @@ class JonrRoomCard extends HTMLElement {
     this.$("popupTitle").textContent=title;
     choices.replaceChildren();
     this.$("metrics").replaceChildren();
-    if(key==="dock"){
+    if(key==="remote"){
+      choices.innerHTML='<div id="drive"></div><p id="driveStatus" role="status"></p>';
+      for(const [dir,label,symbol,pos] of [
+        ["forward","Vorwärts","arrow-up","1/2"],["left","Links drehen","rotate-left","2/1"],
+        ["stop","Stopp","stop","2/2"],["right","Rechts drehen","rotate-right","2/3"],
+        ["backward","Rückwärts","arrow-down","3/2"]]){
+        const b=document.createElement("button");
+        b.title=label;b.setAttribute("aria-label",label);b.style.gridArea=pos;
+        if(dir==="stop")b.id="driveStop";
+        b.innerHTML='<ha-icon icon="mdi:'+symbol+'"></ha-icon>';
+        b.onclick=()=>this._drive(dir);
+        this.$("drive").append(b);
+      }
+      this._syncDrive();
+    }else if(key==="dock"){
       popup.insertAdjacentHTML("beforeend",'<p id="dockStatus"></p>');
       popup.append(this.$("cycles"));
       popup.insertAdjacentHTML("beforeend",'<button id="quickStop">Stopp</button>');
@@ -733,7 +752,31 @@ class JonrRoomCard extends HTMLElement {
   _activeCycle(){
     return {HotDry:"dry",WindDry:"dry",WashMop:"wash",ClctDust:"empty"}[this.vac?.attributes?.station_status_raw];
   }
+  _syncDrive(){
+    if(this.menu!=="remote")return;
+    const a=this.vac?.attributes||{};
+    const ready=this.vac?.state==="idle" && a.raw_status===1 && !a.fault && !a.station_error_raw;
+    for(const button of this.$("drive").children)
+      button.disabled=button.id!=="driveStop" && (!ready||!!this.drivePending||!!this.driveError);
+    this.$("driveStatus").textContent=this.driveError || (this.drivePending?"Befehl läuft …":
+      ready?"Bereit · Nur auf Sicht fahren":"Nur im Standby außerhalb der Station");
+  }
+  async _drive(direction){
+    if(this.drivePending && direction!=="stop")return;
+    this.drivePending=(this.drivePending||0)+1;
+    this._syncDrive();
+    try{
+      await this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id:this.cfg.entity,direction});
+      if(direction==="stop")this.driveError="";
+    }catch(e){
+      this.driveError="Befehl nicht bestätigt. Bei Bewegung am Gerät stoppen. Mit Stopp erneut versuchen.";
+    }finally{
+      this.drivePending--;
+      this._syncDrive();
+    }
+  }
   _syncPreferences(){
+    this._syncDrive();
     if(!this.inputs || (this.$("prefs").hidden && this.menu!=="dock"))return;
     const a=this.vac?.attributes || {};
     const busy=!!this.saving || !this.vac || ["unknown","unavailable"].includes(this.vac.state);

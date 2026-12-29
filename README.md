@@ -102,6 +102,12 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 **Kartenverwaltung:** Neue Karten anlegen, Stockwerke wechseln und Räume bearbeiten oder benennen kannst du in Xiaomi Home. Für die Reinigung in Home Assistant warte, bis die Live-Karte den gewünschten Grundriss zeigt.
 
+### Fernsteuerung und Sperrzonen (Beta)
+
+Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf freier Fläche verwenden. Der Roboter muss außerhalb der Station im Standby sein. Ein Tipp bewegt ihn kurz vorwärts oder rückwärts oder dreht ihn. Home Assistant sendet anschließend Stopp. Bei Netzproblemen kann der Roboter weiterfahren: bei Bedarf direkt am Gerät stoppen.
+
+Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orange. Die Anzeige dient nur der Orientierung. Sperren in Xiaomi Home erstellen und prüfen. Auch Räume teilen und vereinigen bleibt in Xiaomi Home.
+
 ### Kartenverwaltung (Beta)
 
 Öffne **Zahnrad → Karten** und wähle einen Raum auf der aktiven Karte. Alternativ die Raumnummer lange drücken oder mit der rechten Maustaste anklicken. Name, Kategorie, Symbol und Farbe lassen sich vor dem Speichern in der Vorschau prüfen. „Zurücksetzen“ stellt die Originaldarstellung des ausgewählten Raums wieder her.

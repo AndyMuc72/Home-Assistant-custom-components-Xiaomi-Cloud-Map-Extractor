@@ -41,6 +41,32 @@ def font(size):
         return ImageFont.load_default()
 
 
+def draw_limits(image, data):
+    frame = getattr(data, "_jonr_zone_frame", None)
+    if not frame or not getattr(data, "_jonr_limits", None):
+        return
+    left, top, width, height, rotation = frame
+
+    def pixel(x, y):
+        u, v = (x-left+0.5)/width, (y-top+0.5)/height
+        a, b = [(u,v), (v,1-u), (1-u,1-v), (1-v,u)][int(rotation//90)]
+        return round(a*image.width), round(b*image.height)
+
+    layer = Image.new("RGBA", image.size)
+    pen = ImageDraw.Draw(layer)
+    for mode, points in data._jonr_limits:
+        path = [pixel(x,y) for x,y in points]
+        color = "#ffb320" if mode == "mop" else "#ff304d"
+        if mode != "wall":
+            if len(path) == 2:
+                (x,y),(r,b) = path
+                path = [(x,y),(r,y),(r,b),(x,b)]
+            pen.polygon(path, fill=color+"45")
+            path.append(path[0])
+        pen.line(path, fill=color, width=max(2, image.width//200))
+    image.paste(layer.convert("RGB"), (0,0), layer.getchannel("A"))
+
+
 def annotate(data, options, names, cleaning, docked=False):
     image = data.image.data.copy()
     mask = data._jonr_mask
@@ -48,6 +74,7 @@ def annotate(data, options, names, cleaning, docked=False):
         # Blend on the display copy only, preserving traces and protected icons.
         alpha = mask.convert("L").point(lambda p: 165 if p == rid else 0)
         image.paste(color, (0, 0, *image.size), alpha.resize(image.size, Image.Resampling.NEAREST))
+    draw_limits(image, data)
     pen = ImageDraw.Draw(image)
     fallback = getattr(data, "_jonr_positions", {})
     dock = fallback.get("_dock_anchor") or getattr(data, "_dock_anchor", None)

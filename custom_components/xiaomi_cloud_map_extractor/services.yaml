@@ -33,6 +33,21 @@ set_quiet_hours:
       selector:
         text: {}
     end: *clock_time
+remote_step:
+  name: Fernsteuerung
+  description: Fahrimpuls mit anschließendem Stopp. Nur unter Aufsicht verwenden.
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+  fields:
+    direction:
+      name: Richtung
+      required: true
+      selector:
+        select:
+          options: [forward, left, right, backward, stop]
+
 set_room_style:
   name: Raumdarstellung ändern
   description: Ohne Darstellungswerte wird die Originalanzeige wiederhergestellt.

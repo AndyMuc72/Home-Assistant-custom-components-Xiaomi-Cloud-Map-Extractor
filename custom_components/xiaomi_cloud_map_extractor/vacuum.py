@@ -1,5 +1,6 @@
 """Optional local JONR P20 Pro control for YAML installations."""
 import asyncio
+from threading import Event
 from pathlib import Path
 from homeassistant.components.http import StaticPathConfig
 from functools import partial
@@ -76,6 +77,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("remote_step", {vol.Required("direction"): vol.In(
+            ["forward", "left", "right", "backward", "stop"])}),
         ("set_room_style", {
             vol.Required("map_id"): cv.string,
             vol.Required("room_id"): vol.All(int, vol.Range(min=3, max=63)),
@@ -138,6 +141,7 @@ class JonrVacuum(StateVacuumEntity):
         self._attr_name = name
         self._lock = asyncio.Lock()
         self._station_timers = []
+        self._drive_cancel = Event()
         self._last_request = float("-inf")
         self._dnd = None
 
@@ -147,6 +151,7 @@ class JonrVacuum(StateVacuumEntity):
         local[self._host] = self.entity_id
         self.async_on_remove(lambda: local.pop(self._host, None))
         self.async_on_remove(self._cancel_station_refresh)
+        self.async_on_remove(self._drive_cancel.set)
 
     async def async_update(self):
         async with self._lock:
@@ -180,6 +185,37 @@ class JonrVacuum(StateVacuumEntity):
                 self._attr_extra_state_attributes.update(
                     zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
                     jonr_map_id=info[4])
+
+    def _drive_step(self, command, deadline):
+        # Stop in the same worker even if the dashboard disconnects.
+        if command:
+            status = self._device.status()
+            if (status.raw_status != 1 or status.fault or status.station_error_raw
+                    or self._drive_cancel.is_set() or monotonic() > deadline):
+                raise HomeAssistantError("Roboter nicht bereit oder Befehl veraltet")
+        try:
+            if command:
+                self._device.xtl_manual_control(command)
+                self._drive_cancel.wait(0.25)
+        finally:
+            for attempt in range(3):
+                try:
+                    self._device.xtl_manual_control(0)
+                    break
+                except Exception as exc:
+                    if attempt == 2:
+                        raise HomeAssistantError("Stopp nicht bestätigt! Am Gerät stoppen.") from exc
+
+    async def async_remote_step(self, direction):
+        command = {"stop": 0, "forward": 1, "left": 2, "right": 3, "backward": 4}[direction]
+        if not command:
+            self._drive_cancel.set()
+        elif self._lock.locked() or monotonic() - self._last_request < 15:
+            raise HomeAssistantError("Roboter beschäftigt")
+        async with self._lock:
+            if command:
+                self._drive_cancel.clear()
+            await self.hass.async_add_executor_job(self._drive_step, command, monotonic()+3)
 
     async def async_set_room_style(self, map_id, room_id, **fields):
         async with self._lock:
@@ -313,6 +349,7 @@ class JonrVacuum(StateVacuumEntity):
         await self._command(self._device.pause)
 
     async def async_stop(self, **kwargs):
+        self._drive_cancel.set()
         await self._command(partial(stop_actions, self._device))
         self._refresh_station()
 

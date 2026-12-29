@@ -737,7 +737,9 @@ class XtlVacuumDevice:
         command = int(command)
         if not 0 <= command <= 4:
             raise ValueError("control-order is 0 (stop) to 4 (backward)")
-        self._action(self._xtl_core().manual_control, [command])
+        result = self._action(self._xtl_core().manual_control, [command])
+        if isinstance(result, dict) and result.get("code", 0) != 0:
+            raise RuntimeError("Manual control rejected")
 
     def xtl_note_dnd(self, payload: str) -> None:
         """Install the known-true 17.19 schedule (local write echo or cloud
