@@ -185,13 +185,25 @@ class JonrRoomCard extends HTMLElement {
         #limitEditor select{font-size:14px;flex:1}
         #limitEditor canvas{display:block;width:100%;height:auto;max-height:52dvh;touch-action:none;margin:auto;cursor:crosshair}
         #limitEditor .grip{position:absolute;transform:translate(-50%,-50%);border-radius:50%;
-          background:white;color:#bd2333;width:30px;height:30px;padding:0;touch-action:none;
-          box-shadow:0 1px 4px #0006;--mdc-icon-size:20px}
+          display:grid;place-items:center;min-width:0;min-height:0;border:0;line-height:1;
+          background:#101e3d;color:white;width:18px;height:18px;padding:0;touch-action:none;
+          box-shadow:0 1px 4px #0006;--mdc-icon-size:14px;--grip-hit:26px}
+        #limitEditor #limitX{color:#ff726c}
+        #limitEditor .grip ha-icon{width:14px;height:14px;pointer-events:none}
+        #limitEditor .grip::before{content:"";position:absolute;inset:50% auto auto 50%;
+          transform:translate(-50%,-50%);width:var(--grip-hit);height:var(--grip-hit);border-radius:50%}
+        @media(any-pointer:coarse){#limitEditor .grip{--grip-hit:44px}}
         #limitEditor .grip[hidden]{display:none}
         #limitEditor output{color:#ffbf59;font-size:13px}
-        #limitHelp{font-size:13px;line-height:1.45}
+        #limitHelp{position:relative;font-size:13px;line-height:1.45}
         #limitHelp summary{cursor:pointer;padding:5px 0;color:var(--primary-color)}
-        #limitHelp section{max-height:34dvh;overflow:auto;padding:6px}
+        #limitHelp section{position:absolute;top:100%;left:0;z-index:5;width:min(100%,360px);
+          max-height:52dvh;overflow:auto;box-sizing:border-box;padding:0 12px 12px;
+          color:var(--primary-text-color);background:var(--ha-card-background,var(--card-background-color,#202124));
+          border:1px solid var(--divider-color);border-radius:8px;box-shadow:0 6px 24px #0006;overscroll-behavior:contain}
+        #limitHelp header{position:sticky;top:0;background:inherit;display:flex;align-items:center;
+          justify-content:space-between;padding:4px 0}
+        #limitHelp header button{background:transparent;border:0;--mdc-icon-size:18px}
         #limitHelp dl{display:grid;grid-template-columns:38% 1fr;gap:6px;margin:8px 0}
         #limitHelp dt{font-weight:bold;overflow-wrap:anywhere}
         #limitHelp dd{margin:0}
@@ -326,6 +338,7 @@ class JonrRoomCard extends HTMLElement {
           <button id="limitClose" title="Schließen (Esc)" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
         <details id="limitHelp"><summary title="Farben, Griffe und Tastenkürzel anzeigen">Legende &amp; Tastenkürzel</summary>
           <section>
+            <header><strong>Legende &amp; Tastenkürzel</strong><button id="helpClose" title="Legende schließen (Esc)" aria-label="Legende schließen"><ha-icon icon="mdi:close"></ha-icon></button></header>
             <b style="color:#ff6670">Rot</b>: Linie = Wand, Fläche = No-Go-Zone.
             <b style="color:#ffa521">Orange</b>: Nicht-Wisch-Zone.<br>
             Oben links drehen, oben rechts löschen, unten rechts Größe ändern. Weiße Punkte ziehen, um Ecken oder Wandenden zu bewegen.
@@ -787,7 +800,11 @@ class JonrRoomCard extends HTMLElement {
     const initial=()=>JSON.parse(original).map(z=>z.kind!=="wall"&&z.points.length===2?
       {...z,points:rect(...z.points)}:z);
     const undo=[],pick=el("limitPick"),ctx=canvas.getContext("2d");
-    el("limitHelp").open=false;
+    const help=el("limitHelp");
+    help.open=false;
+    const hideHelp=()=>{help.open=false;help.querySelector("summary").focus({preventScroll:true});};
+    el("helpClose").onclick=hideHelp;
+    dialog.onpointerdown=e=>{if(help.open&&!help.contains(e.target))help.open=false;};
     for(const [id,title] of Object.entries({
       limitCanvas:"Pfeile: 5 cm verschieben · Umschalt + Pfeil: 50 cm · Mausrad: Zoom",
       limitKind:"W: Wand · N: No-Go-Zone · M: Nicht-Wisch-Zone",
@@ -875,9 +892,12 @@ class JonrRoomCard extends HTMLElement {
       const xs=pts.map(q=>q[0]/k),ys=pts.map(q=>q[1]*canvas.clientHeight/canvas.height);
       const x=Math.min(...xs),y=Math.min(...ys),r=Math.max(...xs),b=Math.max(...ys);
       const W=canvas.clientWidth,H=canvas.clientHeight;
-      const right=Math.min(W-16,Math.max(50,r+17)),upper=Math.max(16,Math.min(H-50,y-17));
-      for(const [id,u,v] of [["limitRotate",Math.max(16,Math.min(right-34,x-17)),upper],
-          ["limitX",right,upper],["limitResize",right,Math.min(H-16,Math.max(upper+34,b+17))]]){
+      const hit=parseFloat(getComputedStyle(el("limitX")).getPropertyValue("--grip-hit"))||26;
+      const edge=11,gap=hit+2,offset=hit/2+6;
+      const right=Math.min(W-edge,Math.max(edge+gap,r+offset));
+      const upper=Math.max(edge,Math.min(H-edge-gap,y-offset));
+      for(const [id,u,v] of [["limitRotate",Math.max(edge,Math.min(right-gap,x-offset)),upper],
+          ["limitX",right,upper],["limitResize",right,Math.min(H-edge,Math.max(upper+gap,b+offset))]]){
         const btn=el(id);
         btn.hidden=!selected||x>W||y>H||r<0||b<0;
         if(!btn.hidden){btn.style.left=u+"px";btn.style.top=v+"px";}
@@ -1053,6 +1073,10 @@ class JonrRoomCard extends HTMLElement {
       if(drag?.id===e.pointerId)drag=null;
     };
     dialog.onkeydown=e=>{
+      if(help.open){
+        if(e.key==="Escape"){e.preventDefault();e.stopPropagation();hideHelp();}
+        return;
+      }
       if(e.target.tagName==="SELECT"||e.altKey||drag||pan||pinch)return;
       const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
       const arrow={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}[key];
