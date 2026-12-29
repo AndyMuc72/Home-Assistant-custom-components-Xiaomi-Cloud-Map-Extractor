@@ -3,6 +3,7 @@ import json
 import logging
 import math
 from ...jonr import render
+from ...jonr.limits import decode_limits
 from ...jonr.telemetry import room_at
 from dataclasses import dataclass
 from typing import Self, Any
@@ -240,23 +241,7 @@ class XiaomiCloudVacuum(BaseXiaomiCloudVacuumV2):
 
         map_data.additional_parameters["xtl_raw_vacuum_position"] = position
         map_data.additional_parameters["jonr_map_id"] = str(payload.get("mapId"))
-        map_data._jonr_limits = []
-        for index, kind in ((4, "vacuum"), (5, "mop")):
-            if len(fields) <= index or not isinstance(fields[index], str):
-                continue
-            try:
-                records = base64.b64decode(fields[index]).decode("ascii").split(";")
-            except ValueError:
-                continue
-            for record in records[:128]:
-                try:
-                    _, shape, *coords = [int(float(x)) for x in record.split(",") if x.strip()]
-                except (ValueError, OverflowError):
-                    continue
-                if len(coords) not in (4, 8) or any(abs(x)>100000 for x in coords):
-                    continue
-                mode = "wall" if shape == 1 and kind == "vacuum" else kind
-                map_data._jonr_limits.append((mode, list(zip(coords[::2], coords[1::2]))))
+        map_data._jonr_limits, map_data._jonr_limit_report = decode_limits(fields)
         map_data.additional_parameters["jonr_room"] = room_at(
             raw_map, width, height, position, y_offset, x_origin - 1
         )

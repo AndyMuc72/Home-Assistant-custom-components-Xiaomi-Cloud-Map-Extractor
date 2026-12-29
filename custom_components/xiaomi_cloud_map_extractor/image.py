@@ -80,6 +80,8 @@ class XiaomiCloudMapExtractorImageEntity(XiaomiCloudMapExtractorEntity, ImageEnt
         if (map_data := self._map_data()) is not None:
             attrs["calibration_points"] = map_data.calibration()
             attrs["rooms"] = {k: v.as_dict() for k, v in (map_data.rooms or {}).items()}
+            if hasattr(map_data, "_jonr_limit_report"):
+                attrs["jonr_limits"] = map_data._jonr_limit_report
             if hasattr(map_data, "_jonr_points"):
                 attrs["trace_points"] = map_data.path.point_length if map_data.path else 0
                 attrs["room_points"] = map_data._jonr_points
