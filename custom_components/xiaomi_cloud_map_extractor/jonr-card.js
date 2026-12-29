@@ -189,6 +189,12 @@ class JonrRoomCard extends HTMLElement {
           box-shadow:0 1px 4px #0006;--mdc-icon-size:20px}
         #limitEditor .grip[hidden]{display:none}
         #limitEditor output{color:#ffbf59;font-size:13px}
+        #limitHelp{font-size:13px;line-height:1.45}
+        #limitHelp summary{cursor:pointer;padding:5px 0;color:var(--primary-color)}
+        #limitHelp section{max-height:34dvh;overflow:auto;padding:6px}
+        #limitHelp dl{display:grid;grid-template-columns:38% 1fr;gap:6px;margin:8px 0}
+        #limitHelp dt{font-weight:bold;overflow-wrap:anywhere}
+        #limitHelp dd{margin:0}
         #limitEditor #saveDraft{background:#007762;color:white;margin-left:auto}
         #limitEditor .bar strong{flex:1}
         #openLimits{width:100%;margin-top:6px}
@@ -317,7 +323,30 @@ class JonrRoomCard extends HTMLElement {
       </ha-card>
       <dialog id="limitEditor" aria-label="Sperrzonen">
         <div class="bar"><strong>Sperrzonen · Entwurf</strong>
-          <button id="limitClose" title="Schließen" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
+          <button id="limitClose" title="Schließen (Esc)" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
+        <details id="limitHelp"><summary title="Farben, Griffe und Tastenkürzel anzeigen">Legende &amp; Tastenkürzel</summary>
+          <section>
+            <b style="color:#ff6670">Rot</b>: Linie = Wand, Fläche = No-Go-Zone.
+            <b style="color:#ffa521">Orange</b>: Nicht-Wisch-Zone.<br>
+            Oben links drehen, oben rechts löschen, unten rechts Größe ändern. Weiße Punkte ziehen, um Ecken oder Wandenden zu bewegen.
+            <dl>
+              <dt>W / N / M</dt><dd>Wand / No-Go-Zone / Wischverbot anlegen</dd>
+              <dt>Einfg</dt><dd>Gewählten Typ hinzufügen</dd>
+              <dt>Pfeile</dt><dd>Auswahl um 5 cm verschieben</dd>
+              <dt>Umschalt + Pfeil</dt><dd>Um 50 cm verschieben</dd>
+              <dt>R</dt><dd>90° im Uhrzeigersinn drehen</dd>
+              <dt>H / V</dt><dd>Waagrecht / senkrecht ausrichten</dd>
+              <dt>Entf / Rücktaste</dt><dd>Auswahl löschen</dd>
+              <dt>Strg+Z</dt><dd>Rückgängig</dd>
+              <dt>Strg+Y / Strg+Umschalt+Z</dt><dd>Wiederholen</dd>
+              <dt>Strg+S</dt><dd>Lokal speichern</dd>
+              <dt>+ / − / 0</dt><dd>Vergrößern / verkleinern / Gesamtansicht</dd>
+              <dt>Esc</dt><dd>Editor schließen</dd>
+            </dl>
+            Nach einer Listenauswahl auf die Karte klicken. Am Mac auch mit Cmd statt Strg.
+            Zoom: Mausrad oder zwei Finger. Verschieben bei offenem Schloss: rechte Maustaste oder zwei Finger.
+          </section>
+        </details>
         <output id="limitNotice">Nur Vorschau · Keine Wirkung am Roboter</output>
         <div class="bar"><select id="limitPick" aria-label="Bereich"></select><b id="limitSize"></b></div>
         <div style="position:relative">
@@ -758,6 +787,16 @@ class JonrRoomCard extends HTMLElement {
     const initial=()=>JSON.parse(original).map(z=>z.kind!=="wall"&&z.points.length===2?
       {...z,points:rect(...z.points)}:z);
     const undo=[],pick=el("limitPick"),ctx=canvas.getContext("2d");
+    el("limitHelp").open=false;
+    for(const [id,title] of Object.entries({
+      limitCanvas:"Pfeile: 5 cm verschieben · Umschalt + Pfeil: 50 cm · Mausrad: Zoom",
+      limitKind:"W: Wand · N: No-Go-Zone · M: Nicht-Wisch-Zone",
+      limitAdd:"Gewählten Typ hinzufügen (Einfg) · W / N / M",
+      limitDelete:"Auswahl löschen (Entf oder Rücktaste)",limitX:"Auswahl löschen (Entf oder Rücktaste)",
+      limitUndo:"Rückgängig (Strg+Z)",limitRedo:"Wiederholen (Strg+Y oder Strg+Umschalt+Z)",
+      saveDraft:"Im Browser speichern (Strg+S)",limitDiscard:"Lokalen Entwurf verwerfen und Original laden",
+      limitPick:"Sperre auswählen · Für Tastenkürzel anschließend auf die Karte klicken"
+    }))el(id).title=title;
     let zones=initial(),index=0,drag=null,dirty=false;
     const notice=t=>el("limitNotice").textContent=t+" · Keine Wirkung am Roboter";
     notice("Nur Vorschau");
