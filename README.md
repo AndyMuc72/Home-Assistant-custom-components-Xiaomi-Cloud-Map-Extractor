@@ -59,7 +59,9 @@ Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ec
 
 ### Einstellungen über das Zahnrad
 
-Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den aktiven Tab schließt das Menü.
+Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den aktiven Tab klappt nur den Inhalt ein. Die Tab-Leiste bleibt sichtbar.
+
+Der Füllstand von Ventilator und Tropfen zeigt Saugleistung und Wassermenge. Vor dem Start einer Raum- oder Zonenreinigung kannst du niedrige Stufen prüfen und ändern oder direkt bestätigen. Der Hinweis für „Leise“ erscheint nur beim Saugen außerhalb der aktiven Ruhezeit, der für niedrige Wassermenge immer.
 
 Neben **Einstellungen** zeigt die Karte den Versandstatus: Grau beim Senden, Grün nach erfolgreicher Übermittlung und Rot bei einem Fehler. Ob die Station tatsächlich arbeitet, erkennst du am aktiven Symbol und am pulsierenden Ring auf der Karte. Bei reduzierten Bewegungen bleibt der Ring statisch.
 
