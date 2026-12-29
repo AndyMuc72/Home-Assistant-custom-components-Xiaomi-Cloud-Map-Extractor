@@ -65,6 +65,8 @@ Beim Trocknen zeigt die Kopfzeile die geschätzte Restzeit in Minuten, wenn Home
 
 Tropfen und Ventilator sind je nach Stufe leer, halb oder ganz gefüllt. Bei Turbo ist der Ventilator rötlich und hat seitliche Bögen.
 
+Die Symbole zeigen die gewählte Stufe sofort an. Solange die Bestätigung aussteht, siehst du das beim Überfahren mit der Maus. Bei einem Fehler oder nach 40 Sekunden ohne Bestätigung erscheint wieder die zuletzt gemeldete Stufe.
+
 Der Füllstand von Ventilator und Tropfen zeigt Saugleistung und Wassermenge. Vor dem Start einer Raum- oder Zonenreinigung kannst du niedrige Stufen prüfen und ändern oder direkt bestätigen. Der Hinweis für „Leise“ erscheint nur beim Saugen außerhalb der aktiven Ruhezeit, der für niedrige Wassermenge immer.
 
 Neben **Einstellungen** zeigt die Karte den Versandstatus: Grau beim Senden, Grün nach erfolgreicher Übermittlung und Rot bei einem Fehler. Ob die Station tatsächlich arbeitet, erkennst du am aktiven Symbol und am pulsierenden Ring auf der Karte. Bei reduzierten Bewegungen bleibt der Ring statisch.

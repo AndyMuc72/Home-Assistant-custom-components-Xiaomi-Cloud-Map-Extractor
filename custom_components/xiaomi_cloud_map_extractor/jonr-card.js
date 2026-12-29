@@ -77,6 +77,8 @@ class JonrRoomCard extends HTMLElement {
     }
   }
   setConfig(config) {
+    for(const pending of Object.values(this.pendingLevels || {}))clearTimeout(pending.timer);
+    this.pendingLevels={};
     this.cfg = {entity:"vacuum.jonr_p20_pro", image:"image.jonr_p20_pro_live_map", ...config};
     this.ids = new Set();
     this.plan=null;
@@ -346,7 +348,7 @@ class JonrRoomCard extends HTMLElement {
         <div id="alerts" aria-live="polite"><span id="health"></span><span id="maintenance"></span></div>
       </ha-card>
       <dialog id="limitEditor" aria-label="Sperrzonen">
-        <div class="bar"><strong>Sperrzonen · Entwurf</strong>
+        <div class="bar"><strong>Sperrzonen</strong>
           <button id="limitClose" title="Schließen (Esc)" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
         <details id="limitHelp"><summary title="Farben, Griffe und Tastenkürzel anzeigen">Legende &amp; Tastenkürzel</summary>
           <section>
@@ -422,8 +424,12 @@ class JonrRoomCard extends HTMLElement {
         ["stop","Stopp","stop"],["return_to_base","Zur Station","home-import-outline"]]){
       icon("tools",id,title,symbol,()=>this._send("vacuum",id==="resume"?"start":id));
     }
-    this.$("fan").onchange=e=>this._send("vacuum","set_fan_speed",{fan_speed:e.target.value});
-    this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
+    for(const key of ["fan","water"])this.$(key).onchange=e=>{
+      this.$("msg").textContent="";
+      this._setLevel(key,e.target.value).catch(err=>{
+        this.$("msg").textContent=err.message || "Befehl fehlgeschlagen";
+      });
+    };
     for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
       icon("tools",key+"Btn",title,symbol,e=>this._openPopup(key,e.currentTarget,title));
       const btn=this.$(key+"Btn");
@@ -1612,17 +1618,8 @@ class JonrRoomCard extends HTMLElement {
     this._alerts(vac,a);
     const speeds=a.fan_speed_list || [];
     if(speeds.length)this.$("fan").replaceChildren(...speeds.map(s=>new Option("Saugen: "+s,s)));
-    this.$("fan").value=a.fan_speed || "";
     this.$("fan").disabled=!speeds.length;
-    this.$("water").value=["low","mid","high"][a.water_level_raw] || "";
-    for(const key of ["fan","water"]){
-      const btn=this.$(key+"Btn"),select=this.$(key);
-      const empty=({quiet:100,standard:50,strong:0,turbo:0,low:100,mid:50,high:0})[select.value];
-      btn.style.setProperty("--empty",(empty??100)+"%");
-      btn.classList.toggle("turbo",key==="fan" && select.value==="turbo");
-      btn.title=select.getAttribute("aria-label")+": "+(this._levelName(select.value)||"Unbekannt");
-      btn.setAttribute("aria-label",btn.title);
-    }
+    for(const key of ["fan","water"])this._syncLevel(key);
     const frame=b.zone_frame;
     this.geometry=Array.isArray(frame) && frame.length===5 && frame.every(Number.isInteger)
       && [0,90,180,270].includes(frame[4]) ? frame : null;
@@ -1795,6 +1792,47 @@ class JonrRoomCard extends HTMLElement {
     this.$("start").disabled = !!this.busy || !!this.drag || !this.ready || !(zone?this._zone():this.ids.size) ||
       !["idle","docked"].includes(this.vac?.state);
   }
+  _syncLevel(key){
+    const a=this.vac?.attributes || {};
+    const reported=key==="fan"?a.fan_speed:["low","mid","high"][a.water_level_raw];
+    const pending=this.pendingLevels[key];
+    if(pending && reported===pending.value){
+      clearTimeout(pending.timer);
+      delete this.pendingLevels[key];
+    }
+    const btn=this.$(key+"Btn"),select=this.$(key);
+    select.value=this.pendingLevels[key]?.value ?? reported ?? "";
+    const empty=({quiet:100,standard:50,strong:0,turbo:0,low:100,mid:50,high:0})[select.value];
+    btn.style.setProperty("--empty",(empty??100)+"%");
+    btn.classList.toggle("turbo",key==="fan" && select.value==="turbo");
+    btn.title=select.getAttribute("aria-label")+": "+(this._levelName(select.value)||"Unbekannt")+
+      (this.pendingLevels[key]?" (Bestätigung ausstehend)":"");
+    btn.setAttribute("aria-label",btn.title);
+  }
+  async _setLevel(key,value){
+    const pending={value};
+    clearTimeout(this.pendingLevels[key]?.timer);
+    this.pendingLevels[key]=pending;
+    const revert=()=>{
+      if(this.pendingLevels[key]!==pending)return false;
+      clearTimeout(pending.timer);
+      delete this.pendingLevels[key];
+      this._syncLevel(key);
+      return true;
+    };
+    pending.timer=setTimeout(()=>{
+      if(revert())this.$("msg").textContent=(key==="fan"?"Saugleistung":"Wassermenge")+" nicht bestätigt";
+    },40000);
+    this._syncLevel(key);
+    const entity_id=this.cfg.entity;
+    try{
+      if(key==="fan")await this.h.callService("vacuum","set_fan_speed",{entity_id,fan_speed:value});
+      else await this.h.callService("xiaomi_cloud_map_extractor","set_water_level",{entity_id,level:value});
+    }catch(error){
+      revert();
+      throw error;
+    }
+  }
   _levelName(value){
     return ({quiet:"Leise",standard:"Standard",strong:"Stark",turbo:"Turbo",low:"Niedrig",mid:"Mittel",high:"Hoch"})[value] || value;
   }
@@ -1842,8 +1880,7 @@ class JonrRoomCard extends HTMLElement {
     try {
       for(const {key,select,original} of fields || []){
         if(select.value===original)continue;
-        if(key==="fan")await this.h.callService("vacuum","set_fan_speed",{entity_id:this.cfg.entity,fan_speed:select.value});
-        else await this.h.callService("xiaomi_cloud_map_extractor","set_water_level",{entity_id:this.cfg.entity,level:select.value});
+        await this._setLevel(key,select.value);
       }
       await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
         entity_id:this.cfg.entity, map_id:this.mapId, passes:Number(this.$("passes").value),
