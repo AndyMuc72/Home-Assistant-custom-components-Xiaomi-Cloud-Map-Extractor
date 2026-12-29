@@ -281,7 +281,14 @@ class JonrRoomCard extends HTMLElement {
           <button id="limitClose" title="Schließen" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
         <output id="limitNotice">Nur Vorschau · Keine Wirkung am Roboter</output>
         <div class="bar"><select id="limitPick" aria-label="Bereich"></select><b id="limitSize"></b></div>
-        <canvas id="limitCanvas"></canvas>
+        <canvas id="limitCanvas" tabindex="0" aria-label="Sperrzonen bearbeiten"></canvas>
+        <div class="bar" id="limitZoom">
+          <button id="limitFit" title="Gesamtansicht (0)" aria-label="Gesamtansicht"><ha-icon icon="mdi:image-filter-center-focus"></ha-icon></button>
+          <button id="limitMinus" title="Verkleinern (-)" aria-label="Verkleinern"><ha-icon icon="mdi:magnify-minus"></ha-icon></button>
+          <small id="limitFactor"></small>
+          <button id="limitPlus" title="Vergrößern (+)" aria-label="Vergrößern"><ha-icon icon="mdi:magnify-plus"></ha-icon></button>
+          <button id="limitLock" title="Verschieben sperren" aria-label="Verschieben sperren"><ha-icon icon="mdi:lock-open-outline"></ha-icon></button>
+        </div>
         <div class="bar"><select id="limitKind" aria-label="Neue Sperre">
           <option value="wall">Virtuelle Wand</option><option value="no_go">No-Go-Zone</option>
           <option value="no_mop">Nicht-Wisch-Zone</option></select>
@@ -289,7 +296,8 @@ class JonrRoomCard extends HTMLElement {
         <div class="bar">
           <button id="limitUndo" aria-label="Rückgängig" title="Rückgängig"><ha-icon icon="mdi:undo"></ha-icon></button>
           <button id="limitDelete" aria-label="Löschen" title="Löschen"><ha-icon icon="mdi:delete-outline"></ha-icon></button>
-          <button id="limitDiscard">Verwerfen</button><button id="saveDraft">Lokal speichern</button>
+          <button id="limitRedo" aria-label="Wiederholen" title="Wiederholen (Strg+Y)"><ha-icon icon="mdi:redo"></ha-icon></button>
+          <button id="limitDiscard">Original laden</button><button id="saveDraft">Lokal speichern</button>
         </div>
       </dialog>`;
     const icon=(parent,id,title,symbol,action)=>{
@@ -714,17 +722,34 @@ class JonrRoomCard extends HTMLElement {
       }else if(saved)notice("Karte geändert · Original geladen");
     }catch{}
     const img=new Image();
+    const redo=[],touches=new Map();
+    let zoom=1,ox=0,oy=0,pan=null,pinch=null,locked=false;
+    const pad=.06;
+    const size=()=>[canvas.width,canvas.height];
+    const center=()=>size().map(n=>n/2);
+    const fit=1-2*pad;
+    const view=(factor,from=center(),to=from)=>{
+      const next=Math.max(1,Math.min(8,factor));
+      const [cx,cy]=center();
+      const shift=(i,c,offset)=>{
+        const max=c*(next-1);
+        return Math.max(-max,Math.min(max,to[i]-c-(from[i]-c-offset)*next/zoom));
+      };
+      ox=shift(0,cx,ox);oy=shift(1,cy,oy);zoom=next;
+      draw();
+    };
     const screen=([x,y])=>{
       const u=(x-left+.5)/w,v=(y-top+.5)/h;
       const [a,b]=[[u,v],[v,1-u],[1-u,1-v],[1-v,u]][rot];
-      return [a*canvas.width,b*canvas.height];
+      return [ox+canvas.width*(.5+(a-.5)*fit*zoom),oy+canvas.height*(.5+(b-.5)*fit*zoom)];
     };
     const position=e=>{
       const r=canvas.getBoundingClientRect();
       return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];
     };
     const grid=([x,y])=>{
-      const a=x/canvas.width,b=y/canvas.height;
+      const a=.5+((x-ox)/canvas.width-.5)/(fit*zoom);
+      const b=.5+((y-oy)/canvas.height-.5)/(fit*zoom);
       const [u,v]=[[a,b],[1-b,a],[1-a,1-b],[b,1-a]][rot];
       return [left+Math.floor(u*w),top+Math.floor(v*h)];
     };
@@ -738,7 +763,12 @@ class JonrRoomCard extends HTMLElement {
     const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
     const metres=n=>(n*.05).toLocaleString("de-DE",{maximumFractionDigits:2});
     const draw=()=>{
-      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const f=fit*zoom;
+      ctx.fillStyle="#15578e";ctx.fillRect(0,0,...size());
+      ctx.drawImage(img,ox+(1-f)*canvas.width/2,oy+(1-f)*canvas.height/2,canvas.width*f,canvas.height*f);
+      el("limitFactor").textContent=Math.round(zoom*100)+" %";
+      el("limitMinus").disabled=zoom<=1;el("limitPlus").disabled=zoom>=8;
+      el("limitRedo").disabled=!redo.length;
       const k=scale(),selected=zones[index];
       for(const z of [...zones.filter(z=>z!==selected),selected]){
         if(!z)continue;
@@ -761,22 +791,29 @@ class JonrRoomCard extends HTMLElement {
       draw();
     };
     const remember=()=>{
+      redo.length=0;
       undo.push([structuredClone(zones),index]);if(undo.length>50)undo.shift();
       dirty=true;notice("Ungespeichert");
     };
-    pick.onchange=()=>{index=pick.selectedIndex;draw();};
+    pick.onchange=()=>{index=pick.selectedIndex;view(1);canvas.focus({preventScroll:true});};
     el("limitAdd").onclick=()=>{
       remember();
-      const kind=el("limitKind").value,x=left+Math.floor(w/2),y=top+Math.floor(h/2);
+      const kind=el("limitKind").value,[cx,cy]=grid(center());
+      const x=Math.max(left+15,Math.min(left+w-16,cx)),y=Math.max(top+10,Math.min(top+h-11,cy));
       zones.push({kind,points:kind==="wall"?[[x-15,y],[x+15,y]]:rect([x-15,y-10],[x+15,y+10])});
       index=zones.length-1;refresh();
     };
     el("limitDelete").onclick=()=>{remember();zones.splice(index,1);refresh();};
-    el("limitUndo").onclick=()=>{[zones,index]=undo.pop();dirty=true;notice("Ungespeichert");refresh();};
+    const restore=(from,to)=>{
+      if(!from.length)return;
+      to.push([zones,index]);[zones,index]=from.pop();dirty=true;notice("Ungespeichert");refresh();
+    };
+    el("limitUndo").onclick=()=>restore(undo,redo);
+    el("limitRedo").onclick=()=>restore(redo,undo);
     el("limitDiscard").onclick=()=>{
       if(!window.confirm("Lokalen Entwurf löschen und Originaldaten anzeigen?"))return;
       try{localStorage.removeItem(key);}catch{notice("Löschen fehlgeschlagen");return;}
-      zones=initial();undo.length=0;dirty=false;notice("Original");refresh();
+      zones=initial();undo.length=redo.length=0;dirty=false;notice("Original");refresh();view(1);
     };
     el("saveDraft").onclick=()=>{
       if(this.map?.attributes?.map_stale||this.mapId!==a.jonr_map_id||
@@ -788,7 +825,36 @@ class JonrRoomCard extends HTMLElement {
         dirty=false;notice("Im Browser gespeichert");
       }catch{notice("Speichern fehlgeschlagen");}
     };
+    el("limitPlus").onclick=()=>view(zoom*1.25);
+    el("limitMinus").onclick=()=>view(zoom/1.25);
+    el("limitFit").onclick=()=>view(1);
+    const lock=el("limitLock");
+    const toggle=()=>{
+      locked=!locked;
+      lock.firstElementChild.setAttribute("icon",locked?"mdi:lock":"mdi:lock-open-outline");
+      lock.title=locked?"Verschieben erlauben":"Verschieben sperren · Rechte Maustaste oder zwei Finger";
+      lock.setAttribute("aria-label",lock.title);
+    };
+    locked=true;toggle();lock.onclick=toggle;
+    canvas.onwheel=e=>{e.preventDefault();if(!drag)view(zoom*(e.deltaY<0?1.15:1/1.15),position(e));};
+    canvas.oncontextmenu=e=>e.preventDefault();
+    const pair=()=>{
+      const [p,q]=touches.values();
+      return {point:[(p[0]+q[0])/2,(p[1]+q[1])/2],distance:Math.max(1,dist(p,q))};
+    };
     canvas.onpointerdown=e=>{
+      canvas.focus({preventScroll:true});
+      if(e.button===2&&!locked){
+        pan={id:e.pointerId,pos:position(e)};canvas.setPointerCapture(e.pointerId);return;
+      }
+      if(e.pointerType==="touch"){
+        canvas.setPointerCapture(e.pointerId);
+        touches.set(e.pointerId,position(e));
+        if(touches.size===2){
+          if(drag?.moved){[zones,index]=undo.pop();refresh();}
+          drag=null;pinch=pair();return;
+        }
+      }
       if(drag||e.button!==0||!e.isPrimary)return;
       const pos=position(e),k=scale();
       let handle=-1;
@@ -805,11 +871,8 @@ class JonrRoomCard extends HTMLElement {
       drag={id:e.pointerId,handle,start:grid(pos),points:zones[index].points};
       canvas.setPointerCapture(e.pointerId);
     };
-    canvas.onpointermove=e=>{
-      if(!drag||drag.id!==e.pointerId)return;
-      const [x,y]=grid(position(e)),{points,start,handle}=drag;
-      const dx=x-start[0],dy=y-start[1];
-      if(!drag.moved&&!dx&&!dy)return;
+    const move=(points,handle,dx,dy,first)=>{
+      if(first&&!dx&&!dy)return false;
       const moved=points.map(([u,v],i)=>{
         if(handle<0)return [u+dx,v+dy];
         if(points.length===2)return i===handle?[u+dx,v+dy]:[u,v];
@@ -819,11 +882,44 @@ class JonrRoomCard extends HTMLElement {
       if(moved.some(([u,v],i)=>u<Math.min(left,points[i][0])||v<Math.min(top,points[i][1])||
         u>Math.max(left+w-1,points[i][0])||v>Math.max(top+h-1,points[i][1]))||
         moved.some((p,i)=>!dist(p,moved[(i+1)%moved.length])))return;
-      if(!drag.moved){remember();drag.moved=true;}
+      if(first)remember();
       zones[index].points=moved;draw();
+      return true;
+    };
+    canvas.onpointermove=e=>{
+      const pos=position(e);
+      if(pan?.id===e.pointerId){view(zoom,pan.pos,pos);pan.pos=pos;return;}
+      if(touches.has(e.pointerId))touches.set(e.pointerId,pos);
+      if(pinch&&touches.size>=2){
+        const next=pair();
+        view(zoom*next.distance/pinch.distance,pinch.point,locked?pinch.point:next.point);
+        pinch=next;return;
+      }
+      if(!drag||drag.id!==e.pointerId)return;
+      const [x,y]=grid(pos),{points,start,handle}=drag;
+      if(move(points,handle,x-start[0],y-start[1],!drag.moved))drag.moved=true;
     };
     canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
+      touches.delete(e.pointerId);
+      if(touches.size<2)pinch=null;
+      if(pan?.id===e.pointerId)pan=null;
       if(drag?.id===e.pointerId)drag=null;
+    };
+    dialog.onkeydown=e=>{
+      if(e.target.tagName==="SELECT"||e.altKey||drag||pan||pinch)return;
+      const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+      const arrow={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}[key];
+      const kind={w:"wall",n:"no_go",m:"no_mop"}[key];
+      const action=ctrl?{s:"saveDraft",z:e.shiftKey?"limitRedo":"limitUndo",y:"limitRedo"}[key]:
+        {delete:"limitDelete",backspace:"limitDelete",insert:"limitAdd","+":"limitPlus","=":"limitPlus","-":"limitMinus","0":"limitFit"}[key];
+      if(!action&&(ctrl||(!arrow&&!kind)))return;
+      e.preventDefault();e.stopPropagation();
+      if(e.repeat&&!arrow)return;
+      if(action){el(action).click();return;}
+      if(kind){el("limitKind").value=kind;el("limitAdd").click();return;}
+      if(!zones[index])return;
+      const [x,y]=arrow,[u,v]=[[x,y],[-y,x],[-x,-y],[y,-x]][rot],step=e.shiftKey?10:1;
+      move(zones[index].points,-1,u*step,v*step,true);
     };
     const close=()=>{if(!dirty||window.confirm("Ungespeicherte Änderungen verwerfen?"))dialog.close();};
     el("limitClose").onclick=close;
@@ -832,7 +928,7 @@ class JonrRoomCard extends HTMLElement {
       if(!this.isConnected||dialog.open||this.menu!=="prefs"||this.map?.attributes?.jonr_map_id!==a.jonr_map_id)return;
       canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
       canvas.style.width="min(100%,"+52*canvas.width/canvas.height+"dvh)";
-      this._closePopup();dialog.showModal();refresh();
+      this._closePopup();dialog.showModal();refresh();canvas.focus({preventScroll:true});
     };
     img.onerror=()=>window.alert("Editorbild konnte nicht geladen werden.");
     img.src=(url.startsWith("/")?this.h.hassUrl(url):url)+(url.includes("?")?"&":"?")+"v="+encodeURIComponent(source.state);
