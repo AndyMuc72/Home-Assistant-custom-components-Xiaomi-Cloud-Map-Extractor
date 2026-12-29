@@ -106,15 +106,15 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf freier Fläche verwenden. Der Roboter muss außerhalb der Station im Standby sein. Ein Tipp bewegt ihn kurz vorwärts oder rückwärts oder dreht ihn. Home Assistant sendet anschließend Stopp. Bei Netzproblemen kann der Roboter weiterfahren: bei Bedarf direkt am Gerät stoppen.
 
-Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orange. Die Anzeige dient nur der Orientierung. Sperren in Xiaomi Home erstellen und prüfen. Auch Räume teilen und vereinigen bleibt in Xiaomi Home.
+Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orange. Die Anzeige dient nur der Orientierung. Sperren in Xiaomi Home prüfen. Auch Räume teilen und vereinigen bleibt in Xiaomi Home.
 
 ### Sperrzonen-Editor (Beta)
 
 Am ausgewählten Objekt: oben links um 90° im Uhrzeigersinn drehen (R), oben rechts mit X löschen, unten rechts zum Ändern der Größe ziehen. H und V richten Wände bzw. die lange Rechteckseite waagrecht oder senkrecht aus. Die JSON-Taste zeigt die geplanten Änderungspakete für Firmware neuer als 4.3.9_0632 an. Sie sendet nichts.
 
-**Nur Vorschau, keine Wirkung am Roboter.** Unter Zahnrad → Karten → Sperrzonen · Vorschau einen Bereich antippen oder aus der Liste auswählen. Ziehe die Fläche oder Linie zum Verschieben und die weißen Punkte zum Ändern der Größe oder Richtung. Die Maße beruhen auf einem Raster von 5 cm. „+ Hinzufügen“ legt den gewählten Typ in der Kartenmitte an.
+**Beta: Eine neue Wand kann nach Bestätigung übertragen werden.** [Wandtest](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/wiki/Sperrzonen). Unter Zahnrad → Karten → Sperrzonen · Editor einen Bereich antippen oder aus der Liste auswählen. Ziehe die Fläche oder Linie zum Verschieben und die weißen Punkte zum Ändern der Größe oder Richtung. Die Maße beruhen auf einem Raster von 5 cm. „+ Hinzufügen“ legt den gewählten Typ in der Kartenmitte an.
 
-„Lokal speichern“ speichert Entwurf und Ausgangsdaten im aktuellen Browser. Bei geänderten Sperren wird das neue Original statt des alten Entwurfs geöffnet. „Original laden“ entfernt den lokalen Entwurf und zeigt die beim Öffnen eingelesenen Sperren wieder an. Keine Übertragung an Xiaomi Home: Verbindliche Sperren dort einrichten und prüfen. Das zusätzliche Bild „JONR Editor“ enthält absichtlich keine Sperren und ist nicht die Live-Karte.
+„Lokal speichern“ speichert Entwurf und Ausgangsdaten im aktuellen Browser. Bei geänderten Sperren wird das neue Original statt des alten Entwurfs geöffnet. „Original laden“ entfernt den lokalen Entwurf und zeigt die beim Öffnen eingelesenen Sperren wieder an. Gesendete Wände in Xiaomi Home prüfen und dort bei Bedarf löschen. Das zusätzliche Bild „JONR Editor“ enthält absichtlich keine Sperren und ist nicht die Live-Karte.
 
 **Sperrzonen-Diagnose (Beta):** Unter Entwicklerwerkzeuge → Template zeigt `{{ state_attr('image.jonr_p20_pro_live_map', 'jonr_limits') | to_json(pretty_print=True) }}` die erkannten Bereiche mit IDs und Rasterkoordinaten. Feld 4 enthält Wände und Sperrzonen, Feld 5 Wischverbote. `raw` zeigt die dekodierten Zahlenfolgen. Die Werte beschreiben die gelesene Karte, keinen Schreibbefehl.
 
