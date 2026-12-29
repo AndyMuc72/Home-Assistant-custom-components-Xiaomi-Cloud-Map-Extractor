@@ -61,6 +61,14 @@ Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ec
 
 Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den aktiven Tab klappt nur den Inhalt ein. Die Tab-Leiste bleibt sichtbar.
 
+Ein Klick oder Tipp außerhalb schließt das Pop-up. Im Sperrzonen-Editor kannst du bei ungespeicherten Änderungen das Verwerfen abbrechen und weiterarbeiten. Der rote Hinweis unter „Sperrzonen“ erinnert daran, dass du jeweils nur eine Änderung übertragen kannst.
+
+Zum Verschieben der Hauptkarte zuerst hineinzoomen und das Schloss öffnen. Halte die rechte Maustaste auf der Kartenfläche gedrückt und ziehe. Beim Loslassen erscheint kein Kontextmenü. Ein Rechtsklick auf eine Raumnummer öffnet weiterhin die Raumeinstellungen.
+
+Das kleine **Zzz** am Ventilator zeigt die Stufe „Leise“ an. Beispiel aus der Simulation:
+
+![Bedienleiste mit leiser Saugleistung](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/leise.png)
+
 **Beispiele mit simulierten Gerätedaten** (zum Vergrößern anklicken)
 
 | Stufen vor dem Start prüfen | Restzeit beim Trocknen | Wand an den Roboter senden |
