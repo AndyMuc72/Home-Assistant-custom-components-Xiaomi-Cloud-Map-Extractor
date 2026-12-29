@@ -24,7 +24,7 @@ Der Blitz öffnet die Station, das Zahnrad die Einstellungen. Die Akkuanzeige ö
 
 ## Sperrzonen bearbeiten
 
-**Jeweils eine Wand lässt sich nach Bestätigung anlegen, ändern oder löschen.** No-Go-Zonen und Wischverbote bleiben lokale Entwürfe. Eine Reinigungszone ist dagegen ein Ziel für einen Reinigungsauftrag.
+**Jeweils eine Wand lässt sich nach Bestätigung anlegen, ändern oder löschen.** No-Go-Zonen und Wischverbote bleiben Entwürfe in Home Assistant. Eine Reinigungszone ist dagegen ein Ziel für einen Reinigungsauftrag.
 
 Öffne **Zahnrad → Karten → Sperrzonen**. Tippe auf eine Sperre oder wähle sie in der Liste. Die rote Linie ist eine virtuelle Wand, die rote Fläche eine No-Go-Zone und die orange Fläche ein Wischverbot.
 
@@ -48,12 +48,12 @@ Klicke nach einer Dropdown-Auswahl wieder auf die Karte. Auf dem Mac funktionier
 | Entf / Rücktaste | Auswahl löschen |
 | Strg+Z | Rückgängig |
 | Strg+Y / Strg+Umschalt+Z | Wiederholen |
-| Strg+S | Lokal speichern |
+| Strg+S | Entwurf speichern |
 | + / − / 0 | Vergrößern / verkleinern / Gesamtansicht |
 | Esc | Editor schließen |
 
 ## Wo bleibt der Entwurf?
 
-**Lokal speichern** gilt nur im aktuellen Browser und für diese Karte. **Original laden** verwirft den Entwurf nach Bestätigung. Dabei erscheinen auch lokal gelöschte Wände wieder. Die JSON-Vorschau zeigt geplante Änderungen, sendet aber nichts.
+**Entwurf speichern** oder Strg+S speichert in Home Assistant pro Roboter und Karte. Öffne den Editor auf dem anderen Gerät neu. Bei einem Konflikt bleibt der neuere Stand erhalten. **Original laden** verwirft den gemeinsamen Entwurf nach Bestätigung auf allen Geräten. Dabei erscheinen auch lokal gelöschte Wände wieder. Die JSON-Vorschau zeigt geplante Änderungen, sendet aber nichts.
 
 Fehlt der Editor, prüfe die installierte Vorabversion, starte Home Assistant neu und lade das Dashboard neu. Bei veralteter Karte zuerst die Xiaomi-Verbindung prüfen.
