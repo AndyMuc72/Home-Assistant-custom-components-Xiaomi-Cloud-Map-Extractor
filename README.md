@@ -110,9 +110,11 @@ Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orang
 
 **Nur Vorschau, keine Wirkung am Roboter.** Unter Zahnrad → Karten → Sperrzonen · Vorschau einen Bereich antippen oder aus der Liste auswählen. Ziehe die Fläche oder Linie zum Verschieben und die weißen Punkte zum Ändern der Größe oder Richtung. Die Maße beruhen auf einem Raster von 5 cm. „+ Hinzufügen“ legt den gewählten Typ in der Kartenmitte an.
 
-„Lokal speichern“ speichert Entwurf und Ausgangsdaten im aktuellen Browser. Bei geänderten Sperren wird das neue Original statt des alten Entwurfs geöffnet. „Verwerfen“ entfernt den lokalen Entwurf. Keine Übertragung an Xiaomi Home: Verbindliche Sperren dort einrichten und prüfen. Das zusätzliche Bild „JONR Editor“ enthält absichtlich keine Sperren und ist nicht die Live-Karte.
+„Lokal speichern“ speichert Entwurf und Ausgangsdaten im aktuellen Browser. Bei geänderten Sperren wird das neue Original statt des alten Entwurfs geöffnet. „Original laden“ entfernt den lokalen Entwurf und zeigt die beim Öffnen eingelesenen Sperren wieder an. Keine Übertragung an Xiaomi Home: Verbindliche Sperren dort einrichten und prüfen. Das zusätzliche Bild „JONR Editor“ enthält absichtlich keine Sperren und ist nicht die Live-Karte.
 
 **Sperrzonen-Diagnose (Beta):** Unter Entwicklerwerkzeuge → Template zeigt `{{ state_attr('image.jonr_p20_pro_live_map', 'jonr_limits') | to_json(pretty_print=True) }}` die erkannten Bereiche mit IDs und Rasterkoordinaten. Feld 4 enthält Wände und Sperrzonen, Feld 5 Wischverbote. `raw` zeigt die dekodierten Zahlenfolgen. Die Werte beschreiben die gelesene Karte, keinen Schreibbefehl.
+
+**Bedienung:** Mit Mausrad, Plus/Minus oder zwei Fingern zoomen. Mit rechter Maustaste oder zwei Fingern die vergrößerte Karte verschieben (bei offenem Schloss). Mit 0 zur Gesamtansicht. Pfeile verschieben die Auswahl um 5 cm, Umschalt + Pfeil um 50 cm. W setzt eine Wand, N eine No-Go-Zone, M ein Wischverbot. Einfügen nutzt den gewählten Typ. Entf löscht, Strg+Z macht rückgängig, Strg+Y wiederholt und Strg+S speichert im Browser. Bei aktivem Dropdown zuerst auf die Karte klicken.
 
 ### Kartenverwaltung (Beta)
 
