@@ -168,6 +168,8 @@ class JonrRoomCard extends HTMLElement {
         #health{color:var(--success-color,#169658)}
         #health[data-level=error]{color:var(--error-color,#e64a42)}
         #health[data-level=unknown]{color:inherit}
+        #health[data-level=pending]{color:var(--warning-color,#ffbf59)}
+        #health{overflow-wrap:anywhere;min-width:0}
         #maintenance{color:var(--warning-color,#ef9a14)}
         #tools button[aria-pressed=true],#cycles button[aria-pressed=true]{background:#007762;border-radius:50%;color:white;opacity:1}
         [hidden]{display:none!important}
@@ -763,6 +765,7 @@ class JonrRoomCard extends HTMLElement {
       this.$("editIcon").add(new Option(name||"Kein Symbol",name?icon:""));
     }
     panel.insertAdjacentHTML("beforeend",'<button id="openLimits">Sperrzonen · Editor</button>');
+    this._wallButton();
     this.$("openLimits").onclick=()=>this._limitEditor();
     this.$("editRoom").onchange=e=>this._editRoom(e.target.value);
     this.$("editCategory").onchange=e=>{
@@ -783,7 +786,22 @@ class JonrRoomCard extends HTMLElement {
     this.$("roomReset").onclick=()=>this._saveRoom(true);
     try{this.unit=localStorage.getItem("jonr-unit:"+this.cfg.entity);}catch{}
   }
+  _wallButton(){
+    const btn=this.$("openLimits");
+    if(!btn)return;
+    btn.disabled=this.wallNotice?.level==="pending";
+    btn.textContent=btn.disabled?"Sperrzonen · Kartenabgleich läuft …":"Sperrzonen · Editor";
+  }
+  _wallStatus(level,text){
+    clearTimeout(this.wallTimer);
+    this.wallNotice=level?{level,text}:null;
+    this._wallButton();
+    this._alerts(this.vac,this.vac?.attributes||{});
+    if(level&&level!=="pending")
+      this.wallTimer=setTimeout(()=>this._wallStatus(),level==="ok"?10000:45000);
+  }
   _limitEditor(){
+    if(this.wallNotice?.level==="pending")return;
     const el=id=>this.$(id),dialog=el("limitEditor"),canvas=el("limitCanvas");
     const a=this.map?.attributes,report=a?.jonr_limits,frame=this.geometry;
     const source=Object.values(this.h.states).find(s=>s.attributes?.jonr_editor_for===this.cfg.image &&
@@ -802,7 +820,6 @@ class JonrRoomCard extends HTMLElement {
     const initial=()=>JSON.parse(original).map(z=>z.kind!=="wall"&&z.points.length===2?
       {...z,points:rect(...z.points)}:z);
     const base=initial(),send=el("sendWall"),result=el("wallResult");
-    let sending=false,submitted=false;
     result.textContent="";
     result.style.color="";
     const singleWall=()=>{
@@ -918,9 +935,9 @@ class JonrRoomCard extends HTMLElement {
       el("limitUndo").disabled=!undo.length;
       el("limitDelete").disabled=!selected;
       const edit=singleWall();
-      send.disabled=sending||submitted||!edit;
+      send.disabled=!edit;
       send.textContent=({mod:"Wand am Roboter ändern",del:"Wand am Roboter löschen"})[edit?.action]||"Wand an Roboter senden";
-      if(!sending&&!submitted){
+      if(dialog.open){
         result.style.color="";
         result.textContent=!edit?"Nur eine Wand ohne weitere Änderungen übertragbar.":
           edit.action==="del"?"Löschen hebt die Sperre am Roboter auf.":"0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
@@ -1021,7 +1038,7 @@ class JonrRoomCard extends HTMLElement {
       }catch(error){notice(error.message);}
     };
     send.onclick=async()=>{
-      if(sending||submitted||!singleWall()||drag)return;
+      if(!dialog.open||this.wallNotice?.level==="pending"||!singleWall()||drag)return;
       const {wall,old,action}=singleWall();
       const live=this.map?.attributes,map_id=a.jonr_map_id;
       if(!live||live.map_stale||this.mapId!==map_id||this.vac?.attributes?.jonr_map_id!==map_id||
@@ -1037,28 +1054,20 @@ class JonrRoomCard extends HTMLElement {
         wall.points.map(p=>p.join(", ")).join(" → ")+" · "+metres(dist(...wall.points))+" m\n"+
         "Nur für JONR P20 Pro mit Firmware neuer als 4.3.9_0632. Rückweg zur Station freihalten. "+
         "Lokales Rückgängig wirkt nicht am Roboter."))return;
-      sending=true;send.disabled=true;
-      const controls=[...dialog.children].filter(c=>c!==result);
-      controls.forEach(c=>c.inert=true);
-      result.style.color="#ffbf59";result.textContent="Kartenabgleich läuft. Das kann etwa zwei Minuten dauern …";
-      result.scrollIntoView({block:"nearest"});
+      const draft=JSON.stringify({original,fields:report.fields,zones});
+      try{localStorage.setItem(key,draft);}
+      catch{notice("Entwurf nicht speicherbar · Nicht gesendet");return;}
+      dialog.close();
+      this._wallStatus("pending","Wand "+verb+" · Kartenabgleich läuft …");
       try{
         const edit=action!=="add";
         const confirmation=edit?{wall_id:old.id,confirm_edit:action==="del"?"DELETE_ONE_WALL":"MOVE_ONE_WALL"}:{confirm_add:"ADD_ONE_WALL"};
         await this.h.callService("xiaomi_cloud_map_extractor",edit?"edit_virtual_wall":"add_virtual_wall",{
           entity_id:this.cfg.entity,map_id,frame,baseline:report.fields,points,...confirmation});
-        submitted=true;dirty=false;
-        el("limitNotice").textContent="Übertragung bestätigt · Editor neu öffnen";
-        result.style.color="#4aca92";result.textContent="Änderung in der Live-Karte bestätigt. In Xiaomi Home prüfen.";
-        try{localStorage.removeItem(key);}catch{}
+        try{if(localStorage.getItem(key)===draft)localStorage.removeItem(key);}catch{}
+        this._wallStatus("ok","✓ Wand "+({add:"hinzugefügt",mod:"geändert",del:"gelöscht"})[action]+" · Karte bestätigt");
       }catch(error){
-        result.style.color="#ff726c";
-        result.textContent=error.message||"Nicht bestätigt. Nicht erneut senden. Xiaomi Home prüfen.";
-      }finally{
-        sending=false;
-        controls.forEach(c=>c.inert=false);
-        if(submitted)controls.filter(c=>!c.contains(el("limitClose"))).forEach(c=>c.inert=true);
-        send.disabled=submitted;
+        this._wallStatus("error",error?.message||"Nicht bestätigt. Nicht erneut senden. Xiaomi Home prüfen.");
       }
     };
     el("saveDraft").onclick=()=>{
@@ -1152,7 +1161,6 @@ class JonrRoomCard extends HTMLElement {
       if(drag?.id===e.pointerId)drag=null;
     };
     dialog.onkeydown=e=>{
-      if(sending||submitted)return;
       if(help.open){
         if(e.key==="Escape"){e.preventDefault();e.stopPropagation();hideHelp();}
         return;
@@ -1173,8 +1181,7 @@ class JonrRoomCard extends HTMLElement {
       move(zones[index].points,-1,u*step,v*step,true);
     };
     const close=()=>{
-      if(!sending&&(!dirty||window.confirm("Ungespeicherte Änderungen verwerfen?"))){
-        for(const c of dialog.children)c.inert=false;
+      if(!dirty||window.confirm("Ungespeicherte Änderungen verwerfen?")){
         dialog.close();
       }
     };
@@ -1525,8 +1532,10 @@ class JonrRoomCard extends HTMLElement {
       (i?"Station: ":"")+(codes[n] || "Fehler "+n):"").filter(Boolean):[];
     if(vac?.state==="error" && !messages.length)messages.push("Roboterfehler");
     const ok=live && faults.every(n=>n===0 || n==="0");
-    health.setAttribute?.("data-level",messages.length?"error":ok?"ok":"unknown");
-    health.textContent=messages.join(" · ") || (ok?"✓ Keine Fehler":"Fehlerstatus unbekannt");
+    const notice=this.wallNotice;
+    health.setAttribute?.("data-level",messages.length?"error":notice?.level||(ok?"ok":"unknown"));
+    health.textContent=[...messages,notice?.text].filter(Boolean).join(" · ") ||
+      (ok?"✓ Keine Fehler":"Fehlerstatus unbekannt");
     this.$("maintenance").textContent=live?Object.entries({filter:"Filter",dust_bag:"Beutel",
       main_brush:"Hauptbürste",side_brush:"Seitenbürste",mop:"Mopp"}).map(([key,name])=>{
         const n=a[key+"_life"];
