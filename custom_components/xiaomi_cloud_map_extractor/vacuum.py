@@ -27,6 +27,7 @@ from .jonr.stop import stop_actions, start_cycle, stop_cycle
 from .jonr.spec.profiles.xtl import xtl_dnd_label, xtl_dnd_merged, xtl_parse_dnd
 from .jonr.settings import SETTINGS, read_settings, setting_command
 from .jonr.resource import schedule_resource, VERSION
+from .jonr.wall import wall_request, confirmed
 
 SCAN_INTERVAL = timedelta(seconds=30)
 PLATFORM_SCHEMA = BASE_SCHEMA.extend({
@@ -77,6 +78,13 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("add_virtual_wall", {
+            vol.Required("map_id"): cv.string,
+            vol.Required("frame"): vol.All([int], vol.Length(min=5, max=5)),
+            vol.Required("baseline"): dict,
+            vol.Required("points"): vol.All([int], vol.Length(min=4, max=4)),
+            vol.Required("confirm_add"): vol.In(["ADD_ONE_WALL"]),
+        }),
         ("remote_step", {vol.Required("direction"): vol.In(
             ["forward", "left", "right", "backward", "stop"])}),
         ("set_room_style", {
@@ -121,6 +129,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
         entity._attr_unique_id = f"{entry_id}_jonr_control"
     key = entry_id or sha256(config["token"].lower().encode()).hexdigest()[:24]
     entity.style_store = Store(hass, 1, f"{DOMAIN}.rooms.{key}")
+    entity.wall_store = Store(hass, 1, f"{DOMAIN}.wall_backup.{key}")
+    entity.wall_busy = False
     entity.styles = await entity.style_store.async_load() or {}
     hass.data.setdefault("xcme_room_styles", {})[config["host"]] = entity.styles
     async_dispatcher_send(hass, f"xcme_styles_{config['host']}")
@@ -216,6 +226,71 @@ class JonrVacuum(StateVacuumEntity):
             if command:
                 self._drive_cancel.clear()
             await self.hass.async_add_executor_job(self._drive_step, command, monotonic()+3)
+
+    async def async_add_virtual_wall(self, map_id, frame, baseline, points, confirm_add):
+        maps = self.hass.data.get("xcme_wall_maps", {})
+        coord = maps.get(self._host)
+        if not coord or self.wall_busy or self._lock.locked() or monotonic()-self._last_request < 15:
+            raise HomeAssistantError("Karte fehlt oder Roboter beschäftigt.")
+
+        async def refresh():
+            previous = coord.data.last_successful_update_timestamp
+            await coord.force_update_data()
+            result = coord.data
+            if (maps.get(self._host) is not coord or not coord.last_update_success
+                    or result.status.name != "OK" or not result.map_data
+                    or previous == result.last_successful_update_timestamp
+                    or result.map_data.additional_parameters.get("jonr_map_id") != map_id
+                    or getattr(result.map_data, "_jonr_zone_frame", None) != frame):
+                raise HomeAssistantError("Keine frische, passende Karte verfügbar.")
+            return result.map_data
+
+        self.wall_busy = True
+        try:
+            async with self._lock:
+                model, fw = await self.hass.async_add_executor_job(self._device.wall_device_info)
+                version = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)_(\d+)", fw or "")
+                if (model != "xtl.vacuum.xm2216" or not version
+                        or tuple(map(int, version.groups())) <= (4,3,9,632)):
+                    raise HomeAssistantError("Modell oder Firmware nicht für den Wandtest freigegeben.")
+                status = await self.hass.async_add_executor_job(self._device.status)
+                if (status.raw_status not in (9,13) or status.fault != 0 or status.station_error_raw != 0
+                        or status.station_status_raw not in ("Charging","ChargeAsleep","Charged")):
+                    raise HomeAssistantError("Nur angedockt bei ruhender Station möglich.")
+                data = await refresh()
+                try:
+                    payload = wall_request(data, map_id, frame, baseline, points)
+                except ValueError as exc:
+                    raise HomeAssistantError(str(exc)) from exc
+                before = data._jonr_limit_report
+                backup = await self.wall_store.async_load() or {}
+                if (backup.get("map_id") == map_id and backup.get("baseline") == baseline
+                        and backup.get("pending")):
+                    raise HomeAssistantError("Vorherige Wand noch nicht bestätigt. Xiaomi Home prüfen.")
+                backup = dict(map_id=map_id, frame=frame, baseline=baseline, points=points, pending=True)
+                await self.wall_store.async_save(backup)
+                self._last_request = monotonic()
+                try:
+                    reply = await self.hass.async_add_executor_job(self._device.xtl_add_wall_once, payload)
+                except Exception:
+                    reply = None  # Lost acknowledgements must not cause another add.
+                if isinstance(reply, dict) and reply.get("code",0) != 0:
+                    backup["pending"] = False
+                    await self.wall_store.async_save(backup)
+                    raise HomeAssistantError(f"Roboter meldet Fehler {reply['code']}. Xiaomi Home prüfen.")
+            for delay in (4,7,10):
+                await asyncio.sleep(delay)
+                try:
+                    updated = await refresh()
+                except HomeAssistantError:
+                    continue
+                if confirmed(before, updated._jonr_limit_report, points):
+                    backup["pending"] = False
+                    await self.wall_store.async_save(backup)
+                    return
+            raise HomeAssistantError("Wand nicht bestätigt. Nicht erneut senden. Xiaomi Home prüfen.")
+        finally:
+            self.wall_busy = False
 
     async def async_set_room_style(self, map_id, room_id, **fields):
         async with self._lock:

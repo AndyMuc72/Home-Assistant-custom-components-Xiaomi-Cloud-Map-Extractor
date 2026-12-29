@@ -61,9 +61,21 @@ def draw_limits(image, data):
             if len(path) == 2:
                 (x,y),(r,b) = path
                 path = [(x,y),(r,y),(r,b),(x,b)]
-            pen.polygon(path, fill=color+"45")
+            if mode == "vacuum":
+                mask = Image.new("L", image.size)
+                ImageDraw.Draw(mask).polygon(path, fill=255)
+                hatch = Image.new("RGBA", image.size, color+"16")
+                stripes = ImageDraw.Draw(hatch)
+                for x in range(0, image.width+image.height, max(5, image.width//55)):
+                    stripes.line((x, 0, x-image.height, image.height), fill=color+"69",
+                                 width=max(1, image.width//450))
+                layer.paste(hatch, (0, 0), mask)
+                color += "bf"
+            else:
+                pen.polygon(path, fill=color+"45")
             path.append(path[0])
-        pen.line(path, fill=color, width=max(2, image.width//200))
+        width = max(1, image.width//320) if mode == "vacuum" else max(2, image.width//200)
+        pen.line(path, fill=color, width=width)
     image.paste(layer.convert("RGB"), (0,0), layer.getchannel("A"))
 
 

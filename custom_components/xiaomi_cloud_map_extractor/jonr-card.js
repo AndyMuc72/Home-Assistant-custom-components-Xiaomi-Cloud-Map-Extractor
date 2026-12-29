@@ -389,6 +389,8 @@ class JonrRoomCard extends HTMLElement {
           <button id="limitPreview" title="Paketvorschau ohne Übertragung" aria-label="Paketvorschau"><ha-icon icon="mdi:code-json"></ha-icon></button>
           <button id="saveDraft">Lokal speichern</button>
         </div>
+        <button id="sendWall" disabled title="Nur eine neue virtuelle Wand, keine weiteren Änderungen">Wand an Roboter senden</button>
+        <div id="wallResult" role="status" style="font-size:13px"></div>
       </dialog>`;
     const icon=(parent,id,title,symbol,action)=>{
       const btn=document.createElement("button");
@@ -760,7 +762,7 @@ class JonrRoomCard extends HTMLElement {
       this.$("editCategory").add(new Option(name||"Keine",name));
       this.$("editIcon").add(new Option(name||"Kein Symbol",name?icon:""));
     }
-    panel.insertAdjacentHTML("beforeend",'<button id="openLimits">Sperrzonen · Vorschau</button>');
+    panel.insertAdjacentHTML("beforeend",'<button id="openLimits">Sperrzonen · Editor</button>');
     this.$("openLimits").onclick=()=>this._limitEditor();
     this.$("editRoom").onchange=e=>this._editRoom(e.target.value);
     this.$("editCategory").onchange=e=>{
@@ -799,6 +801,12 @@ class JonrRoomCard extends HTMLElement {
     const rect=([x,y],[r,b])=>[[x,y],[r,y],[r,b],[x,b]];
     const initial=()=>JSON.parse(original).map(z=>z.kind!=="wall"&&z.points.length===2?
       {...z,points:rect(...z.points)}:z);
+    const base=initial(),send=el("sendWall"),result=el("wallResult");
+    let sending=false,submitted=false;
+    result.textContent="";
+    result.style.color="";
+    const singleWall=()=>zones.length===base.length+1&&zones.at(-1).kind==="wall"&&
+      zones.at(-1).id==null&&JSON.stringify(zones.slice(0,-1))===JSON.stringify(base);
     const undo=[],pick=el("limitPick"),ctx=canvas.getContext("2d");
     const help=el("limitHelp");
     help.open=false;
@@ -815,7 +823,7 @@ class JonrRoomCard extends HTMLElement {
       limitPick:"Sperre auswählen · Für Tastenkürzel anschließend auf die Karte klicken"
     }))el(id).title=title;
     let zones=initial(),index=0,drag=null,dirty=false;
-    const notice=t=>el("limitNotice").textContent=t+" · Keine Wirkung am Roboter";
+    const notice=t=>el("limitNotice").textContent=t+" · Lokaler Entwurf";
     notice("Nur Vorschau");
     try{
       const saved=JSON.parse(localStorage.getItem(key));
@@ -878,7 +886,15 @@ class JonrRoomCard extends HTMLElement {
         if(!z)continue;
         const path=line(z),color=z.kind==="no_mop"?"#ffa521":"#fa323d";
         ctx.strokeStyle=color;ctx.fillStyle=color+"50";ctx.lineWidth=(z===selected?3:2)*k;
-        ctx.setLineDash([6*k,3*k]);ctx.fill(path);ctx.stroke(path);ctx.setLineDash([]);
+        if(z.kind==="no_go"){
+          ctx.save();ctx.clip(path);ctx.fillStyle=color+"16";ctx.fill(path);
+          ctx.strokeStyle=color+"69";ctx.lineWidth=k;ctx.beginPath();
+          for(let x=0;x<canvas.width+canvas.height;x+=9*k){
+            ctx.moveTo(x,0);ctx.lineTo(x-canvas.height,canvas.height);
+          }
+          ctx.stroke();ctx.restore();ctx.strokeStyle=color+"c0";ctx.lineWidth=(z===selected?2:1)*k;
+        }else ctx.fill(path);
+        ctx.setLineDash([6*k,3*k]);ctx.stroke(path);ctx.setLineDash([]);
         if(z===selected)for(const [x,y] of z.points.map(screen)){
           ctx.beginPath();ctx.arc(x,y,5*k,0,2*Math.PI);ctx.fillStyle="white";ctx.fill();ctx.stroke();
         }
@@ -887,6 +903,11 @@ class JonrRoomCard extends HTMLElement {
       el("limitSize").textContent=p?metres(dist(p[0],p[1]))+(p.length===4?" × "+metres(dist(p[1],p[2])):"")+" m":"";
       el("limitUndo").disabled=!undo.length;
       el("limitDelete").disabled=!selected;
+      send.disabled=sending||submitted||!singleWall();
+      if(!sending&&!submitted){
+        result.style.color="";
+        result.textContent=send.disabled?"Nur eine neue Wand ohne weitere Änderungen übertragbar.":"Test: 0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
+      }
       for(const id of ["limitH","limitV"])el(id).disabled=!selected;
       const pts=p?.map(screen)||[];
       const xs=pts.map(q=>q[0]/k),ys=pts.map(q=>q[1]*canvas.clientHeight/canvas.height);
@@ -982,6 +1003,42 @@ class JonrRoomCard extends HTMLElement {
         window.alert("Paketvorschau · Keine Übertragung\n"+packets.map(p=>JSON.stringify(p)).join("\n"));
       }catch(error){notice(error.message);}
     };
+    send.onclick=async()=>{
+      if(sending||submitted||!singleWall()||drag)return;
+      const live=this.map?.attributes,wall=zones.at(-1),map_id=a.jonr_map_id;
+      if(!live||live.map_stale||this.mapId!==map_id||this.vac?.attributes?.jonr_map_id!==map_id||
+          JSON.stringify(live.jonr_limits?.areas)!==original||
+          (live.jonr_control&&live.jonr_control!==this.cfg.entity)){
+        notice("Karte prüfen und Editor neu öffnen");return;
+      }
+      if(this.vac.state!=="docked"){notice("Zuerst andocken");return;}
+      const points=wall.points.flat();
+      if(!window.confirm("Eine echte virtuelle Wand auf Karte "+map_id+" hinzufügen?\n"+
+        wall.points.map(p=>p.join(", ")).join(" → ")+" · "+metres(dist(...wall.points))+" m\n"+
+        "Nur für JONR P20 Pro mit Firmware neuer als 4.3.9_0632. Rückweg zur Station freihalten. "+
+        "Löschen nur in Xiaomi Home. Lokal rückgängig macht die Übertragung nicht rückgängig."))return;
+      sending=true;send.disabled=true;
+      const controls=[...dialog.children].filter(c=>c!==result);
+      controls.forEach(c=>c.inert=true);
+      result.style.color="#ffbf59";result.textContent="Wand und Live-Karte werden geprüft …";
+      result.scrollIntoView({block:"nearest"});
+      try{
+        await this.h.callService("xiaomi_cloud_map_extractor","add_virtual_wall",{
+          entity_id:this.cfg.entity,map_id,frame,baseline:report.fields,points,confirm_add:"ADD_ONE_WALL"});
+        submitted=true;dirty=false;
+        el("limitNotice").textContent="Übertragung bestätigt · Editor neu öffnen";
+        result.style.color="#4aca92";result.textContent="Wand in der Live-Karte bestätigt. In Xiaomi Home prüfen.";
+        try{localStorage.removeItem(key);}catch{}
+      }catch(error){
+        result.style.color="#ff726c";
+        result.textContent=(error.message||"Nicht bestätigt.")+" Vor erneutem Versuch Xiaomi Home prüfen.";
+      }finally{
+        sending=false;
+        controls.forEach(c=>c.inert=false);
+        if(submitted)controls.filter(c=>!c.contains(el("limitClose"))).forEach(c=>c.inert=true);
+        send.disabled=submitted;
+      }
+    };
     el("saveDraft").onclick=()=>{
       if(this.map?.attributes?.map_stale||this.mapId!==a.jonr_map_id||
         JSON.stringify(this.map?.attributes?.jonr_limits?.areas)!==original){
@@ -1073,6 +1130,7 @@ class JonrRoomCard extends HTMLElement {
       if(drag?.id===e.pointerId)drag=null;
     };
     dialog.onkeydown=e=>{
+      if(sending||submitted)return;
       if(help.open){
         if(e.key==="Escape"){e.preventDefault();e.stopPropagation();hideHelp();}
         return;
@@ -1092,7 +1150,12 @@ class JonrRoomCard extends HTMLElement {
       const [x,y]=arrow,[u,v]=[[x,y],[-y,x],[-x,-y],[y,-x]][rot],step=e.shiftKey?10:1;
       move(zones[index].points,-1,u*step,v*step,true);
     };
-    const close=()=>{if(!dirty||window.confirm("Ungespeicherte Änderungen verwerfen?"))dialog.close();};
+    const close=()=>{
+      if(!sending&&(!dirty||window.confirm("Ungespeicherte Änderungen verwerfen?"))){
+        for(const c of dialog.children)c.inert=false;
+        dialog.close();
+      }
+    };
     el("limitClose").onclick=close;
     dialog.oncancel=e=>{e.preventDefault();close();};
     img.onload=()=>{

@@ -33,6 +33,20 @@ set_quiet_hours:
       selector:
         text: {}
     end: *clock_time
+add_virtual_wall:
+  name: Einzelne virtuelle Wand hinzufügen (Beta)
+  description: Nur über den Sperrzonen-Editor verwenden. Ändert die aktive Karte des Roboters.
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+  fields:
+    map_id: {name: Karten-ID, required: true}
+    frame: {name: Kartenrahmen, required: true}
+    baseline: {name: Ursprüngliche Sperrdaten, required: true}
+    points: {name: Wandendpunkte, required: true}
+    confirm_add: {name: Bestätigung, required: true}
+
 remote_step:
   name: Fernsteuerung
   description: Fahrimpuls mit anschließendem Stopp. Nur unter Aufsicht verwenden.

@@ -111,6 +111,7 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
             self._map_received, params["jonr_bounds"], params["jonr_rooms"], params.get("jonr_room"),
             params.get("jonr_map_id")
         )
+        self.hass.data.setdefault("xcme_wall_maps", {})[host] = self
         if not hasattr(self, "_normal_interval"):
             self._normal_interval = self.update_interval
         mac = (self.connector.map_mac or "").replace(":", "").replace("-", "").lower()
@@ -141,6 +142,9 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
             await self.async_request_refresh()
 
     async def async_shutdown(self):
+        maps = self.hass.data.get("xcme_wall_maps", {})
+        if maps.get(self.connector.map_host) is self:
+            maps.pop(self.connector.map_host)
         if self._stop_tracking:
             self._stop_tracking()
             self._stop_tracking = None

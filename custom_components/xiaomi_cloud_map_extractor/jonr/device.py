@@ -733,6 +733,17 @@ class XtlVacuumDevice:
     # Manual drive: control-order 0 stop, 1 forward, 2 turn left, 3 turn
     # right, 4 backward. Like the plugin's remote pad, motion persists until
     # 0 is sent.
+    def wall_device_info(self):
+        info = self._dev.info()
+        return info.model, info.firmware_version
+
+    def xtl_add_wall_once(self, payload):
+        # Do not let python-miio retry a non-idempotent add after a lost reply.
+        return self._dev.send("action", {
+            "did": "call-17-5", "siid": 17, "aiid": 5,
+            "in": [{"did": "-", "piid": 56, "value": payload}],
+        }, retry_count=0)
+
     def xtl_manual_control(self, command: int) -> None:
         command = int(command)
         if not 0 <= command <= 4:
