@@ -24,7 +24,7 @@ Der Blitz öffnet die Station, das Zahnrad die Einstellungen. Die Akkuanzeige ö
 
 ## Sperrzonen bearbeiten
 
-**Jeweils eine Wand lässt sich nach Bestätigung anlegen, ändern oder löschen.** No-Go-Zonen und Wischverbote bleiben Entwürfe in Home Assistant. Eine Reinigungszone ist dagegen ein Ziel für einen Reinigungsauftrag.
+**Jeweils eine Wand, No-Go-Zone oder Nicht-Wisch-Zone lässt sich nach Bestätigung anlegen, ändern oder löschen.** „Entwurf speichern“ allein sendet nichts an den Roboter. Eine Reinigungszone ist dagegen ein Ziel für einen Reinigungsauftrag.
 
 Öffne **Zahnrad → Karten → Sperrzonen**. Tippe auf eine Sperre oder wähle sie in der Liste. Die rote Linie ist eine virtuelle Wand, die rote Fläche eine No-Go-Zone und die orange Fläche ein Wischverbot.
 
