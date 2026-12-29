@@ -61,6 +61,12 @@ Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ec
 
 Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den aktiven Tab klappt nur den Inhalt ein. Die Tab-Leiste bleibt sichtbar.
 
+**Beispiele mit simulierten Gerätedaten** (zum Vergrößern anklicken)
+
+| Stufen vor dem Start prüfen | Restzeit beim Trocknen | Wand an den Roboter senden |
+|---|---|---|
+| [![stufenpruefung](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/stufenpruefung.png)](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/stufenpruefung.png) | [![trockenzeit](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/trockenzeit.png)](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/trockenzeit.png) | [![sperrzonen-editor](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/sperrzonen-editor.png)](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/sperrzonen-editor.png) |
+
 Im Sperrzonen-Editor kannst du pro Übertragung eine Wand oder Zone ändern. Solange eine Änderung offen ist, bleibt „Hinzufügen“ deaktiviert. Sende die Änderung an den Roboter oder mache sie rückgängig, bevor du ein weiteres Objekt hinzufügst. Das Speichern eines Entwurfs allein ändert nichts am Roboter.
 
 Beim Trocknen zeigt die Kopfzeile die geschätzte Restzeit in Minuten, wenn Home Assistant den Start erkannt hat und die eingestellte Trockenzeit kennt. Nach einem Neustart während der Trocknung entfällt die Schätzung für diesen Durchgang.
