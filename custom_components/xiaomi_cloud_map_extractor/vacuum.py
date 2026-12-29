@@ -78,6 +78,14 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("edit_virtual_wall", {
+            vol.Required("map_id"): cv.string,
+            vol.Required("frame"): vol.All([int], vol.Length(min=5, max=5)),
+            vol.Required("baseline"): dict,
+            vol.Required("points"): vol.All([int], vol.Length(min=4, max=4)),
+            vol.Required("wall_id"): vol.All(int, vol.Range(min=0)),
+            vol.Required("confirm_edit"): vol.In(["MOVE_ONE_WALL", "DELETE_ONE_WALL"]),
+        }),
         ("add_virtual_wall", {
             vol.Required("map_id"): cv.string,
             vol.Required("frame"): vol.All([int], vol.Length(min=5, max=5)),
@@ -228,6 +236,13 @@ class JonrVacuum(StateVacuumEntity):
             await self.hass.async_add_executor_job(self._drive_step, command, monotonic()+3)
 
     async def async_add_virtual_wall(self, map_id, frame, baseline, points, confirm_add):
+        await self._write_wall(map_id, frame, baseline, points, "add", None)
+
+    async def async_edit_virtual_wall(self, map_id, frame, baseline, points, wall_id, confirm_edit):
+        action = {"MOVE_ONE_WALL": "mod", "DELETE_ONE_WALL": "del"}[confirm_edit]
+        await self._write_wall(map_id, frame, baseline, points, action, wall_id)
+
+    async def _write_wall(self, map_id, frame, baseline, points, action, wall_id):
         maps = self.hass.data.get("xcme_wall_maps", {})
         coord = maps.get(self._host)
         if not coord or self.wall_busy or self._lock.locked() or monotonic()-self._last_request < 15:
@@ -259,7 +274,7 @@ class JonrVacuum(StateVacuumEntity):
                     raise HomeAssistantError("Nur angedockt bei ruhender Station möglich.")
                 data = await refresh()
                 try:
-                    payload = wall_request(data, map_id, frame, baseline, points)
+                    payload = wall_request(data, map_id, frame, baseline, points, action, wall_id)
                 except ValueError as exc:
                     raise HomeAssistantError(str(exc)) from exc
                 before = data._jonr_limit_report
@@ -267,7 +282,8 @@ class JonrVacuum(StateVacuumEntity):
                 if (backup.get("map_id") == map_id and backup.get("baseline") == baseline
                         and backup.get("pending")):
                     raise HomeAssistantError("Vorherige Wand noch nicht bestätigt. Xiaomi Home prüfen.")
-                backup = dict(map_id=map_id, frame=frame, baseline=baseline, points=points, pending=True)
+                backup = dict(map_id=map_id, frame=frame, baseline=baseline, points=points,
+                              action=action, wall_id=wall_id, pending=True)
                 await self.wall_store.async_save(backup)
                 self._last_request = monotonic()
                 try:
@@ -278,17 +294,17 @@ class JonrVacuum(StateVacuumEntity):
                     backup["pending"] = False
                     await self.wall_store.async_save(backup)
                     raise HomeAssistantError(f"Roboter meldet Fehler {reply['code']}. Xiaomi Home prüfen.")
-            for delay in (4,7,10):
+            for delay in (4, 8, 12, 16, 20, 20, 20):
                 await asyncio.sleep(delay)
                 try:
                     updated = await refresh()
                 except HomeAssistantError:
                     continue
-                if confirmed(before, updated._jonr_limit_report, points):
+                if confirmed(before, updated._jonr_limit_report, points, action, wall_id):
                     backup["pending"] = False
                     await self.wall_store.async_save(backup)
                     return
-            raise HomeAssistantError("Wand nicht bestätigt. Nicht erneut senden. Xiaomi Home prüfen.")
+            raise HomeAssistantError("Kartenabgleich noch offen. Nicht erneut senden. Xiaomi Home prüfen.")
         finally:
             self.wall_busy = False
 

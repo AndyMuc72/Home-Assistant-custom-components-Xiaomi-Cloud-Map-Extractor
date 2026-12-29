@@ -24,7 +24,7 @@ Der Blitz öffnet die Station, das Zahnrad die Einstellungen. Die Akkuanzeige ö
 
 ## Sperrzonen bearbeiten
 
-**Nur „Wand an Roboter senden“ überträgt nach Bestätigung eine neue virtuelle Wand.** In Xiaomi Home prüfen und dort löschen. Alle anderen Sperrzonenänderungen bleiben lokal. Eine Reinigungszone ist dagegen ein Ziel für einen Reinigungsauftrag.
+**Jeweils eine Wand lässt sich nach Bestätigung anlegen, ändern oder löschen.** No-Go-Zonen und Wischverbote bleiben lokale Entwürfe. Eine Reinigungszone ist dagegen ein Ziel für einen Reinigungsauftrag.
 
 Öffne **Zahnrad → Karten → Sperrzonen**. Tippe auf eine Sperre oder wähle sie in der Liste. Die rote Linie ist eine virtuelle Wand, die rote Fläche eine No-Go-Zone und die orange Fläche ein Wischverbot.
 

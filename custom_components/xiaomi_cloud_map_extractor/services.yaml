@@ -33,6 +33,21 @@ set_quiet_hours:
       selector:
         text: {}
     end: *clock_time
+edit_virtual_wall:
+  name: Einzelne virtuelle Wand verschieben oder löschen (Beta)
+  description: Nur über den Sperrzonen-Editor verwenden. Ändert die aktive Karte des Roboters.
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+  fields:
+    map_id: {name: Karten-ID, required: true}
+    frame: {name: Kartenrahmen, required: true}
+    baseline: {name: Ursprüngliche Sperrdaten, required: true}
+    points: {name: Wandendpunkte, required: true}
+    wall_id: {name: Wand-ID, required: true}
+    confirm_edit: {name: Bestätigung, required: true}
+
 add_virtual_wall:
   name: Einzelne virtuelle Wand hinzufügen (Beta)
   description: Nur über den Sperrzonen-Editor verwenden. Ändert die aktive Karte des Roboters.

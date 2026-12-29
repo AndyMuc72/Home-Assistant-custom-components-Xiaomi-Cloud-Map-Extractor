@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, Mock
 root = Path(__file__).resolve().parents[1] / "custom_components/xiaomi_cloud_map_extractor"
 wall = runpy.run_path(str(root / "jonr/wall.py"))
 module = ast.parse((root / "vacuum.py").read_text(encoding="utf8"))
-method = next(n for n in ast.walk(module) if getattr(n, "name", "") == "async_add_virtual_wall")
+method = next(n for n in ast.walk(module) if getattr(n, "name", "") == "_write_wall")
 exec(compile(ast.Module([method], []), "vacuum.py", "exec"),
      dict(wall, HomeAssistantError=RuntimeError, asyncio=Obj(sleep=AsyncMock()),
           re=re, monotonic=monotonic), globals())
@@ -32,7 +32,7 @@ class WallTest(unittest.IsolatedAsyncioTestCase):
         result = Obj(last_successful_update_timestamp=0,status=Obj(name="OK"),map_data=self.data)
         async def refresh():
             result.last_successful_update_timestamp += 1
-            if self.echo and result.last_successful_update_timestamp == 2:
+            if self.echo and result.last_successful_update_timestamp == 6:
                 new = dict(old,id=1,points=[[440,310],[410,310]])
                 self.data._jonr_limit_report = dict(fields=self.fields,areas=[old,new])
         self.echo = True
@@ -48,7 +48,35 @@ class WallTest(unittest.IsolatedAsyncioTestCase):
                           hass=Obj(data={"xcme_wall_maps":{"test":coord}},async_add_executor_job=job))
 
     def send(self):
-        return async_add_virtual_wall(self.entity,"1",self.frame,self.fields,self.points,"ADD_ONE_WALL")
+        return _write_wall(self.entity,"1",self.frame,self.fields,self.points,"add",None)
+
+    def test_move_delete(self):
+        area = self.report["areas"][0]
+        for action in ("mod","del"):
+            points = self.points if action=="mod" else [397,264,519,264]
+            packet = json.loads(wall["wall_request"](self.data,"1",self.frame,self.fields,points,action,0))
+            item, = packet["virtuaList"]
+            self.assertEqual((item["id"],item["action"]),(0,action))
+            self.assertNotIn("aid",item)
+            after = dict(fields=self.fields,areas=[] if action=="del" else [
+                dict(area,points=[points[2:],points[:2]])])
+            self.assertTrue(wall["confirmed"](self.report,after,points,action,0))
+            self.assertFalse(wall["confirmed"](self.report,self.report,points,action,0))
+        with self.assertRaises(ValueError):
+            wall["wall_request"](self.data,"1",self.frame,self.fields,self.points,"del",0)
+
+    def test_wall_before_two_zones(self):
+        from PIL import Image
+        draw = runpy.run_path(str(root / "jonr/labels.py"))["draw_limits"]
+        im = Image.new("RGB",(484,552))
+        self.data._jonr_limits = [
+            ("wall",[(520,321),(550,321)]),
+            ("vacuum",[(334,373),(388,373),(388,391),(334,391)]),
+            ("vacuum",[(472,266),(492,266),(492,278),(472,278)])]
+        draw(im,self.data)
+        self.assertTrue(im.getpixel((40,380))[0])
+        self.assertTrue(im.getpixel((280,165))[0])
+        self.assertIsNone(im.crop((110,370,484,411)).getbbox())
 
     async def test_success(self):
         await self.send()

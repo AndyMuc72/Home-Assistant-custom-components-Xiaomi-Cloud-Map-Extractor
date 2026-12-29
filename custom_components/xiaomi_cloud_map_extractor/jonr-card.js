@@ -389,7 +389,7 @@ class JonrRoomCard extends HTMLElement {
           <button id="limitPreview" title="Paketvorschau ohne Übertragung" aria-label="Paketvorschau"><ha-icon icon="mdi:code-json"></ha-icon></button>
           <button id="saveDraft">Lokal speichern</button>
         </div>
-        <button id="sendWall" disabled title="Nur eine neue virtuelle Wand, keine weiteren Änderungen">Wand an Roboter senden</button>
+        <button id="sendWall" disabled title="Genau eine virtuelle Wand ändern">Wand an Roboter senden</button>
         <div id="wallResult" role="status" style="font-size:13px"></div>
       </dialog>`;
     const icon=(parent,id,title,symbol,action)=>{
@@ -805,8 +805,22 @@ class JonrRoomCard extends HTMLElement {
     let sending=false,submitted=false;
     result.textContent="";
     result.style.color="";
-    const singleWall=()=>zones.length===base.length+1&&zones.at(-1).kind==="wall"&&
-      zones.at(-1).id==null&&JSON.stringify(zones.slice(0,-1))===JSON.stringify(base);
+    const singleWall=()=>{
+      const edits=[];
+      const pending=[...zones];
+      for(const old of base){
+        const i=pending.findIndex(z=>z.kind===old.kind&&z.id===old.id);
+        const current=i<0?null:pending.splice(i,1)[0];
+        if(JSON.stringify(old.points)===JSON.stringify(current?.points))continue;
+        if(old.kind!=="wall"||!Number.isInteger(old.id))return null;
+        edits.push({old,wall:current||old,action:current?"mod":"del"});
+      }
+      for(const wall of pending){
+        if(wall.kind!=="wall"||wall.id!=null)return null;
+        edits.push({wall,action:"add"});
+      }
+      return edits.length===1?edits[0]:null;
+    };
     const undo=[],pick=el("limitPick"),ctx=canvas.getContext("2d");
     const help=el("limitHelp");
     help.open=false;
@@ -903,10 +917,13 @@ class JonrRoomCard extends HTMLElement {
       el("limitSize").textContent=p?metres(dist(p[0],p[1]))+(p.length===4?" × "+metres(dist(p[1],p[2])):"")+" m":"";
       el("limitUndo").disabled=!undo.length;
       el("limitDelete").disabled=!selected;
-      send.disabled=sending||submitted||!singleWall();
+      const edit=singleWall();
+      send.disabled=sending||submitted||!edit;
+      send.textContent=({mod:"Wand am Roboter ändern",del:"Wand am Roboter löschen"})[edit?.action]||"Wand an Roboter senden";
       if(!sending&&!submitted){
         result.style.color="";
-        result.textContent=send.disabled?"Nur eine neue Wand ohne weitere Änderungen übertragbar.":"Test: 0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
+        result.textContent=!edit?"Nur eine Wand ohne weitere Änderungen übertragbar.":
+          edit.action==="del"?"Löschen hebt die Sperre am Roboter auf.":"0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
       }
       for(const id of ["limitH","limitV"])el(id).disabled=!selected;
       const pts=p?.map(screen)||[];
@@ -1005,7 +1022,8 @@ class JonrRoomCard extends HTMLElement {
     };
     send.onclick=async()=>{
       if(sending||submitted||!singleWall()||drag)return;
-      const live=this.map?.attributes,wall=zones.at(-1),map_id=a.jonr_map_id;
+      const {wall,old,action}=singleWall();
+      const live=this.map?.attributes,map_id=a.jonr_map_id;
       if(!live||live.map_stale||this.mapId!==map_id||this.vac?.attributes?.jonr_map_id!==map_id||
           JSON.stringify(live.jonr_limits?.areas)!==original||
           (live.jonr_control&&live.jonr_control!==this.cfg.entity)){
@@ -1013,25 +1031,29 @@ class JonrRoomCard extends HTMLElement {
       }
       if(this.vac.state!=="docked"){notice("Zuerst andocken");return;}
       const points=wall.points.flat();
-      if(!window.confirm("Eine echte virtuelle Wand auf Karte "+map_id+" hinzufügen?\n"+
+      const verb={add:"hinzufügen",mod:"ändern",del:"löschen"}[action];
+      if(!window.confirm("Virtuelle Wand "+(old?old.id+" ":"")+"auf Karte "+map_id+" am Roboter "+verb+"?\n"+
+        (action==="mod"?"Bisher: "+old.points.join(" → ")+"\nNeu: ":"")+
         wall.points.map(p=>p.join(", ")).join(" → ")+" · "+metres(dist(...wall.points))+" m\n"+
         "Nur für JONR P20 Pro mit Firmware neuer als 4.3.9_0632. Rückweg zur Station freihalten. "+
-        "Löschen nur in Xiaomi Home. Lokal rückgängig macht die Übertragung nicht rückgängig."))return;
+        "Lokales Rückgängig wirkt nicht am Roboter."))return;
       sending=true;send.disabled=true;
       const controls=[...dialog.children].filter(c=>c!==result);
       controls.forEach(c=>c.inert=true);
-      result.style.color="#ffbf59";result.textContent="Wand und Live-Karte werden geprüft …";
+      result.style.color="#ffbf59";result.textContent="Kartenabgleich läuft. Das kann etwa zwei Minuten dauern …";
       result.scrollIntoView({block:"nearest"});
       try{
-        await this.h.callService("xiaomi_cloud_map_extractor","add_virtual_wall",{
-          entity_id:this.cfg.entity,map_id,frame,baseline:report.fields,points,confirm_add:"ADD_ONE_WALL"});
+        const edit=action!=="add";
+        const confirmation=edit?{wall_id:old.id,confirm_edit:action==="del"?"DELETE_ONE_WALL":"MOVE_ONE_WALL"}:{confirm_add:"ADD_ONE_WALL"};
+        await this.h.callService("xiaomi_cloud_map_extractor",edit?"edit_virtual_wall":"add_virtual_wall",{
+          entity_id:this.cfg.entity,map_id,frame,baseline:report.fields,points,...confirmation});
         submitted=true;dirty=false;
         el("limitNotice").textContent="Übertragung bestätigt · Editor neu öffnen";
-        result.style.color="#4aca92";result.textContent="Wand in der Live-Karte bestätigt. In Xiaomi Home prüfen.";
+        result.style.color="#4aca92";result.textContent="Änderung in der Live-Karte bestätigt. In Xiaomi Home prüfen.";
         try{localStorage.removeItem(key);}catch{}
       }catch(error){
         result.style.color="#ff726c";
-        result.textContent=(error.message||"Nicht bestätigt.")+" Vor erneutem Versuch Xiaomi Home prüfen.";
+        result.textContent=error.message||"Nicht bestätigt. Nicht erneut senden. Xiaomi Home prüfen.";
       }finally{
         sending=false;
         controls.forEach(c=>c.inert=false);

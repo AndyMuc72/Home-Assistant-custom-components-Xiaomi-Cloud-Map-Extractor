@@ -74,8 +74,8 @@ def draw_limits(image, data):
             else:
                 pen.polygon(path, fill=color+"45")
             path.append(path[0])
-        width = max(1, image.width//320) if mode == "vacuum" else max(2, image.width//200)
-        pen.line(path, fill=color, width=width)
+        stroke = max(1, image.width//320) if mode == "vacuum" else max(2, image.width//200)
+        pen.line(path, fill=color, width=stroke)
     image.paste(layer.convert("RGB"), (0,0), layer.getchannel("A"))
 
 

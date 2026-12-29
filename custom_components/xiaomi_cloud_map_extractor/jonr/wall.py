@@ -2,9 +2,10 @@
 import json
 import math
 import re
+from collections import Counter
 
 
-def wall_request(data, map_id, frame, baseline, points):
+def wall_request(data, map_id, frame, baseline, points, action="add", wall_id=None):
     p = data.additional_parameters
     report = data._jonr_limit_report
     if (not re.fullmatch(r"[1-9][0-9]{0,8}", map_id) or map_id != p.get("jonr_map_id")
@@ -15,10 +16,26 @@ def wall_request(data, map_id, frame, baseline, points):
     areas = report["areas"]
     ids = [a["id"] for a in areas if a["field"] == 4]
     aid = next((i for i in range(1, 26) if i not in ids), None)
-    if not aid or len(ids) != len(set(ids)) or any(
+    if (action == "add" and not aid) or len(ids) != len(set(ids)) or any(
             a["type"] not in (1, 2) or (a["type"] == 1 and len(a["points"]) != 2)
             for a in areas):
         raise ValueError("Sperrdaten nicht eindeutig oder keine freie ID.")
+    identity = {"aid": aid}
+    if action != "add":
+        old = next((a for a in areas if a["kind"] == "wall" and a["id"] == wall_id), None)
+        if not old or action not in ("mod", "del") or type(wall_id) is not int:
+            raise ValueError("Keine eindeutige virtuelle Wand gefunden.")
+        if action == "del" and points != old["points"][0] + old["points"][1]:
+            raise ValueError("Löschziel stimmt nicht mit Original überein.")
+        identity = {"id": wall_id}
+    if action != "del":
+        validate_position(p, areas, points)
+    item = dict(type=1, mapId=int(map_id), action=action, isActive=action!="del", **identity,
+                mode=1, point=",".join(map(str,points)))
+    return json.dumps(dict(index=0,total=1,virtuaList=[item]),separators=(",",":"))
+
+
+def validate_position(p, areas, points):
     x,y,r,b = points
     left,top,right,bottom = p["jonr_bounds"]
     length = math.hypot(r-x,b-y)
@@ -35,18 +52,20 @@ def wall_request(data, map_id, frame, baseline, points):
         raise ValueError("Mindestens 1 m Abstand zur Station einhalten.")
     if any(a["kind"] == "wall" and sorted(a["points"]) == sorted([[x,y],[r,b]]) for a in areas):
         raise ValueError("Diese Wand existiert bereits.")
-    item = dict(type=1, mapId=int(map_id), action="add", isActive=True, aid=aid,
-                mode=1, point=",".join(map(str,points)))
-    return json.dumps(dict(index=0,total=1,virtuaList=[item]),separators=(",",":"))
 
 
-def confirmed(before, after, points):
+def confirmed(before, after, points, action="add", wall_id=None):
     if any(after["fields"][k]["status"] not in ("ok","empty") for k in ("4","5")):
         return False
-    remaining = list(after["areas"])
-    for area in before["areas"]:
-        if area not in remaining:
-            return False
-        remaining.remove(area)
-    return (len(remaining)==1 and remaining[0]["kind"]=="wall"
-            and sorted(remaining[0]["points"])==sorted([points[:2],points[2:]]))
+    # Firmware may renumber walls after deletion or reverse their endpoints.
+    def geometry(area):
+        coords = tuple(map(tuple, area["points"]))
+        if area["kind"] == "wall":
+            return ("wall", tuple(sorted(coords)))
+        return (area["kind"], area["id"], coords)
+
+    expected = Counter(geometry(a) for a in before["areas"]
+                       if not (action != "add" and a["kind"] == "wall" and a["id"] == wall_id))
+    if action != "del":
+        expected[("wall", tuple(sorted((tuple(points[:2]), tuple(points[2:])))))] += 1
+    return expected == Counter(geometry(a) for a in after["areas"])
