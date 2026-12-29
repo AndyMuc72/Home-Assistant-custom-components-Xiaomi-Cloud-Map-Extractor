@@ -106,6 +106,12 @@ Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf fr
 
 Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orange. Die Anzeige dient nur der Orientierung. Sperren in Xiaomi Home erstellen und prüfen. Auch Räume teilen und vereinigen bleibt in Xiaomi Home.
 
+### Sperrzonen-Editor (Beta)
+
+**Nur Vorschau, keine Wirkung am Roboter.** Unter Zahnrad → Karten → Sperrzonen · Vorschau einen Bereich antippen oder aus der Liste auswählen. Ziehe die Fläche oder Linie zum Verschieben und die weißen Punkte zum Ändern der Größe oder Richtung. Die Maße beruhen auf einem Raster von 5 cm. „+ Hinzufügen“ legt den gewählten Typ in der Kartenmitte an.
+
+„Lokal speichern“ speichert Entwurf und Ausgangsdaten im aktuellen Browser. Bei geänderten Sperren wird das neue Original statt des alten Entwurfs geöffnet. „Verwerfen“ entfernt den lokalen Entwurf. Keine Übertragung an Xiaomi Home: Verbindliche Sperren dort einrichten und prüfen. Das zusätzliche Bild „JONR Editor“ enthält absichtlich keine Sperren und ist nicht die Live-Karte.
+
 **Sperrzonen-Diagnose (Beta):** Unter Entwicklerwerkzeuge → Template zeigt `{{ state_attr('image.jonr_p20_pro_live_map', 'jonr_limits') | to_json(pretty_print=True) }}` die erkannten Bereiche mit IDs und Rasterkoordinaten. Feld 4 enthält Wände und Sperrzonen, Feld 5 Wischverbote. `raw` zeigt die dekodierten Zahlenfolgen. Die Werte beschreiben die gelesene Karte, keinen Schreibbefehl.
 
 ### Kartenverwaltung (Beta)
