@@ -1,5 +1,7 @@
 """JONR room and session metrics. Times are measured in seconds unless noted."""
 
+from math import ceil
+
 ACTIVITY = {
     "cleaning": "Reinigung", "returning": "Rückfahrt", "docked": "Angedockt",
     "idle": "Bereit", "paused": "Pausiert", "error": "Fehler",
@@ -29,6 +31,24 @@ class Telemetry:
         self.names = {str(k): v for k, v in names.items()}
         self.target = target
         self.visit = None
+        self._drying = None
+        self._dry_start = None
+
+    def _dry_minutes(self, status, now):
+        # A first sample during drying does not establish a start time.
+        if status.station_status_raw:
+            drying = status.station_status_raw in ("HotDry", "WindDry")
+            if not drying:
+                self._dry_start = None
+            elif self._drying is False:
+                self._dry_start = now
+            self._drying = drying
+        duration = getattr(status, "drying_time_raw", None)
+        if self._dry_start is not None and duration in (120, 180, 240):
+            remaining = ceil(duration - (now - self._dry_start) / 60)
+            if remaining > 0:
+                return remaining
+        return None
 
     def update(self, status, info, now):
         active = status.activity == "cleaning"
@@ -48,6 +68,7 @@ class Telemetry:
             progress = min(100, max(0, round(100 * status.clean_area / self.target)))
         return {
             "current_room_id": room,
+            "drying_minutes_estimated": self._dry_minutes(status, now),
             "current_room_name": name,
             "current_room_duration": seconds,
             "room_label": f"Raum {room}" if room is not None else "Raum: –",

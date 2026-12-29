@@ -141,7 +141,12 @@ class JonrRoomCard extends HTMLElement {
         #tools button,#cycles button{display:grid;place-items:center}
         #tools ha-icon,#cycles ha-icon{--mdc-icon-size:21px}
         #tools .level ha-icon{grid-area:1/1;pointer-events:none}
-        #tools .level ha-icon:first-child{opacity:.34}
+        #tools .level ha-icon:first-child{opacity:.32}
+        #tools #waterBtn ha-icon:first-child{opacity:1}
+        #tools #fanBtn.turbo{position:relative;color:#c74449}
+        #tools #fanBtn.turbo[aria-pressed=true]{color:#ffbaba}
+        #tools #fanBtn.turbo::after{content:"";position:absolute;width:24px;height:26px;
+          border:1.5px solid currentColor;border-block-color:transparent;border-radius:50%;pointer-events:none}
         #tools .level ha-icon:last-child{clip-path:inset(var(--empty,0%) 0 0)}
         #choices label{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
         #choices #confirmStart{background:#007762;color:white;text-align:center}
@@ -1612,8 +1617,9 @@ class JonrRoomCard extends HTMLElement {
     this.$("water").value=["low","mid","high"][a.water_level_raw] || "";
     for(const key of ["fan","water"]){
       const btn=this.$(key+"Btn"),select=this.$(key);
-      const index=select.selectedIndex;
-      btn.style.setProperty("--empty",index<0?"100%":(80*(1-(index+1)/select.length))+"%");
+      const empty=({quiet:100,standard:50,strong:0,turbo:0,low:100,mid:50,high:0})[select.value];
+      btn.style.setProperty("--empty",(empty??100)+"%");
+      btn.classList.toggle("turbo",key==="fan" && select.value==="turbo");
       btn.title=select.getAttribute("aria-label")+": "+(this._levelName(select.value)||"Unbekannt");
       btn.setAttribute("aria-label",btn.title);
     }
@@ -1627,8 +1633,11 @@ class JonrRoomCard extends HTMLElement {
       this.frame = url+map.state;
       img.src = (url.startsWith("/") ? hass.hassUrl(url) : url)+(url.includes("?")?"&":"?")+"v=1.0-"+encodeURIComponent(map.state);
     }
+    const drying=a.drying_minutes_estimated>0
+      ? "Mopps werden getrocknet (ca. "+a.drying_minutes_estimated+" min)"
+      : "Mopps werden getrocknet";
     const station=Number(a.raw_status)===18 ? ({
-      HotDry:"Mopps werden getrocknet", WindDry:"Mopps werden getrocknet",
+      HotDry:drying, WindDry:drying,
       WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
     }[a.station_status_raw] || "Station ist beschäftigt") : null;
     this.$("status").textContent = (b.map_stale?"Karte veraltet · ":"")+
