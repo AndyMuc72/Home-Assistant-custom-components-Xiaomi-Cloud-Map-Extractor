@@ -141,6 +141,18 @@ class JonrRoomCard extends HTMLElement {
           min-height:0;font-size:12px;font-weight:600;box-shadow:0 1px 3px #0005}
         #roomEditor input[type=text]{min-width:0;width:58%;box-sizing:border-box;background:transparent;
           color:inherit;border:1px solid var(--divider-color);border-radius:5px;padding:7px}
+        #limitEditor{width:min(94vw,540px);max-width:96vw;max-height:94dvh;box-sizing:border-box;
+          background:var(--ha-card-background,var(--card-background-color,#202124));color:var(--primary-text-color,#fff);
+          border:1px solid var(--divider-color,#555);border-radius:8px;padding:10px;overflow:auto}
+        #limitEditor::backdrop{background:#0009}
+        #limitEditor .bar{display:flex;align-items:center;gap:5px;margin:6px 0;flex-wrap:wrap}
+        #limitEditor button{font-size:13px;padding:6px}
+        #limitEditor select{font-size:14px;flex:1}
+        #limitEditor canvas{display:block;width:100%;height:auto;max-height:52dvh;touch-action:none;margin:auto;cursor:crosshair}
+        #limitEditor output{color:#ffbf59;font-size:13px}
+        #limitEditor #saveDraft{background:#007762;color:white;margin-left:auto}
+        #limitEditor .bar strong{flex:1}
+        #openLimits{width:100%;margin-top:6px}
         #roomEditor label select{flex-basis:58%}
         #roomEditor .line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:5px 0}
         #roomEditor .swatch{padding:0;min-height:26px;width:26px;border-radius:50%;border:1px solid #888}
@@ -263,7 +275,23 @@ class JonrRoomCard extends HTMLElement {
         </div>
         <div id="msg" role="status"></div>
         <div id="alerts" aria-live="polite"><span id="health"></span><span id="maintenance"></span></div>
-      </ha-card>`;
+      </ha-card>
+      <dialog id="limitEditor" aria-label="Sperrzonen">
+        <div class="bar"><strong>Sperrzonen · Entwurf</strong>
+          <button id="limitClose" title="Schließen" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
+        <output id="limitNotice">Nur Vorschau · Keine Wirkung am Roboter</output>
+        <div class="bar"><select id="limitPick" aria-label="Bereich"></select><b id="limitSize"></b></div>
+        <canvas id="limitCanvas"></canvas>
+        <div class="bar"><select id="limitKind" aria-label="Neue Sperre">
+          <option value="wall">Virtuelle Wand</option><option value="no_go">No-Go-Zone</option>
+          <option value="no_mop">Nicht-Wisch-Zone</option></select>
+          <button id="limitAdd">+ Hinzufügen</button></div>
+        <div class="bar">
+          <button id="limitUndo" aria-label="Rückgängig" title="Rückgängig"><ha-icon icon="mdi:undo"></ha-icon></button>
+          <button id="limitDelete" aria-label="Löschen" title="Löschen"><ha-icon icon="mdi:delete-outline"></ha-icon></button>
+          <button id="limitDiscard">Verwerfen</button><button id="saveDraft">Lokal speichern</button>
+        </div>
+      </dialog>`;
     const icon=(parent,id,title,symbol,action)=>{
       const btn=document.createElement("button");
       btn.id=id; btn.title=title; btn.setAttribute("aria-label",title);
@@ -634,6 +662,8 @@ class JonrRoomCard extends HTMLElement {
       this.$("editCategory").add(new Option(name||"Keine",name));
       this.$("editIcon").add(new Option(name||"Kein Symbol",name?icon:""));
     }
+    panel.insertAdjacentHTML("beforeend",'<button id="openLimits">Sperrzonen · Vorschau</button>');
+    this.$("openLimits").onclick=()=>this._limitEditor();
     this.$("editRoom").onchange=e=>this._editRoom(e.target.value);
     this.$("editCategory").onchange=e=>{
       this.$("editIcon").value=e.target.value?categories[e.target.value]:"";
@@ -652,6 +682,160 @@ class JonrRoomCard extends HTMLElement {
     this.$("roomSave").onclick=()=>this._saveRoom(false);
     this.$("roomReset").onclick=()=>this._saveRoom(true);
     try{this.unit=localStorage.getItem("jonr-unit:"+this.cfg.entity);}catch{}
+  }
+  _limitEditor(){
+    const el=id=>this.$(id),dialog=el("limitEditor"),canvas=el("limitCanvas");
+    const a=this.map?.attributes,report=a?.jonr_limits,frame=this.geometry;
+    const source=Object.values(this.h.states).find(s=>s.attributes?.jonr_editor_for===this.cfg.image &&
+      s.attributes.editor_map_id===this.mapId);
+    const url=source?.attributes.entity_picture || (source?.attributes.access_token &&
+      "/api/image_proxy/"+source.entity_id+"?token="+encodeURIComponent(source.attributes.access_token));
+    if(!frame||!report||!url||a.map_stale||!this.mapId ||
+        !["4","5"].every(k=>["ok","empty"].includes(report.fields[k]?.status))){
+      window.alert("Keine vollständigen aktuellen Sperrzonendaten oder kein Editorbild verfügbar.");return;
+    }
+    const [left,top,w,h,angle]=frame,rot=angle/90;
+    const original=JSON.stringify(report.areas);
+    const key="jonr.limits:"+this.cfg.entity+":"+this.mapId;
+    const names={wall:"Wand",no_go:"No-Go-Zone",no_mop:"Nicht-Wisch-Zone"};
+    const rect=([x,y],[r,b])=>[[x,y],[r,y],[r,b],[x,b]];
+    const initial=()=>JSON.parse(original).map(z=>z.kind!=="wall"&&z.points.length===2?
+      {...z,points:rect(...z.points)}:z);
+    const undo=[],pick=el("limitPick"),ctx=canvas.getContext("2d");
+    let zones=initial(),index=0,drag=null,dirty=false;
+    const notice=t=>el("limitNotice").textContent=t+" · Keine Wirkung am Roboter";
+    notice("Nur Vorschau");
+    try{
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(saved?.original===original && Array.isArray(saved.zones) && saved.zones.every(z=>
+        Object.hasOwn(names,z.kind)&&z.points.length===(z.kind==="wall"?2:4)&&
+        z.points.every(p=>p.length===2&&p.every(Number.isFinite)))){
+        zones=saved.zones;notice("Lokaler Entwurf");
+      }else if(saved)notice("Karte geändert · Original geladen");
+    }catch{}
+    const img=new Image();
+    const screen=([x,y])=>{
+      const u=(x-left+.5)/w,v=(y-top+.5)/h;
+      const [a,b]=[[u,v],[v,1-u],[1-u,1-v],[1-v,u]][rot];
+      return [a*canvas.width,b*canvas.height];
+    };
+    const position=e=>{
+      const r=canvas.getBoundingClientRect();
+      return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];
+    };
+    const grid=([x,y])=>{
+      const a=x/canvas.width,b=y/canvas.height;
+      const [u,v]=[[a,b],[1-b,a],[1-a,1-b],[b,1-a]][rot];
+      return [left+Math.floor(u*w),top+Math.floor(v*h)];
+    };
+    const line=z=>{
+      const p=new Path2D();
+      z.points.map(screen).forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));
+      if(z.kind!=="wall")p.closePath();
+      return p;
+    };
+    const scale=()=>canvas.width/Math.max(1,canvas.clientWidth);
+    const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    const metres=n=>(n*.05).toLocaleString("de-DE",{maximumFractionDigits:2});
+    const draw=()=>{
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const k=scale(),selected=zones[index];
+      for(const z of [...zones.filter(z=>z!==selected),selected]){
+        if(!z)continue;
+        const path=line(z),color=z.kind==="no_mop"?"#ffa521":"#fa323d";
+        ctx.strokeStyle=color;ctx.fillStyle=color+"50";ctx.lineWidth=(z===selected?3:2)*k;
+        ctx.setLineDash([6*k,3*k]);ctx.fill(path);ctx.stroke(path);ctx.setLineDash([]);
+        if(z===selected)for(const [x,y] of z.points.map(screen)){
+          ctx.beginPath();ctx.arc(x,y,5*k,0,2*Math.PI);ctx.fillStyle="white";ctx.fill();ctx.stroke();
+        }
+      }
+      const p=selected?.points;
+      el("limitSize").textContent=p?metres(dist(p[0],p[1]))+(p.length===4?" × "+metres(dist(p[1],p[2])):"")+" m":"";
+      el("limitUndo").disabled=!undo.length;
+      el("limitDelete").disabled=!selected;
+    };
+    const refresh=()=>{
+      index=Math.max(0,Math.min(index,zones.length-1));
+      pick.replaceChildren(...zones.map((z,i)=>new Option(names[z.kind]+" "+(z.id??"neu "+(i+1)),i)));
+      pick.selectedIndex=zones.length?index:-1;
+      draw();
+    };
+    const remember=()=>{
+      undo.push([structuredClone(zones),index]);if(undo.length>50)undo.shift();
+      dirty=true;notice("Ungespeichert");
+    };
+    pick.onchange=()=>{index=pick.selectedIndex;draw();};
+    el("limitAdd").onclick=()=>{
+      remember();
+      const kind=el("limitKind").value,x=left+Math.floor(w/2),y=top+Math.floor(h/2);
+      zones.push({kind,points:kind==="wall"?[[x-15,y],[x+15,y]]:rect([x-15,y-10],[x+15,y+10])});
+      index=zones.length-1;refresh();
+    };
+    el("limitDelete").onclick=()=>{remember();zones.splice(index,1);refresh();};
+    el("limitUndo").onclick=()=>{[zones,index]=undo.pop();dirty=true;notice("Ungespeichert");refresh();};
+    el("limitDiscard").onclick=()=>{
+      if(!window.confirm("Lokalen Entwurf löschen und Originaldaten anzeigen?"))return;
+      try{localStorage.removeItem(key);}catch{notice("Löschen fehlgeschlagen");return;}
+      zones=initial();undo.length=0;dirty=false;notice("Original");refresh();
+    };
+    el("saveDraft").onclick=()=>{
+      if(this.map?.attributes?.map_stale||this.mapId!==a.jonr_map_id||
+        JSON.stringify(this.map?.attributes?.jonr_limits?.areas)!==original){
+        notice("Live-Karte geändert · Bitte neu öffnen");return;
+      }
+      try{
+        localStorage.setItem(key,JSON.stringify({original,fields:report.fields,zones}));
+        dirty=false;notice("Im Browser gespeichert");
+      }catch{notice("Speichern fehlgeschlagen");}
+    };
+    canvas.onpointerdown=e=>{
+      if(drag||e.button!==0||!e.isPrimary)return;
+      const pos=position(e),k=scale();
+      let handle=-1;
+      const hit=[index,...zones.map((_,i)=>i)].find(i=>{
+        const z=zones[i];if(!z)return false;
+        const ds=z.points.map(p=>dist(screen(p),pos)),d=Math.min(...ds);
+        handle=d<=12*k?ds.indexOf(d):-1;
+        ctx.lineWidth=16*k;
+        return handle>=0||ctx.isPointInPath(line(z),...pos)||ctx.isPointInStroke(line(z),...pos);
+      });
+      if(hit===undefined)return;
+      if(hit!==index)handle=-1;
+      index=hit;refresh();
+      drag={id:e.pointerId,handle,start:grid(pos),points:zones[index].points};
+      canvas.setPointerCapture(e.pointerId);
+    };
+    canvas.onpointermove=e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      const [x,y]=grid(position(e)),{points,start,handle}=drag;
+      const dx=x-start[0],dy=y-start[1];
+      if(!drag.moved&&!dx&&!dy)return;
+      const moved=points.map(([u,v],i)=>{
+        if(handle<0)return [u+dx,v+dy];
+        if(points.length===2)return i===handle?[u+dx,v+dy]:[u,v];
+        const [cx,cy]=points[handle];
+        return [u===cx?u+dx:u,v===cy?v+dy:v];
+      });
+      if(moved.some(([u,v],i)=>u<Math.min(left,points[i][0])||v<Math.min(top,points[i][1])||
+        u>Math.max(left+w-1,points[i][0])||v>Math.max(top+h-1,points[i][1]))||
+        moved.some((p,i)=>!dist(p,moved[(i+1)%moved.length])))return;
+      if(!drag.moved){remember();drag.moved=true;}
+      zones[index].points=moved;draw();
+    };
+    canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
+      if(drag?.id===e.pointerId)drag=null;
+    };
+    const close=()=>{if(!dirty||window.confirm("Ungespeicherte Änderungen verwerfen?"))dialog.close();};
+    el("limitClose").onclick=close;
+    dialog.oncancel=e=>{e.preventDefault();close();};
+    img.onload=()=>{
+      if(!this.isConnected||dialog.open||this.menu!=="prefs"||this.map?.attributes?.jonr_map_id!==a.jonr_map_id)return;
+      canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+      canvas.style.width="min(100%,"+52*canvas.width/canvas.height+"dvh)";
+      this._closePopup();dialog.showModal();refresh();
+    };
+    img.onerror=()=>window.alert("Editorbild konnte nicht geladen werden.");
+    img.src=(url.startsWith("/")?this.h.hassUrl(url):url)+(url.includes("?")?"&":"?")+"v="+encodeURIComponent(source.state);
   }
   _editRoom(id,style){
     const select=this.$("editRoom");

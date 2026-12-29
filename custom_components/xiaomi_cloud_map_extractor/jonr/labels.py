@@ -74,7 +74,6 @@ def annotate(data, options, names, cleaning, docked=False):
         # Blend on the display copy only, preserving traces and protected icons.
         alpha = mask.convert("L").point(lambda p: 165 if p == rid else 0)
         image.paste(color, (0, 0, *image.size), alpha.resize(image.size, Image.Resampling.NEAREST))
-    draw_limits(image, data)
     pen = ImageDraw.Draw(image)
     fallback = getattr(data, "_jonr_positions", {})
     dock = fallback.get("_dock_anchor") or getattr(data, "_dock_anchor", None)
@@ -122,6 +121,12 @@ def annotate(data, options, names, cleaning, docked=False):
     clean = BytesIO()
     image.save(clean, format="PNG")
     data._jonr_clean_png = clean.getvalue()
+    # The interactive card draws restrictions separately from the editable base.
+    if getattr(data, "_jonr_limits", None):
+        draw_limits(image, data)
+        output = BytesIO()
+        image.save(output, format="PNG")
+        data._jonr_restricted_png = output.getvalue()
     if options.get("enabled", True) and not options.get("interactive"):
         boxes = rectangles(mask)
         sx, sy = image.width / mask.width, image.height / mask.height
@@ -153,7 +158,7 @@ def annotate(data, options, names, cleaning, docked=False):
                     continue
                 break
     else:
-        return data._jonr_clean_png
+        return getattr(data, "_jonr_restricted_png", data._jonr_clean_png)
     output = BytesIO()
     image.save(output, format="PNG")
     return output.getvalue()

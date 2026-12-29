@@ -23,7 +23,11 @@ async def async_setup_entry(
         async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator = config_entry.runtime_data.coordinator
-    async_add_entities([XiaomiCloudMapExtractorImageEntity(hass, coordinator, config_entry)])
+    live = XiaomiCloudMapExtractorImageEntity(hass, coordinator, config_entry)
+    entities = [live]
+    if hasattr(getattr(coordinator.data, "map_data", None), "_jonr_limit_report"):
+        entities.append(JonrEditorImage(hass, coordinator, config_entry, live))
+    async_add_entities(entities)
 
 
 class XiaomiCloudMapExtractorImageEntity(XiaomiCloudMapExtractorEntity, ImageEntity):
@@ -60,7 +64,8 @@ class XiaomiCloudMapExtractorImageEntity(XiaomiCloudMapExtractorEntity, ImageEnt
         if data is None:
             return None
         # Interactive labels belong to the card, not the underlying PNG.
-        return getattr(data.map_data, "_jonr_clean_png", data.map_image)
+        return getattr(data.map_data, "_jonr_restricted_png",
+                       getattr(data.map_data, "_jonr_clean_png", data.map_image))
 
     @property
     def image_last_updated(self: Self) -> datetime | None:
@@ -95,3 +100,26 @@ class XiaomiCloudMapExtractorImageEntity(XiaomiCloudMapExtractorEntity, ImageEnt
                 attrs["jonr_map_id"] = map_data.additional_parameters.get("jonr_map_id")
                 attrs["jonr_room"] = map_data.additional_parameters.get("jonr_room")
         return attrs
+
+
+class JonrEditorImage(XiaomiCloudMapExtractorImageEntity):
+    """Unmarked background, separate from the live map with restrictions."""
+
+    def __init__(self, hass, coordinator, entry, live):
+        super().__init__(hass, coordinator, entry)
+        self._live = live
+        self._attr_unique_id += "_editor"
+        self._attr_name = "JONR Editor"
+        self.entity_description = ImageEntityDescription(key="jonr_editor")
+
+    async def _refresh_styles(self):
+        self.async_write_ha_state()
+
+    @property
+    def extra_state_attributes(self):
+        data = self._map_data()
+        return {"jonr_editor_for": self._live.entity_id,
+                "editor_map_id": data.additional_parameters.get("jonr_map_id") if data else None}
+
+    def image(self):
+        return getattr(self._map_data(), "_jonr_clean_png", None)
