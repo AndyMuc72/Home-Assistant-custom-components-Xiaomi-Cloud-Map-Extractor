@@ -61,6 +61,8 @@ Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ec
 
 Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den aktiven Tab klappt nur den Inhalt ein. Die Tab-Leiste bleibt sichtbar.
 
+Im Sperrzonen-Editor kannst du pro Übertragung eine Wand oder Zone ändern. Solange eine Änderung offen ist, bleibt „Hinzufügen“ deaktiviert. Sende die Änderung an den Roboter oder mache sie rückgängig, bevor du ein weiteres Objekt hinzufügst. Das Speichern eines Entwurfs allein ändert nichts am Roboter.
+
 Beim Trocknen zeigt die Kopfzeile die geschätzte Restzeit in Minuten, wenn Home Assistant den Start erkannt hat und die eingestellte Trockenzeit kennt. Nach einem Neustart während der Trocknung entfällt die Schätzung für diesen Durchgang.
 
 Tropfen und Ventilator sind je nach Stufe leer, halb oder ganz gefüllt. Bei Turbo ist der Ventilator rötlich und hat seitliche Bögen.
