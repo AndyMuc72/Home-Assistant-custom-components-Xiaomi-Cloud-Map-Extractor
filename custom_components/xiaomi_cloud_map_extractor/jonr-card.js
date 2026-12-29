@@ -146,6 +146,9 @@ class JonrRoomCard extends HTMLElement {
         #tools .level ha-icon:first-child{opacity:.32}
         #tools #waterBtn ha-icon:first-child{opacity:1}
         #tools #fanBtn.turbo{position:relative;color:#c74449}
+        #tools #fanBtn.quiet{position:relative}
+        #tools #fanBtn.quiet::after{content:"Zzz";position:absolute;top:3px;right:2px;
+          font:bold 10px/1 Arial,sans-serif;transform:rotate(-12deg);pointer-events:none}
         #tools #fanBtn.turbo[aria-pressed=true]{color:#ffbaba}
         #tools #fanBtn.turbo::after{content:"";position:absolute;width:24px;height:26px;
           border:1.5px solid currentColor;border-block-color:transparent;border-radius:50%;pointer-events:none}
@@ -352,7 +355,9 @@ class JonrRoomCard extends HTMLElement {
         <div id="alerts" aria-live="polite"><span id="health"></span><span id="maintenance"></span></div>
       </ha-card>
       <dialog id="limitEditor" aria-label="Sperrzonen">
-        <div class="bar"><strong>Sperrzonen</strong>
+        <div class="bar"><strong>Sperrzonen
+          <small style="display:block;color:var(--error-color,#ff5252);font-weight:normal">Nur eine Änderung pro Übertragung</small>
+        </strong>
           <button id="limitClose" title="Schließen (Esc)" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
         <details id="limitHelp"><summary title="Farben, Griffe und Tastenkürzel anzeigen">Legende &amp; Tastenkürzel</summary>
           <section>
@@ -883,7 +888,17 @@ class JonrRoomCard extends HTMLElement {
     help.open=false;
     const hideHelp=()=>{help.open=false;help.querySelector("summary").focus({preventScroll:true});};
     el("helpClose").onclick=hideHelp;
-    dialog.onpointerdown=e=>{if(help.open&&!help.contains(e.target))help.open=false;};
+    const onBackdrop=e=>{
+      if(e.target!==dialog)return false;
+      const r=dialog.getBoundingClientRect();
+      return e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom;
+    };
+    let backdropPress=false;
+    dialog.onpointerdown=e=>{
+      backdropPress=e.isPrimary && e.button===0 && onBackdrop(e);
+      if(help.open&&!help.contains(e.target))help.open=false;
+    };
+    dialog.onpointercancel=()=>{backdropPress=false;};
     for(const [id,title] of Object.entries({
       limitCanvas:"Pfeile: 5 cm verschieben · Umschalt + Pfeil: 50 cm · Mausrad: Zoom",
       limitKind:"W: Wand · N: No-Go-Zone · M: Nicht-Wisch-Zone",
@@ -989,8 +1004,8 @@ class JonrRoomCard extends HTMLElement {
       if(dialog.open){
         result.textContent=edits?.length===0?"":
           !edit?"Nur eine Änderung möglich. Weitere Änderungen rückgängig machen.":
-          edit.action==="del"?"Nur eine Änderung pro Übertragung. Löschen hebt die Sperre auf.":
-          "Nur eine Wand oder Zone pro Übertragung. 0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
+          edit.action==="del"?"Löschen hebt die Sperre auf.":
+          "0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
       }
       for(const id of ["limitH","limitV"])el(id).disabled=!selected;
       const pts=p?.map(screen)||[];
@@ -1248,6 +1263,11 @@ class JonrRoomCard extends HTMLElement {
       }
     };
     el("limitClose").onclick=close;
+    dialog.onclick=e=>{
+      const dismiss=backdropPress && onBackdrop(e);
+      backdropPress=false;
+      if(dismiss)close();
+    };
     dialog.oncancel=e=>{e.preventDefault();close();};
     img.onload=()=>{
       if(!this.isConnected||dialog.open||this.menu!=="prefs"||this.map?.attributes?.jonr_map_id!==a.jonr_map_id)return;
@@ -1429,6 +1449,24 @@ class JonrRoomCard extends HTMLElement {
       }
     }
   }
+  _guardPanMenu(event){
+    event.preventDefault();
+    this.panGuard?.abort();
+    const guard=this.panGuard=new AbortController();
+    const options={capture:true,signal:guard.signal};
+    const clear=()=>guard.abort();
+    // Windows can target the element under the cursor after pointer capture ends.
+    window.addEventListener("contextmenu",e=>{
+      if(e.button!==2)return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },options);
+    window.addEventListener("pointerup",e=>{
+      if(e.pointerId===event.pointerId)setTimeout(clear,350);
+    },options);
+    for(const name of ["pointerdown","pointercancel","blur"])
+      window.addEventListener(name,clear,options);
+  }
   _navigation(icon){
     const map=this.$("map"), view=this.$("view"), touches=new Map();
     this.zoom=1;
@@ -1477,7 +1515,7 @@ class JonrRoomCard extends HTMLElement {
     map.addEventListener("pointerdown",e=>{
       if(e.button===2 && e.target.closest?.("#pins button"))return;
       if(e.button===2 && pan && e.pointerType==="mouse"){
-        e.preventDefault();right=e;map.setPointerCapture(e.pointerId);return;
+        this._guardPanMenu(e);right=e;map.setPointerCapture(e.pointerId);return;
       }
       if(e.pointerType!=="touch"){ignore=false;return;}
       if(!touches.size)ignore=false;
@@ -1817,6 +1855,7 @@ class JonrRoomCard extends HTMLElement {
     const empty=({quiet:100,standard:50,strong:0,turbo:0,low:100,mid:50,high:0})[select.value];
     btn.style.setProperty("--empty",(empty??100)+"%");
     btn.classList.toggle("turbo",key==="fan" && select.value==="turbo");
+    btn.classList.toggle("quiet",key==="fan" && select.value==="quiet");
     btn.title=select.getAttribute("aria-label")+": "+(this._levelName(select.value)||"Unbekannt")+
       (this.pendingLevels[key]?" (Bestätigung ausstehend)":"");
     btn.setAttribute("aria-label",btn.title);
