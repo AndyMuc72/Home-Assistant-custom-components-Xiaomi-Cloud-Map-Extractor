@@ -1,4 +1,39 @@
 class JonrRoomCard extends HTMLElement {
+  // Xiaomi Home, firmware newer than 4.3.9_0632. Preview only.
+  static limitPackets(mapId, original, draft) {
+    const changes=[];
+    for(const mode of [1,2]){
+      const belongs=z=>(z.kind==="no_mop"?2:1)===mode;
+      const before=original.filter(belongs), after=draft.filter(belongs);
+      const used=new Set(before.map(z=>z.id));
+      const pending=new Map(before.map(z=>[z.id,z]));
+      if(pending.size!==before.length)throw Error("Doppelte Sperrzonen-ID");
+      const emit=(z,action,identity)=>{
+        if(!z.points.flat().every(Number.isInteger))throw Error("Ungültige Koordinaten");
+        changes.push({...identity,type:z.kind==="wall"?1:2,mapId,action,
+          isActive:action==="add",mode,point:z.points.flat().join(",")});
+      };
+      for(const z of after){
+        if(z.id==null){
+          let aid=1;
+          while(used.has(aid))aid++;
+          if(aid>25)throw Error("Keine freie Sperrzonen-ID");
+          used.add(aid);
+          emit(z,"add",{aid});
+        }else{
+          const old=pending.get(z.id);
+          if(old?.kind!==z.kind)throw Error("Ungültige Sperrzonen-ID");
+          pending.delete(z.id);
+          if(JSON.stringify(old.points)!==JSON.stringify(z.points))emit(z,"mod",{id:z.id});
+        }
+      }
+      for(const z of pending.values())emit(z,"del",{id:z.id});
+    }
+    const total=Math.ceil(changes.length/5);
+    return Array.from({length:total},(_,index)=>({
+      index,total,virtuaList:changes.slice(index*5,index*5+5)
+    }));
+  }
   static getStubConfig(hass) {
     const ids = Object.keys(hass?.states || {});
     const find = (domain, attr, fallback) => ids.find(id =>
@@ -149,6 +184,10 @@ class JonrRoomCard extends HTMLElement {
         #limitEditor button{font-size:13px;padding:6px}
         #limitEditor select{font-size:14px;flex:1}
         #limitEditor canvas{display:block;width:100%;height:auto;max-height:52dvh;touch-action:none;margin:auto;cursor:crosshair}
+        #limitEditor .grip{position:absolute;transform:translate(-50%,-50%);border-radius:50%;
+          background:white;color:#bd2333;width:30px;height:30px;padding:0;touch-action:none;
+          box-shadow:0 1px 4px #0006;--mdc-icon-size:20px}
+        #limitEditor .grip[hidden]{display:none}
         #limitEditor output{color:#ffbf59;font-size:13px}
         #limitEditor #saveDraft{background:#007762;color:white;margin-left:auto}
         #limitEditor .bar strong{flex:1}
@@ -281,11 +320,18 @@ class JonrRoomCard extends HTMLElement {
           <button id="limitClose" title="Schließen" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
         <output id="limitNotice">Nur Vorschau · Keine Wirkung am Roboter</output>
         <div class="bar"><select id="limitPick" aria-label="Bereich"></select><b id="limitSize"></b></div>
-        <canvas id="limitCanvas" tabindex="0" aria-label="Sperrzonen bearbeiten"></canvas>
+        <div style="position:relative">
+          <canvas id="limitCanvas" tabindex="0" aria-label="Sperrzonen bearbeiten"></canvas>
+          <button hidden class="grip" id="limitRotate" title="90° im Uhrzeigersinn (R)" aria-label="Drehen"><ha-icon icon="mdi:rotate-right"></ha-icon></button>
+          <button hidden class="grip" id="limitX" title="Auswahl löschen" aria-label="Auswahl löschen"><ha-icon icon="mdi:close"></ha-icon></button>
+          <button hidden class="grip" id="limitResize" title="Größe ändern" aria-label="Größe ändern" style="cursor:nwse-resize"><ha-icon icon="mdi:arrow-top-left-bottom-right"></ha-icon></button>
+        </div>
         <div class="bar" id="limitZoom">
           <button id="limitFit" title="Gesamtansicht (0)" aria-label="Gesamtansicht"><ha-icon icon="mdi:image-filter-center-focus"></ha-icon></button>
           <button id="limitMinus" title="Verkleinern (-)" aria-label="Verkleinern"><ha-icon icon="mdi:magnify-minus"></ha-icon></button>
           <small id="limitFactor"></small>
+          <button id="limitH" title="Waagrecht (H)" aria-label="Waagrecht"><ha-icon icon="mdi:arrow-left-right"></ha-icon></button>
+          <button id="limitV" title="Senkrecht (V)" aria-label="Senkrecht"><ha-icon icon="mdi:arrow-up-down"></ha-icon></button>
           <button id="limitPlus" title="Vergrößern (+)" aria-label="Vergrößern"><ha-icon icon="mdi:magnify-plus"></ha-icon></button>
           <button id="limitLock" title="Verschieben sperren" aria-label="Verschieben sperren"><ha-icon icon="mdi:lock-open-outline"></ha-icon></button>
         </div>
@@ -297,7 +343,9 @@ class JonrRoomCard extends HTMLElement {
           <button id="limitUndo" aria-label="Rückgängig" title="Rückgängig"><ha-icon icon="mdi:undo"></ha-icon></button>
           <button id="limitDelete" aria-label="Löschen" title="Löschen"><ha-icon icon="mdi:delete-outline"></ha-icon></button>
           <button id="limitRedo" aria-label="Wiederholen" title="Wiederholen (Strg+Y)"><ha-icon icon="mdi:redo"></ha-icon></button>
-          <button id="limitDiscard">Original laden</button><button id="saveDraft">Lokal speichern</button>
+          <button id="limitDiscard">Original laden</button>
+          <button id="limitPreview" title="Paketvorschau ohne Übertragung" aria-label="Paketvorschau"><ha-icon icon="mdi:code-json"></ha-icon></button>
+          <button id="saveDraft">Lokal speichern</button>
         </div>
       </dialog>`;
     const icon=(parent,id,title,symbol,action)=>{
@@ -783,6 +831,18 @@ class JonrRoomCard extends HTMLElement {
       el("limitSize").textContent=p?metres(dist(p[0],p[1]))+(p.length===4?" × "+metres(dist(p[1],p[2])):"")+" m":"";
       el("limitUndo").disabled=!undo.length;
       el("limitDelete").disabled=!selected;
+      for(const id of ["limitH","limitV"])el(id).disabled=!selected;
+      const pts=p?.map(screen)||[];
+      const xs=pts.map(q=>q[0]/k),ys=pts.map(q=>q[1]*canvas.clientHeight/canvas.height);
+      const x=Math.min(...xs),y=Math.min(...ys),r=Math.max(...xs),b=Math.max(...ys);
+      const W=canvas.clientWidth,H=canvas.clientHeight;
+      const right=Math.min(W-16,Math.max(50,r+17)),upper=Math.max(16,Math.min(H-50,y-17));
+      for(const [id,u,v] of [["limitRotate",Math.max(16,Math.min(right-34,x-17)),upper],
+          ["limitX",right,upper],["limitResize",right,Math.min(H-16,Math.max(upper+34,b+17))]]){
+        const btn=el(id);
+        btn.hidden=!selected||x>W||y>H||r<0||b<0;
+        if(!btn.hidden){btn.style.left=u+"px";btn.style.top=v+"px";}
+      }
     };
     const refresh=()=>{
       index=Math.max(0,Math.min(index,zones.length-1));
@@ -804,6 +864,41 @@ class JonrRoomCard extends HTMLElement {
       index=zones.length-1;refresh();
     };
     el("limitDelete").onclick=()=>{remember();zones.splice(index,1);refresh();};
+    el("limitX").onclick=()=>el("limitDelete").click();
+    const orient=axis=>{
+      const z=zones[index];if(!z||drag)return;
+      const p=z.points,wall=p.length===2;
+      const [x,y]=p[0],[r,b]=p[wall?1:2];
+      let dx=r-x,dy=b-y;
+      if(axis){
+        const horizontal=(axis==="h")!==Boolean(rot%2);
+        if(wall){
+          const n=Math.round(dist(...p));
+          dx=horizontal?n:0;dy=horizontal?0:n;
+        }else if((Math.abs(dx)>=Math.abs(dy))!==horizontal)[dx,dy]=[dy,dx];
+        else return;
+      }else [dx,dy]=[-dy,dx];
+      if(!wall){dx=Math.abs(dx);dy=Math.abs(dy);}
+      // Keep the same grid anchor when odd and even spans swap axes.
+      const u=Math.floor((x+r)/2)-Math.floor(dx/2),v=Math.floor((y+b)/2)-Math.floor(dy/2);
+      const ends=[[u,v],[u+dx,v+dy]];
+      if(ends.some(([a,b])=>a<left||a>=left+w||b<top||b>=top+h)){
+        notice("Zuerst weiter zur Kartenmitte verschieben");return;
+      }
+      remember();z.points=wall?ends:rect(...ends);draw();
+    };
+    el("limitRotate").onclick=()=>orient();
+    el("limitH").onclick=()=>orient("h");
+    el("limitV").onclick=()=>orient("v");
+    el("limitResize").onpointerdown=e=>{
+      if(drag||!e.isPrimary||e.button!==0)return;
+      const points=zones[index].points,pts=points.map(screen);
+      const scores=pts.map(([x,y])=>x+y);
+      const handle=scores.indexOf(Math.max(...scores));
+      drag={id:e.pointerId,handle,start:grid(position(e)),points};
+      canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    };
     const restore=(from,to)=>{
       if(!from.length)return;
       to.push([zones,index]);[zones,index]=from.pop();dirty=true;notice("Ungespeichert");refresh();
@@ -814,6 +909,19 @@ class JonrRoomCard extends HTMLElement {
       if(!window.confirm("Lokalen Entwurf löschen und Originaldaten anzeigen?"))return;
       try{localStorage.removeItem(key);}catch{notice("Löschen fehlgeschlagen");return;}
       zones=initial();undo.length=redo.length=0;dirty=false;notice("Original");refresh();view(1);
+    };
+    el("limitPreview").onclick=()=>{
+      const live=this.map?.attributes;
+      if(!live||live.map_stale||this.mapId!==a.jonr_map_id||
+          JSON.stringify(live.jonr_limits?.areas)!==original||
+          Object.values(report.fields).some(f=>f.skipped)){
+        notice("Kartendaten prüfen · Bitte neu öffnen");return;
+      }
+      try{
+        const packets=JonrRoomCard.limitPackets(this.mapId,initial(),zones);
+        if(!packets.length){notice("Keine Änderungen");return;}
+        window.alert("Paketvorschau · Keine Übertragung\n"+packets.map(p=>JSON.stringify(p)).join("\n"));
+      }catch(error){notice(error.message);}
     };
     el("saveDraft").onclick=()=>{
       if(this.map?.attributes?.map_stale||this.mapId!==a.jonr_map_id||
@@ -911,7 +1019,7 @@ class JonrRoomCard extends HTMLElement {
       const arrow={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}[key];
       const kind={w:"wall",n:"no_go",m:"no_mop"}[key];
       const action=ctrl?{s:"saveDraft",z:e.shiftKey?"limitRedo":"limitUndo",y:"limitRedo"}[key]:
-        {delete:"limitDelete",backspace:"limitDelete",insert:"limitAdd","+":"limitPlus","=":"limitPlus","-":"limitMinus","0":"limitFit"}[key];
+        {r:"limitRotate",h:"limitH",v:"limitV",delete:"limitDelete",backspace:"limitDelete",insert:"limitAdd","+":"limitPlus","=":"limitPlus","-":"limitMinus","0":"limitFit"}[key];
       if(!action&&(ctrl||(!arrow&&!kind)))return;
       e.preventDefault();e.stopPropagation();
       if(e.repeat&&!arrow)return;

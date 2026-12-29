@@ -110,6 +110,8 @@ Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orang
 
 ### Sperrzonen-Editor (Beta)
 
+Am ausgewählten Objekt: oben links um 90° im Uhrzeigersinn drehen (R), oben rechts mit X löschen, unten rechts zum Ändern der Größe ziehen. H und V richten Wände bzw. die lange Rechteckseite waagrecht oder senkrecht aus. Die JSON-Taste zeigt die geplanten Änderungspakete für Firmware neuer als 4.3.9_0632 an. Sie sendet nichts.
+
 **Nur Vorschau, keine Wirkung am Roboter.** Unter Zahnrad → Karten → Sperrzonen · Vorschau einen Bereich antippen oder aus der Liste auswählen. Ziehe die Fläche oder Linie zum Verschieben und die weißen Punkte zum Ändern der Größe oder Richtung. Die Maße beruhen auf einem Raster von 5 cm. „+ Hinzufügen“ legt den gewählten Typ in der Kartenmitte an.
 
 „Lokal speichern“ speichert Entwurf und Ausgangsdaten im aktuellen Browser. Bei geänderten Sperren wird das neue Original statt des alten Entwurfs geöffnet. „Original laden“ entfernt den lokalen Entwurf und zeigt die beim Öffnen eingelesenen Sperren wieder an. Keine Übertragung an Xiaomi Home: Verbindliche Sperren dort einrichten und prüfen. Das zusätzliche Bild „JONR Editor“ enthält absichtlich keine Sperren und ist nicht die Live-Karte.
