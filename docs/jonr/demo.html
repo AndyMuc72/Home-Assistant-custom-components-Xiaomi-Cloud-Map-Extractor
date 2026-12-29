@@ -62,6 +62,41 @@ The MIT license applies to all non-font and non-icon files.
  -->
 <script>
 class JonrRoomCard extends HTMLElement {
+  // Xiaomi Home, firmware newer than 4.3.9_0632. Preview only.
+  static limitPackets(mapId, original, draft) {
+    const changes=[];
+    for(const mode of [1,2]){
+      const belongs=z=>(z.kind==="no_mop"?2:1)===mode;
+      const before=original.filter(belongs), after=draft.filter(belongs);
+      const used=new Set(before.map(z=>z.id));
+      const pending=new Map(before.map(z=>[z.id,z]));
+      if(pending.size!==before.length)throw Error("Doppelte Sperrzonen-ID");
+      const emit=(z,action,identity)=>{
+        if(!z.points.flat().every(Number.isInteger))throw Error("Ungültige Koordinaten");
+        changes.push({...identity,type:z.kind==="wall"?1:2,mapId,action,
+          isActive:action==="add",mode,point:z.points.flat().join(",")});
+      };
+      for(const z of after){
+        if(z.id==null){
+          let aid=1;
+          while(used.has(aid))aid++;
+          if(aid>25)throw Error("Keine freie Sperrzonen-ID");
+          used.add(aid);
+          emit(z,"add",{aid});
+        }else{
+          const old=pending.get(z.id);
+          if(old?.kind!==z.kind)throw Error("Ungültige Sperrzonen-ID");
+          pending.delete(z.id);
+          if(JSON.stringify(old.points)!==JSON.stringify(z.points))emit(z,"mod",{id:z.id});
+        }
+      }
+      for(const z of pending.values())emit(z,"del",{id:z.id});
+    }
+    const total=Math.ceil(changes.length/5);
+    return Array.from({length:total},(_,index)=>({
+      index,total,virtuaList:changes.slice(index*5,index*5+5)
+    }));
+  }
   static getStubConfig(hass) {
     const ids = Object.keys(hass?.states || {});
     const find = (domain, attr, fallback) => ids.find(id =>
@@ -105,6 +140,8 @@ class JonrRoomCard extends HTMLElement {
     }
   }
   setConfig(config) {
+    for(const pending of Object.values(this.pendingLevels || {}))clearTimeout(pending.timer);
+    this.pendingLevels={};
     this.cfg = {entity:"vacuum.jonr_p20_pro", image:"image.jonr_p20_pro_live_map", ...config};
     this.ids = new Set();
     this.plan=null;
@@ -168,6 +205,19 @@ class JonrRoomCard extends HTMLElement {
         #pins.cleaning button:is(:hover,:focus-visible,[aria-pressed=true]),#pins.cleaning.all button{opacity:1}
         #tools button,#cycles button{display:grid;place-items:center}
         #tools ha-icon,#cycles ha-icon{--mdc-icon-size:21px}
+        #tools .level ha-icon{grid-area:1/1;pointer-events:none}
+        #tools .level ha-icon:first-child{opacity:.32}
+        #tools #waterBtn ha-icon:first-child{opacity:1}
+        #tools #fanBtn.turbo{position:relative;color:#c74449}
+        #tools #fanBtn.quiet{position:relative}
+        #tools #fanBtn.quiet::after{content:"Zzz";position:absolute;top:3px;right:2px;
+          font:bold 10px/1 Arial,sans-serif;transform:rotate(-12deg);pointer-events:none}
+        #tools #fanBtn.turbo[aria-pressed=true]{color:#ffbaba}
+        #tools #fanBtn.turbo::after{content:"";position:absolute;width:24px;height:26px;
+          border:1.5px solid currentColor;border-block-color:transparent;border-radius:50%;pointer-events:none}
+        #tools .level ha-icon:last-child{clip-path:inset(var(--empty,0%) 0 0)}
+        #choices label{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+        #choices #confirmStart{background:#007762;color:white;text-align:center}
         #tools #gear{border-left:1px solid #15334955;border-radius:0 20px 20px 0}
         #zoom button,#tools button,#cycles button{background:transparent;border:none;width:40px;padding:0}
         #box{position:absolute;pointer-events:none;border:2px solid white;box-sizing:border-box;background:#00ffc746;outline:1px solid #134355}
@@ -196,12 +246,63 @@ class JonrRoomCard extends HTMLElement {
         #health{color:var(--success-color,#169658)}
         #health[data-level=error]{color:var(--error-color,#e64a42)}
         #health[data-level=unknown]{color:inherit}
+        #health[data-level=pending]{color:var(--warning-color,#ffbf59)}
+        #health{overflow-wrap:anywhere;min-width:0}
         #maintenance{color:var(--warning-color,#ef9a14)}
         #tools button[aria-pressed=true],#cycles button[aria-pressed=true]{background:#007762;border-radius:50%;color:white;opacity:1}
         [hidden]{display:none!important}
         #pins button{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse,1));border-radius:50%;
           background:#172d40;color:white;border:1.5px solid white;padding:0;width:25px;height:25px;
           min-height:0;font-size:12px;font-weight:600;box-shadow:0 1px 3px #0005}
+        #roomEditor input[type=text]{min-width:0;width:58%;box-sizing:border-box;background:transparent;
+          color:inherit;border:1px solid var(--divider-color);border-radius:5px;padding:7px}
+        #limitEditor{width:min(94vw,540px);max-width:96vw;max-height:94dvh;box-sizing:border-box;
+          background:var(--ha-card-background,var(--card-background-color,#202124));color:var(--primary-text-color,#fff);
+          border:1px solid var(--divider-color,#555);border-radius:8px;padding:10px;overflow:auto}
+        #limitEditor::backdrop{background:#0009}
+        #limitEditor .bar{display:flex;align-items:center;gap:5px;margin:6px 0;flex-wrap:wrap}
+        #limitEditor button{font-size:13px;padding:6px}
+        #limitEditor select{font-size:14px;flex:1}
+        #limitEditor canvas{display:block;width:100%;height:auto;max-height:52dvh;touch-action:none;margin:auto;cursor:crosshair}
+        #limitEditor .grip{position:absolute;transform:translate(-50%,-50%);border-radius:50%;
+          display:grid;place-items:center;min-width:0;min-height:0;border:0;line-height:1;
+          background:#101e3d;color:white;width:18px;height:18px;padding:0;touch-action:none;
+          box-shadow:0 1px 4px #0006;--mdc-icon-size:14px;--grip-hit:26px}
+        #limitEditor #limitX{color:#ff726c}
+        #limitEditor .grip ha-icon{width:14px;height:14px;pointer-events:none}
+        #limitEditor .grip::before{content:"";position:absolute;inset:50% auto auto 50%;
+          transform:translate(-50%,-50%);width:var(--grip-hit);height:var(--grip-hit);border-radius:50%}
+        @media(any-pointer:coarse){#limitEditor .grip{--grip-hit:44px}}
+        #limitEditor .grip[hidden]{display:none}
+        #limitEditor output{color:#ffbf59;font-size:13px}
+        #limitHelp{position:relative;font-size:13px;line-height:1.45}
+        #limitHelp summary{cursor:pointer;padding:5px 0;color:var(--primary-color)}
+        #limitHelp section{position:absolute;top:100%;left:0;z-index:5;width:min(100%,360px);
+          max-height:52dvh;overflow:auto;box-sizing:border-box;padding:0 12px 12px;
+          color:var(--primary-text-color);background:var(--ha-card-background,var(--card-background-color,#202124));
+          border:1px solid var(--divider-color);border-radius:8px;box-shadow:0 6px 24px #0006;overscroll-behavior:contain}
+        #limitHelp header{position:sticky;top:0;background:inherit;display:flex;align-items:center;
+          justify-content:space-between;padding:4px 0}
+        #limitHelp header button{background:transparent;border:0;--mdc-icon-size:18px}
+        #limitHelp dl{display:grid;grid-template-columns:38% 1fr;gap:6px;margin:8px 0}
+        #limitHelp dt{font-weight:bold;overflow-wrap:anywhere}
+        #limitHelp dd{margin:0}
+        #limitEditor #saveDraft{background:#007762;color:white;margin-left:auto}
+        #limitEditor .bar strong{flex:1}
+        #limitEditor .sendRow{display:flex;align-items:center;gap:8px}
+        #limitEditor #sendWall{max-width:48%;white-space:normal;height:auto}
+        #wallResult{flex:1;min-width:0;font-size:13px;color:var(--error-color,#ff5252);overflow-wrap:anywhere}
+        #limitAdd:disabled{filter:grayscale(1);cursor:not-allowed}
+        #openLimits{width:100%;margin-top:6px}
+        #roomEditor label select{flex-basis:58%}
+        #roomEditor .line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:5px 0}
+        #roomEditor .swatch{padding:0;min-height:26px;width:26px;border-radius:50%;border:1px solid #888}
+        #roomEditor .swatch[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
+        #roomPreview{padding:7px;border-radius:5px;font-size:13px;overflow-wrap:anywhere}
+        #roomSave{background:#007762;color:white;flex:1}
+        #pins button{user-select:none;-webkit-touch-callout:none}
+        #pins button ha-icon{--mdc-icon-size:13px;position:absolute;bottom:-6px;right:-7px;
+          background:#172d40;color:white;border-radius:50%;padding:2px;pointer-events:none}
         #pins button[hidden]{display:none}
         #pins button[aria-pressed=true]{background:#007762;box-shadow:0 0 0 2px #65ffcc;z-index:2}
         #pins span{display:none;position:absolute;top:-25px;left:50%;transform:translateX(-50%);
@@ -238,6 +339,10 @@ class JonrRoomCard extends HTMLElement {
         #tabs button{flex:1;font-size:12px;line-height:1.2;border-radius:0;border-bottom:2px solid transparent}
         #tabs button[aria-pressed=true]{color:var(--primary-color);border-color:currentColor}
         #choices button{width:100%;text-align:left;padding:8px;min-height:40px}
+        #choices #drive{display:grid;grid-template-columns:repeat(3,48px);justify-content:center;gap:5px}
+        #choices #drive button{height:46px;background:#b9e8ff;color:#113347;text-align:center;border-radius:50%}
+        #choices #drive #driveStop{background:#bd263e;color:white}
+        #driveStatus{font-size:13px;text-align:center;min-height:36px;margin:6px 0 0}
         #choices button:hover,#stats>div:hover{background:#80808022}
         #choices button[aria-pressed=true]{background:#007762;color:white}
         #stats>div{cursor:pointer;height:100%}
@@ -251,7 +356,8 @@ class JonrRoomCard extends HTMLElement {
         #popup #extra{padding:6px}
         #popup #list summary{display:none}
         .metric{font-size:13px;border-top:1px solid var(--divider-color)}
-        .metric b{text-align:right;overflow-wrap:anywhere}
+        .metric b{text-align:right;overflow-wrap:anywhere;margin-left:auto}
+        .metric .reset{flex:0 0 36px;height:36px;padding:0;--mdc-icon-size:18px;color:var(--primary-text-color)}
         #pins button[data-order]::after{content:attr(data-order);position:absolute;top:-8px;right:-8px;
           background:#ffdf49;color:#132535;font:bold 10px/16px Arial;min-width:16px;border:1px solid #142b37;
           border-radius:50%;pointer-events:none}
@@ -310,7 +416,70 @@ class JonrRoomCard extends HTMLElement {
         </div>
         <div id="msg" role="status"></div>
         <div id="alerts" aria-live="polite"><span id="health"></span><span id="maintenance"></span></div>
-      </ha-card>`;
+      </ha-card>
+      <dialog id="limitEditor" aria-label="Sperrzonen">
+        <div class="bar"><strong>Sperrzonen
+          <small style="display:block;color:var(--error-color,#ff5252);font-weight:normal">Nur eine Änderung pro Übertragung</small>
+        </strong>
+          <button id="limitClose" title="Schließen (Esc)" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div>
+        <details id="limitHelp"><summary title="Farben, Griffe und Tastenkürzel anzeigen">Legende &amp; Tastenkürzel</summary>
+          <section>
+            <header><strong>Legende &amp; Tastenkürzel</strong><button id="helpClose" title="Legende schließen (Esc)" aria-label="Legende schließen"><ha-icon icon="mdi:close"></ha-icon></button></header>
+            <b style="color:#ff6670">Rot</b>: Linie = Wand, Fläche = No-Go-Zone.
+            <b style="color:#ffa521">Orange</b>: Nicht-Wisch-Zone.<br>
+            Oben links drehen, oben rechts löschen, unten rechts Größe ändern. Weiße Punkte ziehen, um Ecken oder Wandenden zu bewegen.
+            <dl>
+              <dt>W / N / M</dt><dd>Wand / No-Go-Zone / Wischverbot anlegen</dd>
+              <dt>Einfg</dt><dd>Gewählten Typ hinzufügen</dd>
+              <dt>Pfeile</dt><dd>Auswahl um 5 cm verschieben</dd>
+              <dt>Umschalt + Pfeil</dt><dd>Um 50 cm verschieben</dd>
+              <dt>R</dt><dd>90° im Uhrzeigersinn drehen</dd>
+              <dt>H / V</dt><dd>Waagrecht / senkrecht ausrichten</dd>
+              <dt>Entf / Rücktaste</dt><dd>Auswahl löschen</dd>
+              <dt>Strg+Z</dt><dd>Rückgängig</dd>
+              <dt>Strg+Y / Strg+Umschalt+Z</dt><dd>Wiederholen</dd>
+              <dt>Strg+S</dt><dd>In Home Assistant speichern</dd>
+              <dt>+ / − / 0</dt><dd>Vergrößern / verkleinern / Gesamtansicht</dd>
+              <dt>Esc</dt><dd>Editor schließen</dd>
+            </dl>
+            Nach einer Listenauswahl auf die Karte klicken. Am Mac auch mit Cmd statt Strg.
+            Zoom: Mausrad oder zwei Finger. Verschieben bei offenem Schloss: rechte Maustaste oder zwei Finger.
+          </section>
+        </details>
+        <output id="limitNotice">Nur Vorschau · Keine Wirkung am Roboter</output>
+        <div class="bar"><select id="limitPick" aria-label="Bereich"></select><b id="limitSize"></b></div>
+        <div style="position:relative">
+          <canvas id="limitCanvas" tabindex="0" aria-label="Sperrzonen bearbeiten"></canvas>
+          <button hidden class="grip" id="limitRotate" title="90° im Uhrzeigersinn (R)" aria-label="Drehen"><ha-icon icon="mdi:rotate-right"></ha-icon></button>
+          <button hidden class="grip" id="limitX" title="Auswahl löschen" aria-label="Auswahl löschen"><ha-icon icon="mdi:close"></ha-icon></button>
+          <button hidden class="grip" id="limitResize" title="Größe ändern" aria-label="Größe ändern" style="cursor:nwse-resize"><ha-icon icon="mdi:arrow-top-left-bottom-right"></ha-icon></button>
+        </div>
+        <div class="bar" id="limitZoom">
+          <button id="limitFit" title="Gesamtansicht (0)" aria-label="Gesamtansicht"><ha-icon icon="mdi:image-filter-center-focus"></ha-icon></button>
+          <button id="limitMinus" title="Verkleinern (-)" aria-label="Verkleinern"><ha-icon icon="mdi:magnify-minus"></ha-icon></button>
+          <small id="limitFactor"></small>
+          <button id="limitH" title="Waagrecht (H)" aria-label="Waagrecht"><ha-icon icon="mdi:arrow-left-right"></ha-icon></button>
+          <button id="limitV" title="Senkrecht (V)" aria-label="Senkrecht"><ha-icon icon="mdi:arrow-up-down"></ha-icon></button>
+          <button id="limitPlus" title="Vergrößern (+)" aria-label="Vergrößern"><ha-icon icon="mdi:magnify-plus"></ha-icon></button>
+          <button id="limitLock" title="Verschieben sperren" aria-label="Verschieben sperren"><ha-icon icon="mdi:lock-open-outline"></ha-icon></button>
+        </div>
+        <div class="bar"><select id="limitKind" aria-label="Neue Sperre">
+          <option value="wall">Virtuelle Wand</option><option value="no_go">No-Go-Zone</option>
+          <option value="no_mop">Nicht-Wisch-Zone</option></select>
+          <button id="limitAdd">+ Hinzufügen</button></div>
+        <div class="bar">
+          <button id="limitUndo" aria-label="Rückgängig" title="Rückgängig"><ha-icon icon="mdi:undo"></ha-icon></button>
+          <button id="limitDelete" aria-label="Löschen" title="Löschen"><ha-icon icon="mdi:delete-outline"></ha-icon></button>
+          <button id="limitRedo" aria-label="Wiederholen" title="Wiederholen (Strg+Y)"><ha-icon icon="mdi:redo"></ha-icon></button>
+          <button id="limitDiscard">Original laden</button>
+          <button id="limitPreview" title="Paketvorschau ohne Übertragung" aria-label="Paketvorschau"><ha-icon icon="mdi:code-json"></ha-icon></button>
+          <button id="saveDraft">Entwurf speichern</button>
+        </div>
+        <div class="sendRow">
+          <button id="sendWall" disabled title="Genau eine Wand oder Zone ändern">An Roboter senden</button>
+          <div id="wallResult" role="status"></div>
+        </div>
+      </dialog>`;
     const icon=(parent,id,title,symbol,action)=>{
       const btn=document.createElement("button");
       btn.id=id; btn.title=title; btn.setAttribute("aria-label",title);
@@ -329,11 +498,21 @@ class JonrRoomCard extends HTMLElement {
         ["stop","Stopp","stop"],["return_to_base","Zur Station","home-import-outline"]]){
       icon("tools",id,title,symbol,()=>this._send("vacuum",id==="resume"?"start":id));
     }
-    this.$("fan").onchange=e=>this._send("vacuum","set_fan_speed",{fan_speed:e.target.value});
-    this.$("water").onchange=e=>this._send("xiaomi_cloud_map_extractor","set_water_level",{level:e.target.value});
+    for(const key of ["fan","water"])this.$(key).onchange=e=>{
+      this.$("msg").textContent="";
+      this._setLevel(key,e.target.value).catch(err=>{
+        this.$("msg").textContent=err.message || "Befehl fehlgeschlagen";
+      });
+    };
     for(const [key,title,symbol] of [["fan","Saugleistung","fan"],["water","Wassermenge","water-outline"]]){
       icon("tools",key+"Btn",title,symbol,e=>this._openPopup(key,e.currentTarget,title));
+      const btn=this.$(key+"Btn");
+      btn.classList.add("level");
+      const fill=btn.firstElementChild.cloneNode(false);
+      if(key==="water")fill.setAttribute("icon","mdi:water");
+      btn.append(fill);
     }
+    icon("tools","remote","Fernsteuerung","gamepad-variant-outline",e=>this._openPopup("remote",e.currentTarget,"Fernsteuerung"));
     this._preferences(icon);
     this._setupPopups();
     this.$("passes").onclick=e=>{
@@ -446,7 +625,23 @@ class JonrRoomCard extends HTMLElement {
     this.$("popupTitle").textContent=title;
     choices.replaceChildren();
     this.$("metrics").replaceChildren();
-    if(key==="dock"){
+    if(key==="review"){
+      this._reviewLevels(choices);
+    }else if(key==="remote"){
+      choices.innerHTML='<div id="drive"></div><p id="driveStatus" role="status"></p>';
+      for(const [dir,label,symbol,pos] of [
+        ["forward","Vorwärts","arrow-up","1/2"],["left","Links drehen","rotate-left","2/1"],
+        ["stop","Stopp","stop","2/2"],["right","Rechts drehen","rotate-right","2/3"],
+        ["backward","Rückwärts","arrow-down","3/2"]]){
+        const b=document.createElement("button");
+        b.title=label;b.setAttribute("aria-label",label);b.style.gridArea=pos;
+        if(dir==="stop")b.id="driveStop";
+        b.innerHTML='<ha-icon icon="mdi:'+symbol+'"></ha-icon>';
+        b.onclick=()=>this._drive(dir);
+        this.$("drive").append(b);
+      }
+      this._syncDrive();
+    }else if(key==="dock"){
       popup.insertAdjacentHTML("beforeend",'<p id="dockStatus"></p>');
       popup.append(this.$("cycles"));
       popup.insertAdjacentHTML("beforeend",'<button id="quickStop">Stopp</button>');
@@ -454,7 +649,7 @@ class JonrRoomCard extends HTMLElement {
       this._syncPreferences();
     }else if(key==="prefs"){
       this.$("prefs").hidden=this.$("tabs").hidden=false;
-      this.$("tabs").firstElementChild.click();
+      this.selectStation();
       this._syncPreferences();
     }else if(key==="list"){
       popup.append(this.$("extra"));
@@ -504,10 +699,10 @@ class JonrRoomCard extends HTMLElement {
     const percent=n=>n==null?null:n+" %";
     const count=a.total_clean_count;
     const rows={
-      battery:[["Akku",percent(a.battery)],["Station",a.station_status_de],["Filter",percent(a.filter_life)],
-        ["Hauptbürste",percent(a.main_brush_life)],["Seitenbürste",percent(a.side_brush_life)],
-        ["Mopps",percent(a.mop_life)],["Staubbeutel",percent(a.dust_bag_life)]],
-      area:[["Reinigung",area(a.clean_area)],["Raum",a.current_room_name],["Fortschritt",percent(a.cleaning_progress)],
+      battery:[["Akku",percent(a.battery)],["Station",a.station_status_de],["Filter",a.filter_life,"filter"],
+        ["Hauptbürste",a.main_brush_life,"rollBrush"],["Seitenbürste",a.side_brush_life,"sideBrush"],
+        ["Mopps",a.mop_life,"mop"],["Staubbeutel",a.dust_bag_life,"dustbag"]],
+      area:[["Reinigung",area(a.clean_area)],["Raum",a.room_styles?.[a.current_room_id]?.name||a.current_room_name],["Fortschritt",percent(a.cleaning_progress)],
         ["Gesamtfläche",area(a.total_clean_area)],["Reinigungen",count],
         ["Ø pro Reinigung",count && a.total_clean_area!=null?area(a.total_clean_area/count):null]],
       time:[["Reinigung",duration(a.clean_time)],["Im aktuellen Raum",duration(a.current_room_duration)],
@@ -515,9 +710,35 @@ class JonrRoomCard extends HTMLElement {
         ["Ø pro Reinigung",count && a.total_clean_time!=null?duration(Math.round(a.total_clean_time/count)):null]]
     }[this.menu];
     if(!rows)return;
-    this.$("metrics").replaceChildren(...rows.map(([name,value])=>{
+    this.$("metrics").replaceChildren(...rows.map(([name,value,type])=>{
       const row=document.createElement("div"),v=document.createElement("b");
-      row.className="metric";v.textContent=value??"–";row.append(name,v);
+      row.className="metric";v.textContent=(type?percent(value):value)??"–";row.append(name,v);
+      if(type && Number.isFinite(value) && value>=0 && value<=100){
+        if(value>30)v.style.color="var(--success-color,#43a047)";
+        if(a.consumable_types?.includes(type)){
+          const btn=document.createElement("button");
+          btn.className="reset";
+          btn.title=name+" zurücksetzen";
+          btn.setAttribute("aria-label",btn.title);
+          btn.innerHTML='<ha-icon icon="mdi:restore"></ha-icon>';
+          btn.disabled=!!this.resetting || ["unknown","unavailable"].includes(this.vac?.state);
+          btn.onclick=async ()=>{
+            if(this.resetting || !window.confirm(name+" wirklich zurücksetzen? Nur nach dem Austausch bestätigen."))return;
+            this.resetting=true;
+            this._metrics();
+            try{
+              await this.h.callService("xiaomi_cloud_map_extractor","reset_consumable",
+                {entity_id:this.cfg.entity,consumable:type});
+            }catch{
+              window.alert(name+": Zurücksetzen fehlgeschlagen. Bitte den Zähler am Roboter prüfen.");
+            }finally{
+              this.resetting=false;
+              if(this.menu==="battery")this._metrics();
+            }
+          };
+          row.append(btn);
+        }
+      }
       const warning=this._warnings(a).get(name);
       if(warning){
         row.dataset.warning=warning.level;
@@ -536,10 +757,19 @@ class JonrRoomCard extends HTMLElement {
       const tab=document.createElement("button"),page=panel;
       tab.textContent=text;
       this.$("tabs").append(tab);
-      tab.onclick=()=>{
+      const select=()=>{
+        this.$("prefs").hidden=false;
         for(const t of this.$("tabs").children)t.setAttribute("aria-pressed",String(t===tab));
         for(const p of this.$("prefs").children)p.hidden=p!==page;
+        if(page.id==="roomEditor")this._editRoom(this.editId);
         this.$("prefs").scrollTop=0;
+        this._placePopup();
+      };
+      if(tab===this.$("tabs").firstElementChild)this.selectStation=select;
+      tab.onclick=()=>{
+        if(tab.getAttribute("aria-pressed")!=="true")return select();
+        tab.setAttribute("aria-pressed","false");
+        this.$("prefs").hidden=true;
         this._placePopup();
       };
     };
@@ -619,7 +849,562 @@ class JonrRoomCard extends HTMLElement {
     row("voice_language","Stimme",{german:"Deutsch",english:"Englisch",chinese:"Chinesisch",chinese_tw:"Chinesisch (TW)",russian:"Russisch",italian:"Italienisch",french:"Französisch",polish:"Polnisch",spanish:"Spanisch",korean:"Koreanisch",vietnamese:"Vietnamesisch"});
     row("volume","Lautstärke");
     row("unit","Flächeneinheit (Karte)",{m2:"m²",ft2:"ft²"});
+    heading("Karten");
+    this.roomTab=this.$("tabs").lastElementChild;
+    this.roomTab.title="Kartenverwaltung";
+    panel.id="roomEditor";
+    panel.innerHTML=`
+      <strong id="roomHeading">Kartenverwaltung</strong>
+      <label>Raum<select id="editRoom"></select></label>
+      <label>Name<input id="editName" type="text" maxlength="40"></label>
+      <label>Kategorie<select id="editCategory"></select></label>
+      <label>Symbol<select id="editIcon"></select></label>
+      <div class="line" id="swatches" role="group" aria-label="Raumfarbe"></div>
+      <div id="roomPreview"></div>
+      <div class="line"><button id="roomReset">Zurücksetzen</button><button id="roomSave">Speichern</button></div>`;
+    const categories={"":"Keine",Wohnzimmer:"sofa",Schlafzimmer:"bed",Küche:"stove",
+      Badezimmer:"shower",Flur:"door",Kinderzimmer:"teddy-bear",Büro:"desk",Esszimmer:"table-chair",
+      WC:"toilet",Abstellraum:"package-variant",Waschküche:"washing-machine",Sonstiges:"home-outline"};
+    for(const [name,icon] of Object.entries(categories)){
+      this.$("editCategory").add(new Option(name||"Keine",name));
+      this.$("editIcon").add(new Option(name||"Kein Symbol",name?icon:""));
+    }
+    panel.insertAdjacentHTML("beforeend",'<button id="openLimits">Sperrzonen · Editor</button>');
+    this._wallButton();
+    this.$("openLimits").onclick=()=>this._limitEditor();
+    this.$("editRoom").onchange=e=>this._editRoom(e.target.value);
+    this.$("editCategory").onchange=e=>{
+      this.$("editIcon").value=e.target.value?categories[e.target.value]:"";
+      this._roomPreview();
+    };
+    for(const [title,color] of Object.entries({Original:"",Türkis:"#29b8a5",Blau:"#489dea",
+      Grün:"#65bb68",Gelb:"#edb93d",Orange:"#ef8640",Rot:"#db625f",Violett:"#ac76cf"})){
+      const b=document.createElement("button");
+      b.className="swatch";b.title=title;b.setAttribute("aria-label",title);
+      b.value=color;b.style.background=color||"transparent";
+      if(!color)b.textContent="×";
+      b.onclick=()=>{this.editColor=color;this._roomPreview();};
+      this.$("swatches").append(b);
+    }
+    this.$("editName").oninput=this.$("editIcon").onchange=()=>this._roomPreview();
+    this.$("roomSave").onclick=()=>this._saveRoom(false);
+    this.$("roomReset").onclick=()=>this._saveRoom(true);
     try{this.unit=localStorage.getItem("jonr-unit:"+this.cfg.entity);}catch{}
+  }
+  _wallButton(){
+    const btn=this.$("openLimits");
+    if(!btn)return;
+    btn.disabled=this.wallNotice?.level==="pending";
+    btn.textContent=btn.disabled?"Sperrzonen · Kartenabgleich läuft …":"Sperrzonen · Editor";
+  }
+  _wallStatus(level,text){
+    clearTimeout(this.wallTimer);
+    this.wallNotice=level?{level,text}:null;
+    this._wallButton();
+    this._alerts(this.vac,this.vac?.attributes||{});
+    if(level&&level!=="pending")
+      this.wallTimer=setTimeout(()=>this._wallStatus(),level==="ok"?10000:45000);
+  }
+  _limitEditor(){
+    if(this.wallNotice?.level==="pending")return;
+    const el=id=>this.$(id),dialog=el("limitEditor"),canvas=el("limitCanvas");
+    const a=this.map?.attributes,report=a?.jonr_limits,frame=this.geometry;
+    const source=Object.values(this.h.states).find(s=>s.attributes?.jonr_editor_for===this.cfg.image &&
+      s.attributes.editor_map_id===this.mapId);
+    const url=source?.attributes.entity_picture || (source?.attributes.access_token &&
+      "/api/image_proxy/"+source.entity_id+"?token="+encodeURIComponent(source.attributes.access_token));
+    if(!frame||!report||!url||a.map_stale||!this.mapId ||
+        !["4","5"].every(k=>["ok","empty"].includes(report.fields[k]?.status))){
+      window.alert("Keine vollständigen aktuellen Sperrzonendaten oder kein Editorbild verfügbar.");return;
+    }
+    const [left,top,w,h,angle]=frame,rot=angle/90;
+    const original=JSON.stringify(report.areas);
+    const key="jonr.limits:"+this.cfg.entity+":"+this.mapId;
+    const names={wall:"Wand",no_go:"No-Go-Zone",no_mop:"Nicht-Wisch-Zone"};
+    const rect=([x,y],[r,b])=>[[x,y],[r,y],[r,b],[x,b]];
+    const initial=()=>JSON.parse(original).map(z=>z.kind!=="wall"&&z.points.length===2?
+      {...z,points:rect(...z.points)}:z);
+    const base=initial(),send=el("sendWall"),result=el("wallResult");
+    result.textContent="";
+    const changes=()=>{
+      const edits=[];
+      const pending=[...zones];
+      for(const old of base){
+        const i=pending.findIndex(z=>z.kind===old.kind&&z.id===old.id);
+        const current=i<0?null:pending.splice(i,1)[0];
+        if(JSON.stringify(old.points)===JSON.stringify(current?.points))continue;
+        if(!Number.isInteger(old.id))return null;
+        edits.push({old,wall:current||old,action:current?"mod":"del"});
+      }
+      for(const wall of pending){
+        if(wall.id!=null)return null;
+        edits.push({wall,action:"add"});
+      }
+      return edits;
+    };
+    const singleChange=()=>{
+      const edits=changes();
+      return edits?.length===1?edits[0]:null;
+    };
+    const undo=[],pick=el("limitPick"),ctx=canvas.getContext("2d");
+    const help=el("limitHelp");
+    help.open=false;
+    const hideHelp=()=>{help.open=false;help.querySelector("summary").focus({preventScroll:true});};
+    el("helpClose").onclick=hideHelp;
+    const onBackdrop=e=>{
+      if(e.target!==dialog)return false;
+      const r=dialog.getBoundingClientRect();
+      return e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom;
+    };
+    let backdropPress=false;
+    dialog.onpointerdown=e=>{
+      backdropPress=e.isPrimary && e.button===0 && onBackdrop(e);
+      if(help.open&&!help.contains(e.target))help.open=false;
+    };
+    dialog.onpointercancel=()=>{backdropPress=false;};
+    for(const [id,title] of Object.entries({
+      limitCanvas:"Pfeile: 5 cm verschieben · Umschalt + Pfeil: 50 cm · Mausrad: Zoom",
+      limitKind:"W: Wand · N: No-Go-Zone · M: Nicht-Wisch-Zone",
+      limitAdd:"Gewählten Typ hinzufügen (Einfg) · W / N / M",
+      limitDelete:"Auswahl löschen (Entf oder Rücktaste)",limitX:"Auswahl löschen (Entf oder Rücktaste)",
+      limitUndo:"Rückgängig (Strg+Z)",limitRedo:"Wiederholen (Strg+Y oder Strg+Umschalt+Z)",
+      saveDraft:"In Home Assistant speichern (Strg+S)",limitDiscard:"Gemeinsamen Entwurf verwerfen und Original laden",
+      limitPick:"Sperre auswählen · Für Tastenkürzel anschließend auf die Karte klicken"
+    }))el(id).title=title;
+    let zones=initial(),index=0,drag=null,dirty=false;
+    const notice=t=>el("limitNotice").textContent=t;
+    const stored=this.vac?.attributes?.limit_draft;
+    const shared=stored?.map_id===a.jonr_map_id?stored:null;
+    let revision=shared?.revision??0,saving=false;
+    notice("Nur Vorschau");
+    try{
+      const saved=shared||JSON.parse(localStorage.getItem(key));
+      const matches=shared?JSON.stringify(shared.frame)===JSON.stringify(frame)&&
+        ["4","5"].every(k=>shared.baseline?.[k]?.status===report.fields[k].status&&
+          shared.baseline[k].raw===report.fields[k].raw):saved?.original===original;
+      if(matches && Array.isArray(saved.zones) && saved.zones.every(z=>
+        Object.hasOwn(names,z.kind)&&z.points.length===(z.kind==="wall"?2:4)&&
+        z.points.every(p=>p.length===2&&p.every(Number.isFinite)))){
+        zones=structuredClone(saved.zones);
+        notice(shared?"Entwurf aus Home Assistant":"Browser-Entwurf · Zum Übernehmen speichern");
+      }else if(saved?.zones)notice("Karte geändert · Original geladen");
+    }catch{}
+    const img=new Image();
+    const redo=[],touches=new Map();
+    let zoom=1,ox=0,oy=0,pan=null,pinch=null,locked=false;
+    const pad=.06;
+    const size=()=>[canvas.width,canvas.height];
+    const center=()=>size().map(n=>n/2);
+    const fit=1-2*pad;
+    const view=(factor,from=center(),to=from)=>{
+      const next=Math.max(1,Math.min(8,factor));
+      const [cx,cy]=center();
+      const shift=(i,c,offset)=>{
+        const max=c*(next-1);
+        return Math.max(-max,Math.min(max,to[i]-c-(from[i]-c-offset)*next/zoom));
+      };
+      ox=shift(0,cx,ox);oy=shift(1,cy,oy);zoom=next;
+      draw();
+    };
+    const screen=([x,y])=>{
+      const u=(x-left+.5)/w,v=(y-top+.5)/h;
+      const [a,b]=[[u,v],[v,1-u],[1-u,1-v],[1-v,u]][rot];
+      return [ox+canvas.width*(.5+(a-.5)*fit*zoom),oy+canvas.height*(.5+(b-.5)*fit*zoom)];
+    };
+    const position=e=>{
+      const r=canvas.getBoundingClientRect();
+      return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];
+    };
+    const grid=([x,y])=>{
+      const a=.5+((x-ox)/canvas.width-.5)/(fit*zoom);
+      const b=.5+((y-oy)/canvas.height-.5)/(fit*zoom);
+      const [u,v]=[[a,b],[1-b,a],[1-a,1-b],[b,1-a]][rot];
+      return [left+Math.floor(u*w),top+Math.floor(v*h)];
+    };
+    const line=z=>{
+      const p=new Path2D();
+      z.points.map(screen).forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));
+      if(z.kind!=="wall")p.closePath();
+      return p;
+    };
+    const scale=()=>canvas.width/Math.max(1,canvas.clientWidth);
+    const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    const metres=n=>(n*.05).toLocaleString("de-DE",{maximumFractionDigits:2});
+    const draw=()=>{
+      const f=fit*zoom;
+      ctx.fillStyle="#15578e";ctx.fillRect(0,0,...size());
+      ctx.drawImage(img,ox+(1-f)*canvas.width/2,oy+(1-f)*canvas.height/2,canvas.width*f,canvas.height*f);
+      el("limitFactor").textContent=Math.round(zoom*100)+" %";
+      el("limitMinus").disabled=zoom<=1;el("limitPlus").disabled=zoom>=8;
+      el("limitRedo").disabled=!redo.length;
+      const k=scale(),selected=zones[index];
+      for(const z of [...zones.filter(z=>z!==selected),selected]){
+        if(!z)continue;
+        const path=line(z),color=z.kind==="no_mop"?"#ffa521":"#fa323d";
+        ctx.strokeStyle=color;ctx.fillStyle=color+"50";ctx.lineWidth=(z===selected?3:2)*k;
+        if(z.kind==="no_go"){
+          ctx.save();ctx.clip(path);ctx.fillStyle=color+"16";ctx.fill(path);
+          ctx.strokeStyle=color+"69";ctx.lineWidth=k;ctx.beginPath();
+          for(let x=0;x<canvas.width+canvas.height;x+=9*k){
+            ctx.moveTo(x,0);ctx.lineTo(x-canvas.height,canvas.height);
+          }
+          ctx.stroke();ctx.restore();ctx.strokeStyle=color+"c0";ctx.lineWidth=(z===selected?2:1)*k;
+        }else ctx.fill(path);
+        ctx.setLineDash([6*k,3*k]);ctx.stroke(path);ctx.setLineDash([]);
+        if(z===selected)for(const [x,y] of z.points.map(screen)){
+          ctx.beginPath();ctx.arc(x,y,5*k,0,2*Math.PI);ctx.fillStyle="white";ctx.fill();ctx.stroke();
+        }
+      }
+      const p=selected?.points;
+      el("limitSize").textContent=p?metres(dist(p[0],p[1]))+(p.length===4?" × "+metres(dist(p[1],p[2])):"")+" m":"";
+      el("limitUndo").disabled=!undo.length;
+      el("limitDelete").disabled=!selected;
+      const edits=changes();
+      const edit=edits?.length===1?edits[0]:null;
+      el("limitAdd").disabled=edits?.length!==0;
+      send.disabled=!edit;
+      send.textContent=edit?names[edit.wall.kind]+({add:" an Roboter senden",mod:" am Roboter ändern",del:" am Roboter löschen"})[edit.action]:"An Roboter senden";
+      if(dialog.open){
+        result.textContent=edits?.length===0?"":
+          !edit?"Nur eine Änderung möglich. Weitere Änderungen rückgängig machen.":
+          edit.action==="del"?"Löschen hebt die Sperre auf.":
+          "0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
+      }
+      for(const id of ["limitH","limitV"])el(id).disabled=!selected;
+      const pts=p?.map(screen)||[];
+      const xs=pts.map(q=>q[0]/k),ys=pts.map(q=>q[1]*canvas.clientHeight/canvas.height);
+      const x=Math.min(...xs),y=Math.min(...ys),r=Math.max(...xs),b=Math.max(...ys);
+      const W=canvas.clientWidth,H=canvas.clientHeight;
+      const hit=parseFloat(getComputedStyle(el("limitX")).getPropertyValue("--grip-hit"))||26;
+      const edge=11,gap=hit+2,offset=hit/2+6;
+      const right=Math.min(W-edge,Math.max(edge+gap,r+offset));
+      const upper=Math.max(edge,Math.min(H-edge-gap,y-offset));
+      for(const [id,u,v] of [["limitRotate",Math.max(edge,Math.min(right-gap,x-offset)),upper],
+          ["limitX",right,upper],["limitResize",right,Math.min(H-edge,Math.max(upper+gap,b+offset))]]){
+        const btn=el(id);
+        btn.hidden=!selected||x>W||y>H||r<0||b<0;
+        if(!btn.hidden){btn.style.left=u+"px";btn.style.top=v+"px";}
+      }
+    };
+    const refresh=()=>{
+      index=Math.max(0,Math.min(index,zones.length-1));
+      pick.replaceChildren(...zones.map((z,i)=>new Option(names[z.kind]+" "+(z.id??"neu "+(i+1)),i)));
+      pick.selectedIndex=zones.length?index:-1;
+      draw();
+    };
+    const remember=()=>{
+      redo.length=0;
+      undo.push([structuredClone(zones),index]);if(undo.length>50)undo.shift();
+      dirty=true;notice("Ungespeichert");
+    };
+    pick.onchange=()=>{index=pick.selectedIndex;view(1);canvas.focus({preventScroll:true});};
+    el("limitAdd").onclick=()=>{
+      remember();
+      const kind=el("limitKind").value,[cx,cy]=grid(center());
+      const x=Math.max(left+15,Math.min(left+w-16,cx)),y=Math.max(top+10,Math.min(top+h-11,cy));
+      zones.push({kind,points:kind==="wall"?[[x-15,y],[x+15,y]]:rect([x-15,y-10],[x+15,y+10])});
+      index=zones.length-1;refresh();
+    };
+    el("limitDelete").onclick=()=>{remember();zones.splice(index,1);refresh();};
+    el("limitX").onclick=()=>el("limitDelete").click();
+    const orient=axis=>{
+      const z=zones[index];if(!z||drag)return;
+      const p=z.points,wall=p.length===2;
+      const [x,y]=p[0],[r,b]=p[wall?1:2];
+      let dx=r-x,dy=b-y;
+      if(axis){
+        const horizontal=(axis==="h")!==Boolean(rot%2);
+        if(wall){
+          const n=Math.round(dist(...p));
+          dx=horizontal?n:0;dy=horizontal?0:n;
+        }else if((Math.abs(dx)>=Math.abs(dy))!==horizontal)[dx,dy]=[dy,dx];
+        else return;
+      }else [dx,dy]=[-dy,dx];
+      if(!wall){dx=Math.abs(dx);dy=Math.abs(dy);}
+      // Keep the same grid anchor when odd and even spans swap axes.
+      const u=Math.floor((x+r)/2)-Math.floor(dx/2),v=Math.floor((y+b)/2)-Math.floor(dy/2);
+      const ends=[[u,v],[u+dx,v+dy]];
+      if(ends.some(([a,b])=>a<left||a>=left+w||b<top||b>=top+h)){
+        notice("Zuerst weiter zur Kartenmitte verschieben");return;
+      }
+      remember();z.points=wall?ends:rect(...ends);draw();
+    };
+    el("limitRotate").onclick=()=>orient();
+    el("limitH").onclick=()=>orient("h");
+    el("limitV").onclick=()=>orient("v");
+    el("limitResize").onpointerdown=e=>{
+      if(drag||!e.isPrimary||e.button!==0)return;
+      const points=zones[index].points,pts=points.map(screen);
+      const scores=pts.map(([x,y])=>x+y);
+      const handle=scores.indexOf(Math.max(...scores));
+      drag={id:e.pointerId,handle,start:grid(position(e)),points};
+      canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    };
+    const restore=(from,to)=>{
+      if(!from.length)return;
+      to.push([zones,index]);[zones,index]=from.pop();dirty=true;notice("Ungespeichert");refresh();
+    };
+    el("limitUndo").onclick=()=>restore(undo,redo);
+    el("limitRedo").onclick=()=>restore(redo,undo);
+    const persist=async(discard=false)=>{
+      if(saving||drag)return false;
+      if(this.map?.attributes?.map_stale||this.mapId!==a.jonr_map_id||
+          JSON.stringify(this.map?.attributes?.jonr_limits?.areas)!==original){
+        notice("Live-Karte geändert · Bitte neu öffnen");return false;
+      }
+      saving=true;dialog.inert=true;notice("Speichere in Home Assistant …");
+      try{
+        await this.h.callService("xiaomi_cloud_map_extractor","save_limit_draft",{
+          entity_id:this.cfg.entity,map_id:a.jonr_map_id,frame,baseline:report.fields,
+          revision,zones:discard?[]:zones,discard});
+        revision++;dirty=false;
+        try{localStorage.removeItem(key);}catch{}
+        notice("In Home Assistant gespeichert");
+        return true;
+      }catch(error){
+        notice(error?.message||"Speichern fehlgeschlagen");return false;
+      }finally{saving=false;dialog.inert=false;}
+    };
+    el("limitDiscard").onclick=async()=>{
+      if(!window.confirm("Gemeinsamen Entwurf auf allen Geräten verwerfen und Original laden?"))return;
+      if(!await persist(true))return;
+      zones=initial();undo.length=redo.length=0;dirty=false;notice("Original");refresh();view(1);
+    };
+    el("limitPreview").onclick=()=>{
+      const live=this.map?.attributes;
+      if(!live||live.map_stale||this.mapId!==a.jonr_map_id||
+          JSON.stringify(live.jonr_limits?.areas)!==original||
+          Object.values(report.fields).some(f=>f.skipped)){
+        notice("Kartendaten prüfen · Bitte neu öffnen");return;
+      }
+      try{
+        const packets=JonrRoomCard.limitPackets(this.mapId,initial(),zones);
+        if(!packets.length){notice("Keine Änderungen");return;}
+        window.alert("Paketvorschau · Keine Übertragung\n"+packets.map(p=>JSON.stringify(p)).join("\n"));
+      }catch(error){notice(error.message);}
+    };
+    send.onclick=async()=>{
+      if(!dialog.open||this.wallNotice?.level==="pending"||!singleChange()||drag)return;
+      const {wall,old,action}=singleChange();
+      const label=names[wall.kind],zone=wall.kind!=="wall";
+      const live=this.map?.attributes,map_id=a.jonr_map_id;
+      if(!live||live.map_stale||this.mapId!==map_id||this.vac?.attributes?.jonr_map_id!==map_id||
+          JSON.stringify(live.jonr_limits?.areas)!==original||
+          (live.jonr_control&&live.jonr_control!==this.cfg.entity)){
+        notice("Karte prüfen und Editor neu öffnen");return;
+      }
+      if(this.vac.state!=="docked"){notice("Zuerst andocken");return;}
+      const points=wall.points.flat();
+      const verb={add:"hinzufügen",mod:"ändern",del:"löschen"}[action];
+      const dimensions=metres(dist(...wall.points))+(zone?" × "+metres(dist(wall.points[1],wall.points[2])):"");
+      if(!window.confirm(label+" "+(old?old.id+" ":"")+"auf Karte "+map_id+" am Roboter "+verb+"?\n"+
+        (action==="mod"?"Bisher: "+old.points.join(" → ")+"\nNeu: ":"")+
+        wall.points.map(p=>p.join(", ")).join(" → ")+" · "+dimensions+" m\n"+
+        "Nur für JONR P20 Pro mit Firmware neuer als 4.3.9_0632. Rückweg zur Station freihalten. "+
+        "Lokales Rückgängig wirkt nicht am Roboter."))return;
+      if(!await persist())return;
+      dialog.close();
+      this._wallStatus("pending",label+" "+verb+" · Kartenabgleich läuft …");
+      try{
+        const edit=action!=="add";
+        const confirmation=zone?{kind:wall.kind,...(edit?{zone_id:old.id}:{}),
+          confirm_zone:({add:"ADD_ZONE",mod:"MOVE_ZONE",del:"DELETE_ZONE"})[action]}:
+          edit?{wall_id:old.id,confirm_edit:action==="del"?"DELETE_ONE_WALL":"MOVE_ONE_WALL"}:{confirm_add:"ADD_ONE_WALL"};
+        const service=zone?"edit_restricted_zone":edit?"edit_virtual_wall":"add_virtual_wall";
+        await this.h.callService("xiaomi_cloud_map_extractor",service,{
+          entity_id:this.cfg.entity,map_id,frame,baseline:report.fields,points,draft_revision:revision,...confirmation});
+        this._wallStatus("ok","✓ "+label+" "+({add:"hinzugefügt",mod:"geändert",del:"gelöscht"})[action]+" · Karte bestätigt");
+      }catch(error){
+        this._wallStatus("error",error?.message||"Nicht bestätigt. Nicht erneut senden. Xiaomi Home prüfen.");
+      }
+    };
+    el("saveDraft").onclick=()=>persist();
+    el("limitPlus").onclick=()=>view(zoom*1.25);
+    el("limitMinus").onclick=()=>view(zoom/1.25);
+    el("limitFit").onclick=()=>view(1);
+    const lock=el("limitLock");
+    const toggle=()=>{
+      locked=!locked;
+      lock.firstElementChild.setAttribute("icon",locked?"mdi:lock":"mdi:lock-open-outline");
+      lock.title=locked?"Verschieben erlauben":"Verschieben sperren · Rechte Maustaste oder zwei Finger";
+      lock.setAttribute("aria-label",lock.title);
+    };
+    locked=true;toggle();lock.onclick=toggle;
+    canvas.onwheel=e=>{e.preventDefault();if(!drag)view(zoom*(e.deltaY<0?1.15:1/1.15),position(e));};
+    canvas.oncontextmenu=e=>e.preventDefault();
+    const pair=()=>{
+      const [p,q]=touches.values();
+      return {point:[(p[0]+q[0])/2,(p[1]+q[1])/2],distance:Math.max(1,dist(p,q))};
+    };
+    canvas.onpointerdown=e=>{
+      canvas.focus({preventScroll:true});
+      if(e.button===2&&!locked){
+        pan={id:e.pointerId,pos:position(e)};canvas.setPointerCapture(e.pointerId);return;
+      }
+      if(e.pointerType==="touch"){
+        canvas.setPointerCapture(e.pointerId);
+        touches.set(e.pointerId,position(e));
+        if(touches.size===2){
+          if(drag?.moved){[zones,index]=undo.pop();refresh();}
+          drag=null;pinch=pair();return;
+        }
+      }
+      if(drag||e.button!==0||!e.isPrimary)return;
+      const pos=position(e),k=scale();
+      let handle=-1;
+      const hit=[index,...zones.map((_,i)=>i)].find(i=>{
+        const z=zones[i];if(!z)return false;
+        const ds=z.points.map(p=>dist(screen(p),pos)),d=Math.min(...ds);
+        handle=d<=12*k?ds.indexOf(d):-1;
+        ctx.lineWidth=16*k;
+        return handle>=0||ctx.isPointInPath(line(z),...pos)||ctx.isPointInStroke(line(z),...pos);
+      });
+      if(hit===undefined)return;
+      if(hit!==index)handle=-1;
+      index=hit;refresh();
+      drag={id:e.pointerId,handle,start:grid(pos),points:zones[index].points};
+      canvas.setPointerCapture(e.pointerId);
+    };
+    const move=(points,handle,dx,dy,first)=>{
+      if(first&&!dx&&!dy)return false;
+      const moved=points.map(([u,v],i)=>{
+        if(handle<0)return [u+dx,v+dy];
+        if(points.length===2)return i===handle?[u+dx,v+dy]:[u,v];
+        const [cx,cy]=points[handle];
+        return [u===cx?u+dx:u,v===cy?v+dy:v];
+      });
+      if(moved.some(([u,v],i)=>u<Math.min(left,points[i][0])||v<Math.min(top,points[i][1])||
+        u>Math.max(left+w-1,points[i][0])||v>Math.max(top+h-1,points[i][1]))||
+        moved.some((p,i)=>!dist(p,moved[(i+1)%moved.length])))return;
+      if(first)remember();
+      zones[index].points=moved;draw();
+      return true;
+    };
+    canvas.onpointermove=e=>{
+      const pos=position(e);
+      if(pan?.id===e.pointerId){view(zoom,pan.pos,pos);pan.pos=pos;return;}
+      if(touches.has(e.pointerId))touches.set(e.pointerId,pos);
+      if(pinch&&touches.size>=2){
+        const next=pair();
+        view(zoom*next.distance/pinch.distance,pinch.point,locked?pinch.point:next.point);
+        pinch=next;return;
+      }
+      if(!drag||drag.id!==e.pointerId)return;
+      const [x,y]=grid(pos),{points,start,handle}=drag;
+      if(move(points,handle,x-start[0],y-start[1],!drag.moved))drag.moved=true;
+    };
+    canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
+      touches.delete(e.pointerId);
+      if(touches.size<2)pinch=null;
+      if(pan?.id===e.pointerId)pan=null;
+      if(drag?.id===e.pointerId)drag=null;
+    };
+    dialog.onkeydown=e=>{
+      if(help.open){
+        if(e.key==="Escape"){e.preventDefault();e.stopPropagation();hideHelp();}
+        return;
+      }
+      if(e.target.tagName==="SELECT"||e.altKey||drag||pan||pinch)return;
+      const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+      const arrow={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}[key];
+      const kind={w:"wall",n:"no_go",m:"no_mop"}[key];
+      const action=ctrl?{s:"saveDraft",z:e.shiftKey?"limitRedo":"limitUndo",y:"limitRedo"}[key]:
+        {r:"limitRotate",h:"limitH",v:"limitV",delete:"limitDelete",backspace:"limitDelete",insert:"limitAdd","+":"limitPlus","=":"limitPlus","-":"limitMinus","0":"limitFit"}[key];
+      if(!action&&(ctrl||(!arrow&&!kind)))return;
+      e.preventDefault();e.stopPropagation();
+      if(e.repeat&&!arrow)return;
+      if(action){el(action).click();return;}
+      if(kind){if(el("limitAdd").disabled)return;el("limitKind").value=kind;el("limitAdd").click();return;}
+      if(!zones[index])return;
+      const [x,y]=arrow,[u,v]=[[x,y],[-y,x],[-x,-y],[y,-x]][rot],step=e.shiftKey?10:1;
+      move(zones[index].points,-1,u*step,v*step,true);
+    };
+    const close=()=>{
+      if(!saving&&(!dirty||window.confirm("Ungespeicherte Änderungen verwerfen?"))){
+        dialog.close();
+      }
+    };
+    el("limitClose").onclick=close;
+    dialog.onclick=e=>{
+      const dismiss=backdropPress && onBackdrop(e);
+      backdropPress=false;
+      if(dismiss)close();
+    };
+    dialog.oncancel=e=>{e.preventDefault();close();};
+    img.onload=()=>{
+      if(!this.isConnected||dialog.open||this.menu!=="prefs"||this.map?.attributes?.jonr_map_id!==a.jonr_map_id)return;
+      canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+      canvas.style.width="min(100%,"+52*canvas.width/canvas.height+"dvh)";
+      this._closePopup();dialog.showModal();refresh();canvas.focus({preventScroll:true});
+    };
+    img.onerror=()=>window.alert("Editorbild konnte nicht geladen werden.");
+    img.src=(url.startsWith("/")?this.h.hassUrl(url):url)+(url.includes("?")?"&":"?")+"v="+encodeURIComponent(source.state);
+  }
+  _editRoom(id,style){
+    const select=this.$("editRoom");
+    select.replaceChildren();
+    for(const [key,name] of Object.entries(this.rooms||{}))select.add(new Option(key+" · "+name,key));
+    if(Object.hasOwn(this.rooms||{},id))select.value=id;
+    this.editId=select.value;
+    this.editMap=this.mapId;
+    this.$("roomHeading").textContent="Kartenverwaltung · Karte "+(this.mapId||"–");
+    const s=style||this.styles?.[this.editId]||{};
+    this.$("editName").value=s.name||"";
+    this.$("editName").placeholder=this.originalRooms?.[this.editId]||"";
+    this.$("editCategory").value=s.category||"";
+    this.$("editIcon").value=s.icon||"";
+    this.editColor=s.color||"";
+    this._roomPreview();
+  }
+  _roomPreview(){
+    const preview=this.$("roomPreview"),icon=this.$("editIcon").value;
+    preview.style.background=this.editColor||"var(--secondary-background-color)";
+    preview.style.color=this.editColor?"#101923":"inherit";
+    preview.replaceChildren();
+    if(icon){
+      const i=document.createElement("ha-icon");
+      i.setAttribute("icon","mdi:"+icon);preview.append(i);
+    }
+    const name=this.$("editName").value.trim()||this.originalRooms?.[this.editId];
+    preview.append(this.editId?" "+this.editId+" · "+name:"Keine Räume verfügbar");
+    for(const b of this.$("swatches").children)b.setAttribute("aria-pressed",String(b.value===this.editColor));
+    this.$("roomSave").disabled=this.$("roomReset").disabled=!!this.roomSaving||!this.editId||
+      !this.editMap||["0","None"].includes(String(this.editMap))||this.editMap!==this.vac?.attributes?.jonr_map_id;
+  }
+  async _saveRoom(reset){
+    if(this.roomSaving || this.editMap!==this.mapId || !this.editId)return;
+    if(reset&&!window.confirm("Raum "+this.editId+" auf Originaldarstellung zurücksetzen?"))return;
+    const id=this.editId,map=this.editMap;
+    const style=reset?{}:{name:this.$("editName").value.trim(),category:this.$("editCategory").value,
+      icon:this.$("editIcon").value,color:this.editColor};
+    this.roomSaving=true;this._roomPreview();this._feedback("pending");
+    try{
+      await this.h.callService("xiaomi_cloud_map_extractor","set_room_style",
+        {entity_id:this.cfg.entity,map_id:map,room_id:Number(id),...style});
+      if(this.editId===id&&this.mapId===map)this._editRoom(id,style);
+      this._feedback("","Gespeichert");
+    }catch(e){this._feedback("error",e.message);}
+    finally{this.roomSaving=false;this._roomPreview();}
+  }
+  _roomGestures(pin,id){
+    let timer,held=false;
+    const cancel=()=>clearTimeout(timer);
+    const open=()=>{
+      cancel();
+      if(!pin.isConnected||pin.hidden)return;
+      if(this.menu!=="prefs")this._openPopup("prefs",this.$("gear"),"Einstellungen");
+      this.editId=id;this.roomTab.click();
+    };
+    pin.oncontextmenu=e=>{e.preventDefault();open();};
+    pin.onpointerdown=e=>{
+      cancel();held=false;
+      if(e.button!==0||!e.isPrimary)return;
+      pin.onpointermove=p=>{if(Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)>8)cancel();};
+      timer=setTimeout(()=>{held=true;open();},550);
+    };
+    pin.onpointercancel=pin.onpointerleave=pin.onpointerup=cancel;
+    pin.addEventListener("click",e=>{if(held){held=false;e.stopImmediatePropagation();}},true);
   }
   _area(){
     const area=this.vac?.attributes?.clean_area;
@@ -655,7 +1440,31 @@ class JonrRoomCard extends HTMLElement {
   _activeCycle(){
     return {HotDry:"dry",WindDry:"dry",WashMop:"wash",ClctDust:"empty"}[this.vac?.attributes?.station_status_raw];
   }
+  _syncDrive(){
+    if(this.menu!=="remote")return;
+    const a=this.vac?.attributes||{};
+    const ready=this.vac?.state==="idle" && a.raw_status===1 && !a.fault && !a.station_error_raw;
+    for(const button of this.$("drive").children)
+      button.disabled=button.id!=="driveStop" && (!ready||!!this.drivePending||!!this.driveError);
+    this.$("driveStatus").textContent=this.driveError || (this.drivePending?"Befehl läuft …":
+      ready?"Bereit · Nur auf Sicht fahren":"Nur im Standby außerhalb der Station");
+  }
+  async _drive(direction){
+    if(this.drivePending && direction!=="stop")return;
+    this.drivePending=(this.drivePending||0)+1;
+    this._syncDrive();
+    try{
+      await this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id:this.cfg.entity,direction});
+      if(direction==="stop")this.driveError="";
+    }catch(e){
+      this.driveError="Befehl nicht bestätigt. Bei Bewegung am Gerät stoppen. Mit Stopp erneut versuchen.";
+    }finally{
+      this.drivePending--;
+      this._syncDrive();
+    }
+  }
   _syncPreferences(){
+    this._syncDrive();
     if(!this.inputs || (this.$("prefs").hidden && this.menu!=="dock"))return;
     const a=this.vac?.attributes || {};
     const busy=!!this.saving || !this.vac || ["unknown","unavailable"].includes(this.vac.state);
@@ -703,6 +1512,24 @@ class JonrRoomCard extends HTMLElement {
       }
     }
   }
+  _guardPanMenu(event){
+    event.preventDefault();
+    this.panGuard?.abort();
+    const guard=this.panGuard=new AbortController();
+    const options={capture:true,signal:guard.signal};
+    const clear=()=>guard.abort();
+    // Windows can target the element under the cursor after pointer capture ends.
+    window.addEventListener("contextmenu",e=>{
+      if(e.button!==2)return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },options);
+    window.addEventListener("pointerup",e=>{
+      if(e.pointerId===event.pointerId)setTimeout(clear,350);
+    },options);
+    for(const name of ["pointerdown","pointercancel","blur"])
+      window.addEventListener(name,clear,options);
+  }
   _navigation(icon){
     const map=this.$("map"), view=this.$("view"), touches=new Map();
     this.zoom=1;
@@ -749,8 +1576,9 @@ class JonrRoomCard extends HTMLElement {
         distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
     };
     map.addEventListener("pointerdown",e=>{
+      if(e.button===2 && e.target.closest?.("#pins button"))return;
       if(e.button===2 && pan && e.pointerType==="mouse"){
-        e.preventDefault();right=e;map.setPointerCapture(e.pointerId);return;
+        this._guardPanMenu(e);right=e;map.setPointerCapture(e.pointerId);return;
       }
       if(e.pointerType!=="touch"){ignore=false;return;}
       if(!touches.size)ignore=false;
@@ -842,8 +1670,8 @@ class JonrRoomCard extends HTMLElement {
       const life=a[key+"_life"];
       if(code && [Number(a.fault),Number(a.station_error_raw)].includes(code)){
         warnings.set(name,{level:"urgent",hint:code===4501?"Beutel fehlt":"Blockierung prüfen"});
-      }else if(Number.isFinite(life) && life>=0 && life<=15){
-        warnings.set(name,{level:life<=5?"urgent":"low",hint:key==="dust_bag"?"Wechsel prüfen":"Wartung prüfen"});
+      }else if(Number.isFinite(life) && life>=0 && life<=30){
+        warnings.set(name,{level:life<=10?"urgent":"low",hint:key==="dust_bag"?"Wechsel prüfen":"Wartung prüfen"});
       }
     }
     return warnings;
@@ -867,8 +1695,10 @@ class JonrRoomCard extends HTMLElement {
       (i?"Station: ":"")+(codes[n] || "Fehler "+n):"").filter(Boolean):[];
     if(vac?.state==="error" && !messages.length)messages.push("Roboterfehler");
     const ok=live && faults.every(n=>n===0 || n==="0");
-    health.setAttribute?.("data-level",messages.length?"error":ok?"ok":"unknown");
-    health.textContent=messages.join(" · ") || (ok?"✓ Keine Fehler":"Fehlerstatus unbekannt");
+    const notice=this.wallNotice;
+    health.setAttribute?.("data-level",messages.length?"error":notice?.level||(ok?"ok":"unknown"));
+    health.textContent=[...messages,notice?.text].filter(Boolean).join(" · ") ||
+      (ok?"✓ Keine Fehler":"Fehlerstatus unbekannt");
     this.$("maintenance").textContent=live?Object.entries({filter:"Filter",dust_bag:"Beutel",
       main_brush:"Hauptbürste",side_brush:"Seitenbürste",mop:"Mopp"}).map(([key,name])=>{
         const n=a[key+"_life"];
@@ -901,9 +1731,8 @@ class JonrRoomCard extends HTMLElement {
     this._alerts(vac,a);
     const speeds=a.fan_speed_list || [];
     if(speeds.length)this.$("fan").replaceChildren(...speeds.map(s=>new Option("Saugen: "+s,s)));
-    this.$("fan").value=a.fan_speed || "";
     this.$("fan").disabled=!speeds.length;
-    this.$("water").value=["low","mid","high"][a.water_level_raw] || "";
+    for(const key of ["fan","water"])this._syncLevel(key);
     const frame=b.zone_frame;
     this.geometry=Array.isArray(frame) && frame.length===5 && frame.every(Number.isInteger)
       && [0,90,180,270].includes(frame[4]) ? frame : null;
@@ -914,11 +1743,15 @@ class JonrRoomCard extends HTMLElement {
       this.frame = url+map.state;
       img.src = (url.startsWith("/") ? hass.hassUrl(url) : url)+(url.includes("?")?"&":"?")+"v=1.0-"+encodeURIComponent(map.state);
     }
+    const drying=a.drying_minutes_estimated>0
+      ? "Mopps werden getrocknet (ca. "+a.drying_minutes_estimated+" min)"
+      : "Mopps werden getrocknet";
     const station=Number(a.raw_status)===18 ? ({
-      HotDry:"Mopps werden getrocknet", WindDry:"Mopps werden getrocknet",
+      HotDry:drying, WindDry:drying,
       WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
     }[a.station_status_raw] || "Station ist beschäftigt") : null;
-    this.$("status").textContent = station || a.status_de || vac?.state || "Nicht verfügbar";
+    this.$("status").textContent = (b.map_stale?"Karte veraltet · ":"")+
+      (station || a.status_de || vac?.state || "Nicht verfügbar");
     this.$("battery").textContent = (a.battery ?? "–")+" %";
     this._area();
     this._syncPreferences();
@@ -926,12 +1759,14 @@ class JonrRoomCard extends HTMLElement {
     this.$("time").textContent = a.clean_time_label || "–";
     if(this.menu)this._metrics();
     this.mapId = b.jonr_map_id;
-    this.ready = !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
+    this.ready = !b.map_stale && !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
       (!b.jonr_control || b.jonr_control===this.cfg.entity) &&
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
-    this.rooms = Object.fromEntries(Object.entries(a.room_ids || {}).filter(([id]) =>
+    this.styles=this.mapId===a.jonr_map_id?a.room_styles||{}:{};
+    this.originalRooms = Object.fromEntries(Object.entries(a.room_ids || {}).filter(([id]) =>
       Object.hasOwn(b.rooms || {},id) && Number.isInteger(+id) && +id>=3 && +id<=63));
-    const signature = JSON.stringify([this.cfg.entity,this.mapId,this.rooms,this.geometry]);
+    this.rooms=Object.fromEntries(Object.entries(this.originalRooms).map(([id,name])=>[id,this.styles[id]?.name||name]));
+    const signature = JSON.stringify([this.cfg.entity,this.mapId,Object.keys(this.rooms),this.geometry]);
     if (signature !== this.signature) {
       this.signature = signature;
       this._transform?.(1);
@@ -949,6 +1784,7 @@ class JonrRoomCard extends HTMLElement {
         pin.textContent = id;
         tip.textContent = name;
         pin.append(tip);
+        this._roomGestures(pin,id);
         pin.setAttribute("aria-label",id+" "+name);
         item.textContent = id+" · "+name;
         pin.onclick = item.onclick = () => {
@@ -963,8 +1799,24 @@ class JonrRoomCard extends HTMLElement {
         this.buttons.push({id,pin,item});
       }
     }
+    const appearance=JSON.stringify([signature,this.rooms,this.styles]);
+    if(appearance!==this.appearance){
+      this.appearance=appearance;
+      for(const {id,pin,item} of this.buttons){
+        const s=this.styles[id]||{},name=this.rooms[id]===id?"Raum "+id:this.rooms[id];
+        pin.firstElementChild.textContent=name;
+        pin.setAttribute("aria-label",id+" "+name);
+        item.textContent=id+" · "+name+(s.category?" · "+s.category:"");
+        pin.querySelector("ha-icon")?.remove();
+        if(s.icon){
+          const icon=document.createElement("ha-icon");
+          icon.setAttribute("icon","mdi:"+s.icon);pin.append(icon);
+        }
+      }
+      if(this.menu==="prefs"&&!this.$("roomEditor").hidden)this._editRoom(this.editId);
+    }
     const dock=this.$("dock"),point=b.dock_point;
-    dock.hidden=!url || (b.jonr_control && b.jonr_control!==this.cfg.entity) ||
+    dock.hidden=!!b.map_stale || !url || (b.jonr_control && b.jonr_control!==this.cfg.entity) ||
       (this.mapId!=null && a.jonr_map_id!=null && String(this.mapId)!==String(a.jonr_map_id)) ||
       !Array.isArray(point) || point.length!==2 ||
       !point.every(n=>Number.isFinite(n) && n>=0 && n<=100);
@@ -1053,13 +1905,97 @@ class JonrRoomCard extends HTMLElement {
     this.$("start").disabled = !!this.busy || !!this.drag || !this.ready || !(zone?this._zone():this.ids.size) ||
       !["idle","docked"].includes(this.vac?.state);
   }
-  async start(){
+  _syncLevel(key){
+    const a=this.vac?.attributes || {};
+    const reported=key==="fan"?a.fan_speed:["low","mid","high"][a.water_level_raw];
+    const pending=this.pendingLevels[key];
+    if(pending && reported===pending.value){
+      clearTimeout(pending.timer);
+      delete this.pendingLevels[key];
+    }
+    const btn=this.$(key+"Btn"),select=this.$(key);
+    select.value=this.pendingLevels[key]?.value ?? reported ?? "";
+    const empty=({quiet:100,standard:50,strong:0,turbo:0,low:100,mid:50,high:0})[select.value];
+    btn.style.setProperty("--empty",(empty??100)+"%");
+    btn.classList.toggle("turbo",key==="fan" && select.value==="turbo");
+    btn.classList.toggle("quiet",key==="fan" && select.value==="quiet");
+    btn.title=select.getAttribute("aria-label")+": "+(this._levelName(select.value)||"Unbekannt")+
+      (this.pendingLevels[key]?" (Bestätigung ausstehend)":"");
+    btn.setAttribute("aria-label",btn.title);
+  }
+  async _setLevel(key,value){
+    const pending={value};
+    clearTimeout(this.pendingLevels[key]?.timer);
+    this.pendingLevels[key]=pending;
+    const revert=()=>{
+      if(this.pendingLevels[key]!==pending)return false;
+      clearTimeout(pending.timer);
+      delete this.pendingLevels[key];
+      this._syncLevel(key);
+      return true;
+    };
+    pending.timer=setTimeout(()=>{
+      if(revert())this.$("msg").textContent=(key==="fan"?"Saugleistung":"Wassermenge")+" nicht bestätigt";
+    },40000);
+    this._syncLevel(key);
+    const entity_id=this.cfg.entity;
+    try{
+      if(key==="fan")await this.h.callService("vacuum","set_fan_speed",{entity_id,fan_speed:value});
+      else await this.h.callService("xiaomi_cloud_map_extractor","set_water_level",{entity_id,level:value});
+    }catch(error){
+      revert();
+      throw error;
+    }
+  }
+  _levelName(value){
+    return ({quiet:"Leise",standard:"Standard",strong:"Stark",turbo:"Turbo",low:"Niedrig",mid:"Mittel",high:"Hoch"})[value] || value;
+  }
+  _quietNow(){
+    const a=this.vac?.attributes;
+    if(a?.jonr_settings?.disturb!=="on")return false;
+    const [from,to]=(a.quiet_hours || "").split(" - ");
+    if(!from || !to)return false;
+    const now=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit",timeZone:this.h.config?.time_zone});
+    return from<=to?now>=from && now<to:now>=from || now<to;
+  }
+  _lowLevels(){
+    const keys=[];
+    if(this.$("mode").value!=="mop" && this.$("fan").value==="quiet" && !this._quietNow())keys.push("fan");
+    if(this.$("water").value==="low")keys.push("water");
+    return keys;
+  }
+  _reviewLevels(choices){
+    const fields=[];
+    for(const key of this._lowLevels()){
+      const source=this.$(key),select=document.createElement("select"),label=document.createElement("label");
+      label.textContent=key==="fan"?"Saugen: Leise":"Wasser: Niedrig";
+      for(const opt of source.options)select.add(new Option(this._levelName(opt.value),opt.value));
+      select.value=source.value;
+      fields.push({key,select,original:source.value});
+      label.append(select);
+      choices.append(label);
+    }
+    const button=document.createElement("button");
+    button.id="confirmStart";
+    button.textContent="Reinigung starten";
+    button.onclick=()=>{
+      this._closePopup();
+      this.start(fields);
+    };
+    choices.append(button);
+  }
+  async start(fields){
     if (this.$("start").disabled) return;
+    if(!fields && this._lowLevels().length)return this._openPopup("review",this.$("start"),"Stufen prüfen");
     clearTimeout(this.noticeTimer);
     this.busy=true; this.update();
     this.$("msg").textContent="Auftrag wird übermittelt …";
     const plan=this.zoning?null:{ids:[...this.ids],map:this.mapId,seen:new Set(),until:Date.now()+90000};
     try {
+      for(const {key,select,original} of fields || []){
+        if(select.value===original)continue;
+        await this._setLevel(key,select.value);
+      }
       await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
         entity_id:this.cfg.entity, map_id:this.mapId, passes:Number(this.$("passes").value),
         ...(this.zoning?this._zone():{room_ids:[...this.ids].map(Number)}),
@@ -1091,6 +2027,7 @@ customElements.define('ha-icon',class extends HTMLElement{
  attributeChangedCallback(){this.className='mdi mdi-'+this.getAttribute('icon').slice(4);this.style.fontSize='var(--mdc-icon-size,20px)'}
 });
 const card=document.querySelector('jonr-room-card');
+let limits=[{kind:'no_go',id:10,field:4,type:2,points:[[480,50],[550,50],[550,100],[480,100]]}];
 card.setConfig({});
 card.shadowRoot.append(document.getElementById('icons').cloneNode(true));
 const c=document.createElement('canvas');c.width=600;c.height=510;
@@ -1116,7 +2053,20 @@ function render(){
  a.current_room_duration=room?(step%60)*10:null;
  a.cleaning_progress=state==='cleaning'?Math.round(100*step/(route.length*60)):null;
  a.status_de={idle:'Bereit',docked:'Angedockt',cleaning:mode,paused:'Pausiert',returning:'Rückfahrt'}[state];
- card.hass={callService,states:{[card.cfg.entity]:{state,attributes:{...a}},[card.cfg.image]:{state:String(++frame),attributes:{
+ const picture=c.toDataURL()+'#';
+ const fields={};
+ for(const field of [4,5]){
+   const raw=limits.filter(z=>z.field===field).map(z=>[z.id,z.type,...z.points.flat()].join(',')).join(';');
+   fields[field]=raw?{status:'ok',raw}:{status:'empty'};
+ }
+ for(const z of limits){
+   g.beginPath();for(const pt of z.points)g.lineTo(...pt);
+   if(z.type===2)g.closePath();
+   g.lineWidth=3;g.strokeStyle=z.field===5?'#ffac24':'#ef3554';g.stroke();
+ }
+ a.drying_minutes_estimated=station && a.station_status_raw==='HotDry'?Math.ceil(station*a.jonr_settings.drying_time/65):null;
+ card.hass={callService,states:{editor:{state:String(frame),attributes:{entity_picture:picture,jonr_editor_for:card.cfg.image,editor_map_id:'demo'}},[card.cfg.entity]:{state,attributes:{...a}},[card.cfg.image]:{state:String(++frame),attributes:{
+  jonr_limits:{areas:structuredClone(limits),fields},
   entity_picture:c.toDataURL()+'#',zone_frame:[0,0,600,510,0],room_points:points,rooms,jonr_map_id:'demo',jonr_room:room,dock_point:[64/6,130/5.1]}}}};
 }
 function dock(){state='docked';room=null;station=home=0;Object.assign(a,{raw_status:13,station_status_raw:'Charged',station_status_de:'Geladen'})}
@@ -1139,10 +2089,23 @@ async function callService(domain,action,d){
  else if(action==='set_water_level')a.water_level_raw=['low','mid','high'].indexOf(d.level);
  else if(action==='configure_robot')a.jonr_settings[d.setting]=d.value;
  else if(action==='set_quiet_hours')a.quiet_hours=d.start+' - '+d.end;
+ else if(action==='save_limit_draft')a.limit_draft=d.discard?null:{...structuredClone(d),revision:d.revision+1};
+ else if(['edit_restricted_zone','edit_virtual_wall','add_virtual_wall'].includes(action)){
+   const kind=d.kind||'wall',field=kind==='no_mop'?5:4,type=kind==='wall'?1:2;
+   let id=d.zone_id??d.wall_id;
+   if(id==null){id=kind==='no_go'?10:0;while(limits.some(z=>z.field===field&&z.id===id))id++}
+   limits=limits.filter(z=>z.field!==field||z.id!==id);
+   if(!(d.confirm_zone||d.confirm_edit||'').startsWith('DELETE')){
+     const points=[];for(let i=0;i<d.points.length;i+=2)points.push(d.points.slice(i,i+2));
+     limits.push({id,kind,field,type,points});
+   }
+   a.limit_draft=null;
+ }
+ else throw Error('In der Simulation nicht verfügbar');
  render();
 }
 function tick(){
- if(station){if(!--station){dock();render()}return}
+ if(station){if(!--station)dock();render();return}
  if(home){const [x,y]=trail.at(-1)||[64,162];trail.push([x+(64-x)/home,y+(162-y)/home]);if(!--home)dock()}
  else if(state==='cleaning'){
   const [id,x,y,w,h]=route[Math.floor(step/60)],line=Math.floor(step%60/10),u=step%10/9;

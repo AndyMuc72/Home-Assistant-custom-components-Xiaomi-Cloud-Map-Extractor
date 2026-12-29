@@ -2,7 +2,7 @@
 
 [JONR-Wiki: Bedienung, Sperrzonen und Tastenkürzel](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/wiki) · [Kurzanleitung im Repository](docs/jonr/Wiki.md)
 
-**[Simulation starten](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/)** · [Video ansehen (44 Sekunden)](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html) · [20 Screenshots zum Ablauf](docs/jonr/simulation/README.md)
+**[Simulation starten](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/)** · [Video ansehen](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html) · [Screenshots zum Ablauf](docs/jonr/simulation/README.md)
 
 Probiere die Karte ohne Anmeldung und ohne Roboter aus: Tippe auf **7**, dann auf **4** und auf **Start**. Die Demo zeigt die Fahrt im Zeitraffer mit Beispieldaten. Sie sendet keine Befehle an Geräte.
 

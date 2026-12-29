@@ -8,6 +8,13 @@ Die Simulation verwendet die Dashboard-Karte mit einem erfundenen Grundriss und 
 
 Die Bilder lassen sich einzeln vergrößern.
 
+## Stufen und Sperrzonen ausprobieren
+
+Wähle die niedrigste Wassermenge und starte eine Raumreinigung, um die Stufen vor dem Start zu prüfen. Unter **Einstellungen → Karten → Sperrzonen** kannst du eine virtuelle Wand hinzufügen. Die Änderungen bleiben in der Simulation und gehen beim Neuladen verloren.
+
+<a href="pruefen.png"><img width="35%" src="pruefen.png" alt="Stufen prüfen"></a>
+<a href="editor.png"><img width="35%" src="editor.png" alt="Sperrzonen bearbeiten"></a>
+
 ## Vom Start zur Raumwahl
 
 <a href="start.png"><img width="23%" src="start.png" alt="Startansicht"></a>
