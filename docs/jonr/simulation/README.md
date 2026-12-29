@@ -8,6 +8,12 @@ Die Simulation verwendet die Dashboard-Karte mit einem erfundenen Grundriss und 
 
 Die Bilder lassen sich einzeln vergrößern.
 
+## Fernsteuerung
+
+Öffne das Gamepad und bestätige **Ausparken**. Im simulierten Standby kannst du das Steuerkreuz testen und mit **Zur Station** zurückfahren. Die Simulation bildet keine reale Ausparkdistanz ab.
+
+<img src="fernsteuerung.png" width="36%" alt="Angedockt"> <img src="ausparken.png" width="36%" alt="Fahrbereit">
+
 ## Stufen und Sperrzonen ausprobieren
 
 Wähle die niedrigste Wassermenge und starte eine Raumreinigung, um die Stufen vor dem Start zu prüfen. Unter **Einstellungen → Karten → Sperrzonen** kannst du eine virtuelle Wand hinzufügen. Die Änderungen bleiben in der Simulation und gehen beim Neuladen verloren.
