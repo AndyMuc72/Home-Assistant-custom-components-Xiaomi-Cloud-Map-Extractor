@@ -59,6 +59,8 @@ Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ec
 
 ### Einstellungen über das Zahnrad
 
+Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den aktiven Tab schließt das Menü.
+
 Neben **Einstellungen** zeigt die Karte den Versandstatus: Grau beim Senden, Grün nach erfolgreicher Übermittlung und Rot bei einem Fehler. Ob die Station tatsächlich arbeitet, erkennst du am aktiven Symbol und am pulsierenden Ring auf der Karte. Bei reduzierten Bewegungen bleibt der Ring statisch.
 
 Das Zahnrad öffnet ein Pop-up über der Bedienleiste. Es startet immer mit **Station**, damit Entleeren, Trocknen und Waschen sofort erreichbar sind. Die vier Reiter bleiben beim Wechsel unten an derselben Stelle. Nicht gemeldete Einstellungen bleiben deaktiviert.
@@ -114,7 +116,7 @@ Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orang
 
 Am ausgewählten Objekt: oben links um 90° im Uhrzeigersinn drehen (R), oben rechts mit X löschen, unten rechts zum Ändern der Größe ziehen. H und V richten Wände bzw. die lange Rechteckseite waagrecht oder senkrecht aus. Die JSON-Taste zeigt die geplanten Änderungspakete für Firmware neuer als 4.3.9_0632 an. Sie sendet nichts.
 
-**Beta: Jeweils eine Wand anlegen, verschieben oder löschen und am Roboter bestätigen.** [Wandtest](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/wiki/Sperrzonen). Unter Zahnrad → Karten → Sperrzonen · Editor einen Bereich antippen oder aus der Liste auswählen. Ziehe die Fläche oder Linie zum Verschieben und die weißen Punkte zum Ändern der Größe oder Richtung. Die Maße beruhen auf einem Raster von 5 cm. „+ Hinzufügen“ legt den gewählten Typ in der Kartenmitte an.
+**Beta: Jeweils eine Wand, No-Go-Zone oder Nicht-Wisch-Zone anlegen, verschieben oder löschen und am Roboter bestätigen.** [Wandtest](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/wiki/Sperrzonen). Unter Zahnrad → Karten → Sperrzonen · Editor einen Bereich antippen oder aus der Liste auswählen. Ziehe die Fläche oder Linie zum Verschieben und die weißen Punkte zum Ändern der Größe oder Richtung. Die Maße beruhen auf einem Raster von 5 cm. „+ Hinzufügen“ legt den gewählten Typ in der Kartenmitte an.
 
 „Entwurf speichern“ sichert die Sperren in Home Assistant pro Roboter und Karte. Öffne den Editor auf dem anderen Gerät neu. Bei geänderten Sperren wird das neue Original statt des alten Entwurfs geöffnet. „Original laden“ entfernt den gemeinsamen Entwurf auf allen Geräten und zeigt die beim Öffnen eingelesenen Sperren wieder an. Gesendete Wände in Xiaomi Home prüfen und dort bei Bedarf löschen. Das zusätzliche Bild „JONR Editor“ enthält absichtlich keine Sperren und ist nicht die Live-Karte.
 

@@ -44,7 +44,7 @@ class WallTest(unittest.IsolatedAsyncioTestCase):
         self.dev.wall_device_info.return_value = ("xtl.vacuum.xm2216","4.5.6_0805")
         self.dev.status.return_value = Obj(raw_status=13,station_status_raw="ChargeAsleep",fault=0,station_error_raw=0)
         self.dev.xtl_add_wall_once.return_value = {"code":0}
-        self.entity = Obj(_device=self.dev,_host="test",_lock=asyncio.Lock(),wall_busy=False,
+        self.entity = Obj(_device=self.dev,_host="test",_lock=asyncio.Lock(),_draft_lock=asyncio.Lock(),wall_busy=False,
                           _last_request=0,wall_store=Obj(async_load=AsyncMock(return_value=None),async_save=AsyncMock()),
                           hass=Obj(data={"xcme_wall_maps":{"test":coord}},async_add_executor_job=job))
 
@@ -82,6 +82,32 @@ class WallTest(unittest.IsolatedAsyncioTestCase):
     def send(self):
         return _write_wall(self.entity,"1",self.frame,self.fields,self.points,"add",None)
 
+    def test_zone_operations(self):
+        for kind, field, mode in (("no_go",4,1), ("no_mop",5,2)):
+            rid = 10 if field==4 else 0
+            old = dict(kind=kind,field=field,id=rid,type=2,points=[[450,210],[470,210],[470,230],[450,230]])
+            before = dict(fields=self.fields,areas=[self.report["areas"][0],old])
+            self.data._jonr_limit_report = before
+            for action in ("add","mod","del"):
+                points = [480,210,500,210,500,230,480,230] if action!="del" else sum(old["points"],[])
+                ident = None if action=="add" else rid
+                packet = json.loads(wall["wall_request"](self.data,"1",self.frame,self.fields,points,action,ident,kind))
+                item, = packet["virtuaList"]
+                self.assertEqual((item["type"],item["mode"],item["action"]),(2,mode,action))
+                self.assertEqual(item["point"],",".join(map(str,points)))
+                self.assertEqual(item.get("id"),ident)
+                expected = list(before["areas"] if action=="add" else before["areas"][:1])
+                if action!="del":
+                    expected.append(dict(old,id=rid+1,points=[[500,230],[500,210],[480,210],[480,230]]))
+                after = dict(fields=self.fields,areas=expected)
+                self.assertTrue(wall["confirmed"](before,after,points,action,ident,kind))
+                self.assertFalse(wall["confirmed"](before,before,points,action,ident,kind))
+                expected.pop(0)
+                self.assertFalse(wall["confirmed"](before,after,points,action,ident,kind))
+            for bad in ([380,360,420,360,420,400,380,400],[440,310,460,310,459,330,440,330]):
+                with self.assertRaises(ValueError):
+                    wall["wall_request"](self.data,"1",self.frame,self.fields,bad,"add",None,kind)
+
     def test_move_delete(self):
         area = self.report["areas"][0]
         for action in ("mod","del"):
@@ -117,6 +143,20 @@ class WallTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(packet,dict(index=0,total=1,virtuaList=[
             dict(type=1,mapId=1,action="add",mode=1,aid=1,isActive=True,point="410,310,440,310")]))
         self.assertEqual(self.entity.wall_store.async_save.await_count,2)
+
+    async def test_live_update_during_send(self):
+        coord = self.entity.hass.data["xcme_wall_maps"]["test"]
+        def send(payload):
+            coord.data.last_successful_update_timestamp += 1
+            new = dict(kind="wall",field=4,id=1,type=1,points=[[410,310],[440,310]])
+            self.data._jonr_limit_report = dict(fields=self.fields,areas=self.report["areas"]+[new])
+            return {"code":0}
+        self.dev.xtl_add_wall_once.side_effect = send
+        sleep = _write_wall.__globals__["asyncio"].sleep
+        sleep.reset_mock()
+        await self.send()
+        sleep.assert_not_awaited()
+        self.dev.xtl_add_wall_once.assert_called_once()
 
     async def test_unconfirmed(self):
         self.echo = False

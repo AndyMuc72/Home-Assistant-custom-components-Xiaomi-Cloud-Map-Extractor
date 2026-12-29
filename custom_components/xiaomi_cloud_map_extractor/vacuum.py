@@ -93,6 +93,16 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             }], vol.Length(max=256)),
             vol.Required("discard"): bool,
         }),
+        ("edit_restricted_zone", {
+            vol.Required("map_id"): cv.string,
+            vol.Required("frame"): vol.All([int], vol.Length(min=5, max=5)),
+            vol.Required("baseline"): dict,
+            vol.Required("points"): vol.All([int], vol.Length(min=8, max=8)),
+            vol.Required("kind"): vol.In(["no_go","no_mop"]),
+            vol.Optional("zone_id"): vol.All(int, vol.Range(min=0)),
+            vol.Required("draft_revision"): int,
+            vol.Required("confirm_zone"): vol.In(["ADD_ZONE","MOVE_ZONE","DELETE_ZONE"]),
+        }),
         ("edit_virtual_wall", {
             vol.Optional("draft_revision"): int,
             vol.Required("map_id"): cv.string,
@@ -178,6 +188,7 @@ class JonrVacuum(StateVacuumEntity):
         self._device = device
         self._attr_name = name
         self._lock = asyncio.Lock()
+        self._draft_lock = asyncio.Lock()
         self._station_timers = []
         self._drive_cancel = Event()
         self._last_request = float("-inf")
@@ -269,7 +280,9 @@ class JonrVacuum(StateVacuumEntity):
             self.async_write_ha_state()
 
     async def async_save_limit_draft(self, map_id, revision, frame, baseline, zones, discard):
-        async with self._lock:
+        async with self._draft_lock:
+            if self.wall_busy:
+                raise HomeAssistantError("Kartenabgleich läuft. Bitte danach erneut speichern.")
             coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
             data = coord.data.map_data if coord and coord.data else None
             if (not data or not coord.last_update_success or coord.data.status.name != "OK"
@@ -289,15 +302,20 @@ class JonrVacuum(StateVacuumEntity):
         action = {"MOVE_ONE_WALL": "mod", "DELETE_ONE_WALL": "del"}[confirm_edit]
         await self._write_wall(map_id, frame, baseline, points, action, wall_id, draft_revision)
 
-    async def _write_wall(self, map_id, frame, baseline, points, action, wall_id, draft_revision=None):
+    async def async_edit_restricted_zone(self, map_id, frame, baseline, points, kind,
+                                         confirm_zone, draft_revision, zone_id=None):
+        action = {"ADD_ZONE":"add","MOVE_ZONE":"mod","DELETE_ZONE":"del"}[confirm_zone]
+        if (action == "add") != (zone_id is None):
+            raise HomeAssistantError("Zonen-ID passt nicht zur Aktion.")
+        await self._write_wall(map_id, frame, baseline, points, action, zone_id, draft_revision, kind)
+
+    async def _write_wall(self, map_id, frame, baseline, points, action, wall_id, draft_revision=None, kind="wall"):
         maps = self.hass.data.get("xcme_wall_maps", {})
         coord = maps.get(self._host)
         if not coord or self.wall_busy or self._lock.locked() or monotonic()-self._last_request < 15:
             raise HomeAssistantError("Karte fehlt oder Roboter beschäftigt.")
 
-        async def refresh():
-            previous = coord.data.last_successful_update_timestamp
-            await coord.force_update_data()
+        def current(previous):
             result = coord.data
             if (maps.get(self._host) is not coord or not coord.last_update_success
                     or result.status.name != "OK" or not result.map_data
@@ -306,6 +324,11 @@ class JonrVacuum(StateVacuumEntity):
                     or getattr(result.map_data, "_jonr_zone_frame", None) != frame):
                 raise HomeAssistantError("Keine frische, passende Karte verfügbar.")
             return result.map_data
+
+        async def refresh():
+            previous = coord.data.last_successful_update_timestamp
+            await coord.force_update_data()
+            return current(previous)
 
         self.wall_busy = True
         try:
@@ -323,18 +346,19 @@ class JonrVacuum(StateVacuumEntity):
                     raise HomeAssistantError("Nur angedockt bei ruhender Station möglich.")
                 data = await refresh()
                 try:
-                    payload = wall_request(data, map_id, frame, baseline, points, action, wall_id)
+                    payload = wall_request(data, map_id, frame, baseline, points, action, wall_id, kind)
                 except ValueError as exc:
                     raise HomeAssistantError(str(exc)) from exc
                 before = data._jonr_limit_report
                 backup = await self.wall_store.async_load() or {}
                 if (backup.get("map_id") == map_id and backup.get("baseline") == baseline
                         and backup.get("pending")):
-                    raise HomeAssistantError("Vorherige Wand noch nicht bestätigt. Xiaomi Home prüfen.")
+                    raise HomeAssistantError("Vorherige Änderung noch nicht bestätigt. Xiaomi Home prüfen.")
                 backup = dict(map_id=map_id, frame=frame, baseline=baseline, points=points,
-                              action=action, wall_id=wall_id, pending=True)
+                              action=action, kind=kind, wall_id=wall_id, pending=True)
                 await self.wall_store.async_save(backup)
                 self._last_request = monotonic()
+                sent_at = coord.data.last_successful_update_timestamp
                 try:
                     reply = await self.hass.async_add_executor_job(self._device.xtl_add_wall_once, payload)
                 except Exception:
@@ -343,17 +367,29 @@ class JonrVacuum(StateVacuumEntity):
                     backup["pending"] = False
                     await self.wall_store.async_save(backup)
                     raise HomeAssistantError(f"Roboter meldet Fehler {reply['code']}. Xiaomi Home prüfen.")
-            for delay in (4, 8, 12, 16, 20, 20, 20):
-                await asyncio.sleep(delay)
+            # Use live updates as soon as available, including during the device ACK.
+            # Reading the coordinator locally does not trigger a cloud request.
+            def matches(data):
+                return data is not None and confirmed(
+                    before, data._jonr_limit_report, points, action, wall_id, kind)
+
+            for second in range(101):
+                if second:
+                    await asyncio.sleep(1)
                 try:
-                    updated = await refresh()
+                    updated = current(sent_at)
                 except HomeAssistantError:
-                    continue
-                if confirmed(before, updated._jonr_limit_report, points, action, wall_id):
+                    updated = None
+                if not matches(updated) and second in (4, 10, 16, 25, 40, 60, 80, 100):
+                    try:
+                        updated = await refresh()
+                    except HomeAssistantError:
+                        continue
+                if matches(updated):
                     backup["pending"] = False
                     await self.wall_store.async_save(backup)
                     if draft_revision is not None:
-                        async with self._lock:
+                        async with self._draft_lock:
                             if self.drafts.get(map_id, {}).get("revision") == draft_revision:
                                 await self._store_draft(map_id, draft_revision)
                     return

@@ -391,7 +391,7 @@ class JonrRoomCard extends HTMLElement {
           <button id="limitPreview" title="Paketvorschau ohne Übertragung" aria-label="Paketvorschau"><ha-icon icon="mdi:code-json"></ha-icon></button>
           <button id="saveDraft">Entwurf speichern</button>
         </div>
-        <button id="sendWall" disabled title="Genau eine virtuelle Wand ändern">Wand an Roboter senden</button>
+        <button id="sendWall" disabled title="Genau eine Wand oder Zone ändern">An Roboter senden</button>
         <div id="wallResult" role="status" style="font-size:13px"></div>
       </dialog>`;
     const icon=(parent,id,title,symbol,action)=>{
@@ -552,7 +552,7 @@ class JonrRoomCard extends HTMLElement {
       this._syncPreferences();
     }else if(key==="prefs"){
       this.$("prefs").hidden=this.$("tabs").hidden=false;
-      this.$("tabs").firstElementChild.click();
+      this.selectStation();
       this._syncPreferences();
     }else if(key==="list"){
       popup.append(this.$("extra"));
@@ -660,13 +660,15 @@ class JonrRoomCard extends HTMLElement {
       const tab=document.createElement("button"),page=panel;
       tab.textContent=text;
       this.$("tabs").append(tab);
-      tab.onclick=()=>{
+      const select=()=>{
         for(const t of this.$("tabs").children)t.setAttribute("aria-pressed",String(t===tab));
         for(const p of this.$("prefs").children)p.hidden=p!==page;
         if(page.id==="roomEditor")this._editRoom(this.editId);
         this.$("prefs").scrollTop=0;
         this._placePopup();
       };
+      if(tab===this.$("tabs").firstElementChild)this.selectStation=select;
+      tab.onclick=()=>tab.getAttribute("aria-pressed")==="true"?this._closePopup():select();
     };
     const row=(key,title,options)=>{
       const label=document.createElement("label");
@@ -822,18 +824,18 @@ class JonrRoomCard extends HTMLElement {
     const base=initial(),send=el("sendWall"),result=el("wallResult");
     result.textContent="";
     result.style.color="";
-    const singleWall=()=>{
+    const singleChange=()=>{
       const edits=[];
       const pending=[...zones];
       for(const old of base){
         const i=pending.findIndex(z=>z.kind===old.kind&&z.id===old.id);
         const current=i<0?null:pending.splice(i,1)[0];
         if(JSON.stringify(old.points)===JSON.stringify(current?.points))continue;
-        if(old.kind!=="wall"||!Number.isInteger(old.id))return null;
+        if(!Number.isInteger(old.id))return null;
         edits.push({old,wall:current||old,action:current?"mod":"del"});
       }
       for(const wall of pending){
-        if(wall.kind!=="wall"||wall.id!=null)return null;
+        if(wall.id!=null)return null;
         edits.push({wall,action:"add"});
       }
       return edits.length===1?edits[0]:null;
@@ -941,12 +943,12 @@ class JonrRoomCard extends HTMLElement {
       el("limitSize").textContent=p?metres(dist(p[0],p[1]))+(p.length===4?" × "+metres(dist(p[1],p[2])):"")+" m":"";
       el("limitUndo").disabled=!undo.length;
       el("limitDelete").disabled=!selected;
-      const edit=singleWall();
+      const edit=singleChange();
       send.disabled=!edit;
-      send.textContent=({mod:"Wand am Roboter ändern",del:"Wand am Roboter löschen"})[edit?.action]||"Wand an Roboter senden";
+      send.textContent=edit?names[edit.wall.kind]+({add:" an Roboter senden",mod:" am Roboter ändern",del:" am Roboter löschen"})[edit.action]:"An Roboter senden";
       if(dialog.open){
         result.style.color="";
-        result.textContent=!edit?"Nur eine Wand ohne weitere Änderungen übertragbar.":
+        result.textContent=!edit?"Jeweils eine Wand oder Zone übertragbar.":
           edit.action==="del"?"Löschen hebt die Sperre am Roboter auf.":"0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
       }
       for(const id of ["limitH","limitV"])el(id).disabled=!selected;
@@ -1064,8 +1066,9 @@ class JonrRoomCard extends HTMLElement {
       }catch(error){notice(error.message);}
     };
     send.onclick=async()=>{
-      if(!dialog.open||this.wallNotice?.level==="pending"||!singleWall()||drag)return;
-      const {wall,old,action}=singleWall();
+      if(!dialog.open||this.wallNotice?.level==="pending"||!singleChange()||drag)return;
+      const {wall,old,action}=singleChange();
+      const label=names[wall.kind],zone=wall.kind!=="wall";
       const live=this.map?.attributes,map_id=a.jonr_map_id;
       if(!live||live.map_stale||this.mapId!==map_id||this.vac?.attributes?.jonr_map_id!==map_id||
           JSON.stringify(live.jonr_limits?.areas)!==original||
@@ -1075,20 +1078,24 @@ class JonrRoomCard extends HTMLElement {
       if(this.vac.state!=="docked"){notice("Zuerst andocken");return;}
       const points=wall.points.flat();
       const verb={add:"hinzufügen",mod:"ändern",del:"löschen"}[action];
-      if(!window.confirm("Virtuelle Wand "+(old?old.id+" ":"")+"auf Karte "+map_id+" am Roboter "+verb+"?\n"+
+      const dimensions=metres(dist(...wall.points))+(zone?" × "+metres(dist(wall.points[1],wall.points[2])):"");
+      if(!window.confirm(label+" "+(old?old.id+" ":"")+"auf Karte "+map_id+" am Roboter "+verb+"?\n"+
         (action==="mod"?"Bisher: "+old.points.join(" → ")+"\nNeu: ":"")+
-        wall.points.map(p=>p.join(", ")).join(" → ")+" · "+metres(dist(...wall.points))+" m\n"+
+        wall.points.map(p=>p.join(", ")).join(" → ")+" · "+dimensions+" m\n"+
         "Nur für JONR P20 Pro mit Firmware neuer als 4.3.9_0632. Rückweg zur Station freihalten. "+
         "Lokales Rückgängig wirkt nicht am Roboter."))return;
       if(!await persist())return;
       dialog.close();
-      this._wallStatus("pending","Wand "+verb+" · Kartenabgleich läuft …");
+      this._wallStatus("pending",label+" "+verb+" · Kartenabgleich läuft …");
       try{
         const edit=action!=="add";
-        const confirmation=edit?{wall_id:old.id,confirm_edit:action==="del"?"DELETE_ONE_WALL":"MOVE_ONE_WALL"}:{confirm_add:"ADD_ONE_WALL"};
-        await this.h.callService("xiaomi_cloud_map_extractor",edit?"edit_virtual_wall":"add_virtual_wall",{
+        const confirmation=zone?{kind:wall.kind,...(edit?{zone_id:old.id}:{}),
+          confirm_zone:({add:"ADD_ZONE",mod:"MOVE_ZONE",del:"DELETE_ZONE"})[action]}:
+          edit?{wall_id:old.id,confirm_edit:action==="del"?"DELETE_ONE_WALL":"MOVE_ONE_WALL"}:{confirm_add:"ADD_ONE_WALL"};
+        const service=zone?"edit_restricted_zone":edit?"edit_virtual_wall":"add_virtual_wall";
+        await this.h.callService("xiaomi_cloud_map_extractor",service,{
           entity_id:this.cfg.entity,map_id,frame,baseline:report.fields,points,draft_revision:revision,...confirmation});
-        this._wallStatus("ok","✓ Wand "+({add:"hinzugefügt",mod:"geändert",del:"gelöscht"})[action]+" · Karte bestätigt");
+        this._wallStatus("ok","✓ "+label+" "+({add:"hinzugefügt",mod:"geändert",del:"gelöscht"})[action]+" · Karte bestätigt");
       }catch(error){
         this._wallStatus("error",error?.message||"Nicht bestätigt. Nicht erneut senden. Xiaomi Home prüfen.");
       }

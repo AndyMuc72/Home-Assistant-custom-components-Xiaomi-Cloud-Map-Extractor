@@ -33,6 +33,23 @@ set_quiet_hours:
       selector:
         text: {}
     end: *clock_time
+edit_restricted_zone:
+  name: Einzelne Sperrzone ändern (Beta)
+  description: Nur über den Editor verwenden. Ändert die aktive Karte des Roboters.
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+  fields:
+    map_id: {name: Karten-ID, required: true}
+    frame: {name: Kartenrahmen, required: true}
+    baseline: {name: Ausgangsdaten, required: true}
+    points: {name: Eckpunkte, required: true}
+    kind: {name: Zonentyp, required: true}
+    zone_id: {name: Zonen-ID}
+    draft_revision: {name: Entwurfsversion, required: true}
+    confirm_zone: {name: Bestätigung, required: true}
+
 save_limit_draft:
   name: Sperrzonenentwurf speichern
   description: Speichert den gemeinsamen Entwurf in Home Assistant, ohne Roboterbefehle zu senden.
