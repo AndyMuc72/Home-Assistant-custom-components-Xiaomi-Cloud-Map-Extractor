@@ -223,6 +223,10 @@ class JonrRoomCard extends HTMLElement {
         #limitHelp dd{margin:0}
         #limitEditor #saveDraft{background:#007762;color:white;margin-left:auto}
         #limitEditor .bar strong{flex:1}
+        #limitEditor .sendRow{display:flex;align-items:center;gap:8px}
+        #limitEditor #sendWall{max-width:48%;white-space:normal;height:auto}
+        #wallResult{flex:1;min-width:0;font-size:13px;color:var(--error-color,#ff5252);overflow-wrap:anywhere}
+        #limitAdd:disabled{filter:grayscale(1);cursor:not-allowed}
         #openLimits{width:100%;margin-top:6px}
         #roomEditor label select{flex-basis:58%}
         #roomEditor .line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:5px 0}
@@ -403,8 +407,10 @@ class JonrRoomCard extends HTMLElement {
           <button id="limitPreview" title="Paketvorschau ohne Übertragung" aria-label="Paketvorschau"><ha-icon icon="mdi:code-json"></ha-icon></button>
           <button id="saveDraft">Entwurf speichern</button>
         </div>
-        <button id="sendWall" disabled title="Genau eine Wand oder Zone ändern">An Roboter senden</button>
-        <div id="wallResult" role="status" style="font-size:13px"></div>
+        <div class="sendRow">
+          <button id="sendWall" disabled title="Genau eine Wand oder Zone ändern">An Roboter senden</button>
+          <div id="wallResult" role="status"></div>
+        </div>
       </dialog>`;
     const icon=(parent,id,title,symbol,action)=>{
       const btn=document.createElement("button");
@@ -852,8 +858,7 @@ class JonrRoomCard extends HTMLElement {
       {...z,points:rect(...z.points)}:z);
     const base=initial(),send=el("sendWall"),result=el("wallResult");
     result.textContent="";
-    result.style.color="";
-    const singleChange=()=>{
+    const changes=()=>{
       const edits=[];
       const pending=[...zones];
       for(const old of base){
@@ -867,7 +872,11 @@ class JonrRoomCard extends HTMLElement {
         if(wall.id!=null)return null;
         edits.push({wall,action:"add"});
       }
-      return edits.length===1?edits[0]:null;
+      return edits;
+    };
+    const singleChange=()=>{
+      const edits=changes();
+      return edits?.length===1?edits[0]:null;
     };
     const undo=[],pick=el("limitPick"),ctx=canvas.getContext("2d");
     const help=el("limitHelp");
@@ -972,13 +981,16 @@ class JonrRoomCard extends HTMLElement {
       el("limitSize").textContent=p?metres(dist(p[0],p[1]))+(p.length===4?" × "+metres(dist(p[1],p[2])):"")+" m":"";
       el("limitUndo").disabled=!undo.length;
       el("limitDelete").disabled=!selected;
-      const edit=singleChange();
+      const edits=changes();
+      const edit=edits?.length===1?edits[0]:null;
+      el("limitAdd").disabled=edits?.length!==0;
       send.disabled=!edit;
       send.textContent=edit?names[edit.wall.kind]+({add:" an Roboter senden",mod:" am Roboter ändern",del:" am Roboter löschen"})[edit.action]:"An Roboter senden";
       if(dialog.open){
-        result.style.color="";
-        result.textContent=!edit?"Jeweils eine Wand oder Zone übertragbar.":
-          edit.action==="del"?"Löschen hebt die Sperre am Roboter auf.":"0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
+        result.textContent=edits?.length===0?"":
+          !edit?"Nur eine Änderung möglich. Weitere Änderungen rückgängig machen.":
+          edit.action==="del"?"Nur eine Änderung pro Übertragung. Löschen hebt die Sperre auf.":
+          "Nur eine Wand oder Zone pro Übertragung. 0,5 bis 6 m, mindestens 1 m Abstand zur Station.";
       }
       for(const id of ["limitH","limitV"])el(id).disabled=!selected;
       const pts=p?.map(screen)||[];
@@ -1225,7 +1237,7 @@ class JonrRoomCard extends HTMLElement {
       e.preventDefault();e.stopPropagation();
       if(e.repeat&&!arrow)return;
       if(action){el(action).click();return;}
-      if(kind){el("limitKind").value=kind;el("limitAdd").click();return;}
+      if(kind){if(el("limitAdd").disabled)return;el("limitKind").value=kind;el("limitAdd").click();return;}
       if(!zones[index])return;
       const [x,y]=arrow,[u,v]=[[x,y],[-y,x],[-x,-y],[y,-x]][rot],step=e.shiftKey?10:1;
       move(zones[index].points,-1,u*step,v*step,true);
