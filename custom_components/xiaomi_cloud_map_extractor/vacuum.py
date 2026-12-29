@@ -78,7 +78,23 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     if "status_entity" in config:
         hass.data.setdefault("xcme_jonr_sources", {})[config["host"]] = config["status_entity"]
     for action, schema in (
+        ("save_limit_draft", {
+            vol.Required("map_id"): cv.string,
+            vol.Required("revision"): vol.All(int, vol.Range(min=0)),
+            vol.Required("baseline"): dict,
+            vol.Required("frame"): vol.All([int], vol.Length(min=5, max=5)),
+            vol.Required("zones"): vol.All([{
+                vol.Required("kind"): vol.In(["wall", "no_go", "no_mop"]),
+                vol.Optional("id"): int,
+                vol.Optional("field"): vol.In([4, 5]),
+                vol.Optional("type"): vol.In([1, 2]),
+                vol.Required("points"): vol.All([vol.All([vol.All(int, vol.Range(min=-100000, max=100000))],
+                                                         vol.Length(min=2, max=2))], vol.Length(min=2, max=4)),
+            }], vol.Length(max=256)),
+            vol.Required("discard"): bool,
+        }),
         ("edit_virtual_wall", {
+            vol.Optional("draft_revision"): int,
             vol.Required("map_id"): cv.string,
             vol.Required("frame"): vol.All([int], vol.Length(min=5, max=5)),
             vol.Required("baseline"): dict,
@@ -87,6 +103,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             vol.Required("confirm_edit"): vol.In(["MOVE_ONE_WALL", "DELETE_ONE_WALL"]),
         }),
         ("add_virtual_wall", {
+            vol.Optional("draft_revision"): int,
             vol.Required("map_id"): cv.string,
             vol.Required("frame"): vol.All([int], vol.Length(min=5, max=5)),
             vol.Required("baseline"): dict,
@@ -138,6 +155,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     key = entry_id or sha256(config["token"].lower().encode()).hexdigest()[:24]
     entity.style_store = Store(hass, 1, f"{DOMAIN}.rooms.{key}")
     entity.wall_store = Store(hass, 1, f"{DOMAIN}.wall_backup.{key}")
+    entity.draft_store = Store(hass, 1, f"{DOMAIN}.limit_drafts.{key}")
+    entity.drafts = await entity.draft_store.async_load() or {}
     entity.wall_busy = False
     entity.styles = await entity.style_store.async_load() or {}
     hass.data.setdefault("xcme_room_styles", {})[config["host"]] = entity.styles
@@ -146,6 +165,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
 
 
 class JonrVacuum(StateVacuumEntity):
+    _entity_component_unrecorded_attributes = frozenset({"limit_draft"})
     _attr_supported_features = (
         Feature.START | Feature.PAUSE | Feature.STOP | Feature.STATE
         | Feature.RETURN_HOME | Feature.LOCATE | Feature.FAN_SPEED
@@ -199,6 +219,7 @@ class JonrVacuum(StateVacuumEntity):
             self._dnd = xtl_parse_dnd(status.disturb_time_raw)
             self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
             if info:
+                self._attr_extra_state_attributes["limit_draft"] = self.drafts.get(info[4])
                 self._attr_extra_state_attributes["room_styles"] = self.styles.get(info[4], {})
                 self._attr_extra_state_attributes.update(
                     zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
@@ -235,14 +256,40 @@ class JonrVacuum(StateVacuumEntity):
                 self._drive_cancel.clear()
             await self.hass.async_add_executor_job(self._drive_step, command, monotonic()+3)
 
-    async def async_add_virtual_wall(self, map_id, frame, baseline, points, confirm_add):
-        await self._write_wall(map_id, frame, baseline, points, "add", None)
+    async def _store_draft(self, map_id, revision, **values):
+        # Keep a revision even after discard so a stale tab cannot recreate the draft.
+        if self.drafts.get(map_id, {}).get("revision", 0) != revision:
+            raise HomeAssistantError("Entwurf auf anderem Gerät geändert. Editor neu öffnen.")
+        entry = dict(map_id=map_id, revision=revision+1, **values)
+        updated = {**self.drafts, map_id: entry}
+        await self.draft_store.async_save(updated)
+        self.drafts = updated
+        if self._attr_extra_state_attributes.get("jonr_map_id") == map_id:
+            self._attr_extra_state_attributes = {**self._attr_extra_state_attributes, "limit_draft": entry}
+            self.async_write_ha_state()
 
-    async def async_edit_virtual_wall(self, map_id, frame, baseline, points, wall_id, confirm_edit):
+    async def async_save_limit_draft(self, map_id, revision, frame, baseline, zones, discard):
+        async with self._lock:
+            coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
+            data = coord.data.map_data if coord and coord.data else None
+            if (not data or not coord.last_update_success or coord.data.status.name != "OK"
+                    or data.additional_parameters.get("jonr_map_id") != map_id
+                    or getattr(data, "_jonr_zone_frame", None) != frame
+                    or getattr(data, "_jonr_limit_report", {}).get("fields") != baseline):
+                raise HomeAssistantError("Karte geändert oder veraltet. Editor neu öffnen.")
+            if any(len(z["points"]) != (2 if z["kind"] == "wall" else 4) for z in zones):
+                raise HomeAssistantError("Ungültige Sperrzonengeometrie.")
+            values = {} if discard else dict(frame=frame, baseline=baseline, zones=zones)
+            await self._store_draft(map_id, revision, **values)
+
+    async def async_add_virtual_wall(self, map_id, frame, baseline, points, confirm_add, draft_revision=None):
+        await self._write_wall(map_id, frame, baseline, points, "add", None, draft_revision)
+
+    async def async_edit_virtual_wall(self, map_id, frame, baseline, points, wall_id, confirm_edit, draft_revision=None):
         action = {"MOVE_ONE_WALL": "mod", "DELETE_ONE_WALL": "del"}[confirm_edit]
-        await self._write_wall(map_id, frame, baseline, points, action, wall_id)
+        await self._write_wall(map_id, frame, baseline, points, action, wall_id, draft_revision)
 
-    async def _write_wall(self, map_id, frame, baseline, points, action, wall_id):
+    async def _write_wall(self, map_id, frame, baseline, points, action, wall_id, draft_revision=None):
         maps = self.hass.data.get("xcme_wall_maps", {})
         coord = maps.get(self._host)
         if not coord or self.wall_busy or self._lock.locked() or monotonic()-self._last_request < 15:
@@ -263,6 +310,8 @@ class JonrVacuum(StateVacuumEntity):
         self.wall_busy = True
         try:
             async with self._lock:
+                if draft_revision is not None and self.drafts.get(map_id, {}).get("revision") != draft_revision:
+                    raise HomeAssistantError("Entwurf geändert. Nicht gesendet.")
                 model, fw = await self.hass.async_add_executor_job(self._device.wall_device_info)
                 version = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)_(\d+)", fw or "")
                 if (model != "xtl.vacuum.xm2216" or not version
@@ -303,6 +352,10 @@ class JonrVacuum(StateVacuumEntity):
                 if confirmed(before, updated._jonr_limit_report, points, action, wall_id):
                     backup["pending"] = False
                     await self.wall_store.async_save(backup)
+                    if draft_revision is not None:
+                        async with self._lock:
+                            if self.drafts.get(map_id, {}).get("revision") == draft_revision:
+                                await self._store_draft(map_id, draft_revision)
                     return
             raise HomeAssistantError("Kartenabgleich noch offen. Nicht erneut senden. Xiaomi Home prüfen.")
         finally:

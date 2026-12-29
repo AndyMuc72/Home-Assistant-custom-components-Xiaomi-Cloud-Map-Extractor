@@ -33,6 +33,21 @@ set_quiet_hours:
       selector:
         text: {}
     end: *clock_time
+save_limit_draft:
+  name: Sperrzonenentwurf speichern
+  description: Speichert den gemeinsamen Entwurf in Home Assistant, ohne Roboterbefehle zu senden.
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+  fields:
+    map_id: {name: Karten-ID, required: true}
+    revision: {name: Versionsstand, required: true}
+    frame: {name: Kartenrahmen, required: true}
+    baseline: {name: Ausgangsdaten, required: true}
+    zones: {name: Sperren, required: true}
+    discard: {name: Verwerfen, required: true}
+
 edit_virtual_wall:
   name: Einzelne virtuelle Wand verschieben oder löschen (Beta)
   description: Nur über den Sperrzonen-Editor verwenden. Ändert die aktive Karte des Roboters.

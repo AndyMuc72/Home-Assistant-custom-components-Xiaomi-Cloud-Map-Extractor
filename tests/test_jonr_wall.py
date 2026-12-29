@@ -13,8 +13,9 @@ from unittest.mock import AsyncMock, Mock
 root = Path(__file__).resolve().parents[1] / "custom_components/xiaomi_cloud_map_extractor"
 wall = runpy.run_path(str(root / "jonr/wall.py"))
 module = ast.parse((root / "vacuum.py").read_text(encoding="utf8"))
-method = next(n for n in ast.walk(module) if getattr(n, "name", "") == "_write_wall")
-exec(compile(ast.Module([method], []), "vacuum.py", "exec"),
+methods = [n for n in ast.walk(module) if getattr(n, "name", "") in
+           ("_write_wall", "_store_draft", "async_save_limit_draft")]
+exec(compile(ast.Module(methods, []), "vacuum.py", "exec"),
      dict(wall, HomeAssistantError=RuntimeError, asyncio=Obj(sleep=AsyncMock()),
           re=re, monotonic=monotonic), globals())
 
@@ -46,6 +47,37 @@ class WallTest(unittest.IsolatedAsyncioTestCase):
         self.entity = Obj(_device=self.dev,_host="test",_lock=asyncio.Lock(),wall_busy=False,
                           _last_request=0,wall_store=Obj(async_load=AsyncMock(return_value=None),async_save=AsyncMock()),
                           hass=Obj(data={"xcme_wall_maps":{"test":coord}},async_add_executor_job=job))
+
+    async def test_shared_draft(self):
+        e = self.entity
+        e.drafts = {}
+        e.draft_store = Obj(async_save=AsyncMock())
+        e.async_write_ha_state = Mock()
+        e._attr_extra_state_attributes = {"jonr_map_id":"1"}
+        e._store_draft = _store_draft.__get__(e)
+        zones = [dict(kind="wall",points=[[410,310],[440,310]])]
+        async def save(revision, discard=False):
+            await async_save_limit_draft(e,"1",revision,self.frame,self.fields,zones,discard)
+        await save(0)
+        self.assertEqual(e._attr_extra_state_attributes["limit_draft"]["zones"], zones)
+        self.assertEqual(e.draft_store.async_save.call_args.args[0], e.drafts)
+        with self.assertRaises(RuntimeError):
+            await save(0,True)
+        e.draft_store.async_save.side_effect = OSError()
+        with self.assertRaises(OSError):
+            await save(1,True)
+        self.assertEqual(e.drafts["1"]["revision"],1)
+        e.draft_store.async_save.side_effect = None
+        await save(1,True)
+        self.assertNotIn("zones",e.drafts["1"])
+        with self.assertRaises(RuntimeError):
+            await save(0)
+        await save(2)
+        with self.assertRaises(RuntimeError):
+            await _write_wall(e,"1",self.frame,self.fields,self.points,"add",None,1)
+        self.dev.xtl_add_wall_once.assert_not_called()
+        await _write_wall(e,"1",self.frame,self.fields,self.points,"add",None,3)
+        self.assertEqual(e.drafts["1"],dict(map_id="1",revision=4))
 
     def send(self):
         return _write_wall(self.entity,"1",self.frame,self.fields,self.points,"add",None)

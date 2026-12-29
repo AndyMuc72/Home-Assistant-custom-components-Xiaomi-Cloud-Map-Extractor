@@ -354,7 +354,7 @@ class JonrRoomCard extends HTMLElement {
               <dt>Entf / Rücktaste</dt><dd>Auswahl löschen</dd>
               <dt>Strg+Z</dt><dd>Rückgängig</dd>
               <dt>Strg+Y / Strg+Umschalt+Z</dt><dd>Wiederholen</dd>
-              <dt>Strg+S</dt><dd>Lokal speichern</dd>
+              <dt>Strg+S</dt><dd>In Home Assistant speichern</dd>
               <dt>+ / − / 0</dt><dd>Vergrößern / verkleinern / Gesamtansicht</dd>
               <dt>Esc</dt><dd>Editor schließen</dd>
             </dl>
@@ -389,7 +389,7 @@ class JonrRoomCard extends HTMLElement {
           <button id="limitRedo" aria-label="Wiederholen" title="Wiederholen (Strg+Y)"><ha-icon icon="mdi:redo"></ha-icon></button>
           <button id="limitDiscard">Original laden</button>
           <button id="limitPreview" title="Paketvorschau ohne Übertragung" aria-label="Paketvorschau"><ha-icon icon="mdi:code-json"></ha-icon></button>
-          <button id="saveDraft">Lokal speichern</button>
+          <button id="saveDraft">Entwurf speichern</button>
         </div>
         <button id="sendWall" disabled title="Genau eine virtuelle Wand ändern">Wand an Roboter senden</button>
         <div id="wallResult" role="status" style="font-size:13px"></div>
@@ -850,19 +850,26 @@ class JonrRoomCard extends HTMLElement {
       limitAdd:"Gewählten Typ hinzufügen (Einfg) · W / N / M",
       limitDelete:"Auswahl löschen (Entf oder Rücktaste)",limitX:"Auswahl löschen (Entf oder Rücktaste)",
       limitUndo:"Rückgängig (Strg+Z)",limitRedo:"Wiederholen (Strg+Y oder Strg+Umschalt+Z)",
-      saveDraft:"Im Browser speichern (Strg+S)",limitDiscard:"Lokalen Entwurf verwerfen und Original laden",
+      saveDraft:"In Home Assistant speichern (Strg+S)",limitDiscard:"Gemeinsamen Entwurf verwerfen und Original laden",
       limitPick:"Sperre auswählen · Für Tastenkürzel anschließend auf die Karte klicken"
     }))el(id).title=title;
     let zones=initial(),index=0,drag=null,dirty=false;
-    const notice=t=>el("limitNotice").textContent=t+" · Lokaler Entwurf";
+    const notice=t=>el("limitNotice").textContent=t;
+    const stored=this.vac?.attributes?.limit_draft;
+    const shared=stored?.map_id===a.jonr_map_id?stored:null;
+    let revision=shared?.revision??0,saving=false;
     notice("Nur Vorschau");
     try{
-      const saved=JSON.parse(localStorage.getItem(key));
-      if(saved?.original===original && Array.isArray(saved.zones) && saved.zones.every(z=>
+      const saved=shared||JSON.parse(localStorage.getItem(key));
+      const matches=shared?JSON.stringify(shared.frame)===JSON.stringify(frame)&&
+        ["4","5"].every(k=>shared.baseline?.[k]?.status===report.fields[k].status&&
+          shared.baseline[k].raw===report.fields[k].raw):saved?.original===original;
+      if(matches && Array.isArray(saved.zones) && saved.zones.every(z=>
         Object.hasOwn(names,z.kind)&&z.points.length===(z.kind==="wall"?2:4)&&
         z.points.every(p=>p.length===2&&p.every(Number.isFinite)))){
-        zones=saved.zones;notice("Lokaler Entwurf");
-      }else if(saved)notice("Karte geändert · Original geladen");
+        zones=structuredClone(saved.zones);
+        notice(shared?"Entwurf aus Home Assistant":"Browser-Entwurf · Zum Übernehmen speichern");
+      }else if(saved?.zones)notice("Karte geändert · Original geladen");
     }catch{}
     const img=new Image();
     const redo=[],touches=new Map();
@@ -1019,9 +1026,28 @@ class JonrRoomCard extends HTMLElement {
     };
     el("limitUndo").onclick=()=>restore(undo,redo);
     el("limitRedo").onclick=()=>restore(redo,undo);
-    el("limitDiscard").onclick=()=>{
-      if(!window.confirm("Lokalen Entwurf löschen und Originaldaten anzeigen?"))return;
-      try{localStorage.removeItem(key);}catch{notice("Löschen fehlgeschlagen");return;}
+    const persist=async(discard=false)=>{
+      if(saving||drag)return false;
+      if(this.map?.attributes?.map_stale||this.mapId!==a.jonr_map_id||
+          JSON.stringify(this.map?.attributes?.jonr_limits?.areas)!==original){
+        notice("Live-Karte geändert · Bitte neu öffnen");return false;
+      }
+      saving=true;dialog.inert=true;notice("Speichere in Home Assistant …");
+      try{
+        await this.h.callService("xiaomi_cloud_map_extractor","save_limit_draft",{
+          entity_id:this.cfg.entity,map_id:a.jonr_map_id,frame,baseline:report.fields,
+          revision,zones:discard?[]:zones,discard});
+        revision++;dirty=false;
+        try{localStorage.removeItem(key);}catch{}
+        notice("In Home Assistant gespeichert");
+        return true;
+      }catch(error){
+        notice(error?.message||"Speichern fehlgeschlagen");return false;
+      }finally{saving=false;dialog.inert=false;}
+    };
+    el("limitDiscard").onclick=async()=>{
+      if(!window.confirm("Gemeinsamen Entwurf auf allen Geräten verwerfen und Original laden?"))return;
+      if(!await persist(true))return;
       zones=initial();undo.length=redo.length=0;dirty=false;notice("Original");refresh();view(1);
     };
     el("limitPreview").onclick=()=>{
@@ -1054,32 +1080,20 @@ class JonrRoomCard extends HTMLElement {
         wall.points.map(p=>p.join(", ")).join(" → ")+" · "+metres(dist(...wall.points))+" m\n"+
         "Nur für JONR P20 Pro mit Firmware neuer als 4.3.9_0632. Rückweg zur Station freihalten. "+
         "Lokales Rückgängig wirkt nicht am Roboter."))return;
-      const draft=JSON.stringify({original,fields:report.fields,zones});
-      try{localStorage.setItem(key,draft);}
-      catch{notice("Entwurf nicht speicherbar · Nicht gesendet");return;}
+      if(!await persist())return;
       dialog.close();
       this._wallStatus("pending","Wand "+verb+" · Kartenabgleich läuft …");
       try{
         const edit=action!=="add";
         const confirmation=edit?{wall_id:old.id,confirm_edit:action==="del"?"DELETE_ONE_WALL":"MOVE_ONE_WALL"}:{confirm_add:"ADD_ONE_WALL"};
         await this.h.callService("xiaomi_cloud_map_extractor",edit?"edit_virtual_wall":"add_virtual_wall",{
-          entity_id:this.cfg.entity,map_id,frame,baseline:report.fields,points,...confirmation});
-        try{if(localStorage.getItem(key)===draft)localStorage.removeItem(key);}catch{}
+          entity_id:this.cfg.entity,map_id,frame,baseline:report.fields,points,draft_revision:revision,...confirmation});
         this._wallStatus("ok","✓ Wand "+({add:"hinzugefügt",mod:"geändert",del:"gelöscht"})[action]+" · Karte bestätigt");
       }catch(error){
         this._wallStatus("error",error?.message||"Nicht bestätigt. Nicht erneut senden. Xiaomi Home prüfen.");
       }
     };
-    el("saveDraft").onclick=()=>{
-      if(this.map?.attributes?.map_stale||this.mapId!==a.jonr_map_id||
-        JSON.stringify(this.map?.attributes?.jonr_limits?.areas)!==original){
-        notice("Live-Karte geändert · Bitte neu öffnen");return;
-      }
-      try{
-        localStorage.setItem(key,JSON.stringify({original,fields:report.fields,zones}));
-        dirty=false;notice("Im Browser gespeichert");
-      }catch{notice("Speichern fehlgeschlagen");}
-    };
+    el("saveDraft").onclick=()=>persist();
     el("limitPlus").onclick=()=>view(zoom*1.25);
     el("limitMinus").onclick=()=>view(zoom/1.25);
     el("limitFit").onclick=()=>view(1);
@@ -1181,7 +1195,7 @@ class JonrRoomCard extends HTMLElement {
       move(zones[index].points,-1,u*step,v*step,true);
     };
     const close=()=>{
-      if(!dirty||window.confirm("Ungespeicherte Änderungen verwerfen?")){
+      if(!saving&&(!dirty||window.confirm("Ungespeicherte Änderungen verwerfen?"))){
         dialog.close();
       }
     };
