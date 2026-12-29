@@ -279,6 +279,9 @@ class JonrRoomCard extends HTMLElement {
         #choices #drive{display:grid;grid-template-columns:repeat(3,48px);justify-content:center;gap:5px}
         #choices #drive button{height:46px;background:#b9e8ff;color:#113347;text-align:center;border-radius:50%}
         #choices #drive #driveStop{background:#bd263e;color:white}
+        #driveDock{display:flex;gap:6px;margin-top:8px}
+        #choices #driveDock button{display:flex;align-items:center;justify-content:center;gap:4px;
+          background:#b9e8ff;color:#113347;font-size:13px;padding:4px;border-radius:6px}
         #driveStatus{font-size:13px;text-align:center;min-height:36px;margin:6px 0 0}
         #choices button:hover,#stats>div:hover{background:#80808022}
         #choices button[aria-pressed=true]{background:#007762;color:white}
@@ -565,7 +568,12 @@ class JonrRoomCard extends HTMLElement {
     if(key==="review"){
       this._reviewLevels(choices);
     }else if(key==="remote"){
-      choices.innerHTML='<div id="drive"></div><p id="driveStatus" role="status"></p>';
+      choices.innerHTML='<div id="drive"></div><div id="driveDock"><button id="undock" title="Kurzer Reinigungsstart mit automatischem Stopp"><ha-icon icon="mdi:arrow-up-bold-circle-outline"></ha-icon>Ausparken</button><button id="driveHome" title="Zur Ladestation zurückfahren"><ha-icon icon="mdi:home-import-outline"></ha-icon>Zur Station</button></div><p id="driveStatus" role="status"></p>';
+      this.$("undock").onclick=()=>{
+        if(window.confirm("Ausparken startet kurz eine Reinigung und versucht automatisch zu stoppen. Nur auf Sicht mit freier Fahrbahn starten. Bei Verbindungsverlust am Gerät stoppen."))
+          this._drive("undock");
+      };
+      this.$("driveHome").onclick=()=>this._drive("home");
       for(const [dir,label,symbol,pos] of [
         ["forward","Vorwärts","arrow-up","1/2"],["left","Links drehen","rotate-left","2/1"],
         ["stop","Stopp","stop","2/2"],["right","Rechts drehen","rotate-right","2/3"],
@@ -1383,19 +1391,32 @@ class JonrRoomCard extends HTMLElement {
     const ready=this.vac?.state==="idle" && a.raw_status===1 && !a.fault && !a.station_error_raw;
     for(const button of this.$("drive").children)
       button.disabled=button.id!=="driveStop" && (!ready||!!this.drivePending||!!this.driveError);
+    const docked=this.vac?.state==="docked" && [9,13].includes(a.raw_status) &&
+      ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw);
+    this.$("undock").disabled=!!this.drivePending||!docked||!!this.driveError||
+      a.fault!==0||a.station_error_raw!==0||!(a.battery>=20);
+    this.$("driveHome").disabled=!!this.drivePending||!ready;
     this.$("driveStatus").textContent=this.driveError || (this.drivePending?"Befehl läuft …":
+      docked?"Angedockt · Ausparken nur auf Sicht":
       ready?"Bereit · Nur auf Sicht fahren":"Nur im Standby außerhalb der Station");
   }
   async _drive(direction){
     if(this.drivePending && direction!=="stop")return;
+    const stationStop=direction==="stop" && (this.stationMove || this.vac?.state==="returning" || this.vac?.state==="cleaning");
+    const stationMove=["undock","home"].includes(direction);
+    if(stationMove)this.stationMove=true;
     this.drivePending=(this.drivePending||0)+1;
     this._syncDrive();
     try{
-      await this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id:this.cfg.entity,direction});
+      if(direction==="home"||stationStop)
+        await this.h.callService("vacuum",stationStop?"stop":"return_to_base",{entity_id:this.cfg.entity});
+      else await this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id:this.cfg.entity,direction});
       if(direction==="stop")this.driveError="";
     }catch(e){
-      this.driveError="Befehl nicht bestätigt. Bei Bewegung am Gerät stoppen. Mit Stopp erneut versuchen.";
+      this.driveError=stationMove?"Fahrt nicht bestätigt. Bei Bewegung am Gerät stoppen. "+(e.message||""):
+        "Befehl nicht bestätigt. Bei Bewegung am Gerät stoppen. Mit Stopp erneut versuchen.";
     }finally{
+      if(stationMove)this.stationMove=false;
       this.drivePending--;
       this._syncDrive();
     }

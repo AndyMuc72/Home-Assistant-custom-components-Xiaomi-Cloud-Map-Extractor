@@ -744,6 +744,58 @@ class XtlVacuumDevice:
             "in": [{"did": "-", "piid": 56, "value": payload}],
         }, retry_count=0)
 
+    def xtl_undock(self, cancel, deadline):
+        if self.profile.profile_id != "xtl.xm2216":
+            raise ValueError("Ausparken für dieses Modell nicht verfügbar")
+        c = self._xtl_core()
+        # Separate short-timeout transport: never replay a lost start packet.
+        client = MiotDevice(self.host, self.token, mapping={}, timeout=1)
+
+        def read(*props):
+            rows = client.send("get_properties", [
+                {"did": f"{p.siid}-{p.piid}", "siid": p.siid, "piid": p.piid}
+                for p in props
+            ], retry_count=0)
+            values = {(r["siid"], r["piid"]): r.get("value") for r in rows if r.get("code") == 0}
+            return [values.get((p.siid, p.piid)) for p in props]
+
+        def action(cmd, args):
+            result = client.send("action", {
+                "did": f"call-{cmd.siid}-{cmd.aiid}", "siid": cmd.siid, "aiid": cmd.aiid,
+                "in": self._in_params(cmd, args)
+            }, retry_count=0)
+            if not isinstance(result, dict) or result.get("code") != 0:
+                raise RuntimeError("Aktion nicht bestätigt")
+
+        status, station, fault, error, battery = read(
+            c.status, c.robot_status, c.fault, c.station_error, c.battery
+        )
+        if (status not in (9, 13) or station not in ("Charging", "Charged", "ChargeAsleep")
+                or fault != 0 or error != 0 or (battery or 0) < 20
+                or cancel.is_set() or time.monotonic() > deadline):
+            raise RuntimeError("Ausparken nicht möglich: Station, Fehler und Akku prüfen")
+        until = time.monotonic() + 6
+        try:
+            action(c.start, list(c.start_in))
+            while time.monotonic() < until and not cancel.wait(0.35):
+                current, fault = read(c.status, c.fault)
+                if fault != 0 or current not in (9, 13, 2, 17):
+                    break
+        finally:
+            # Also stop on lost start acknowledgement, cancellation or failed polling.
+            for attempt in range(3):
+                try:
+                    action(c.stop, [])
+                    break
+                except Exception as exc:
+                    if attempt == 2:
+                        raise RuntimeError("Stopp unbestätigt! Sofort am Gerät stoppen.") from exc
+        if not cancel.is_set():
+            for _ in range(4):
+                if cancel.wait(0.5) or read(c.status, c.fault) == [1, 0]:
+                    return
+            raise RuntimeError("Standby nicht bestätigt. Position am Gerät prüfen.")
+
     def xtl_manual_control(self, command: int) -> None:
         command = int(command)
         if not 0 <= command <= 4:

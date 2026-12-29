@@ -121,7 +121,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             vol.Required("confirm_add"): vol.In(["ADD_ONE_WALL"]),
         }),
         ("remote_step", {vol.Required("direction"): vol.In(
-            ["forward", "left", "right", "backward", "stop"])}),
+            ["forward", "left", "right", "backward", "stop", "undock"])}),
         ("set_room_style", {
             vol.Required("map_id"): cv.string,
             vol.Required("room_id"): vol.All(int, vol.Range(min=3, max=63)),
@@ -257,6 +257,21 @@ class JonrVacuum(StateVacuumEntity):
                         raise HomeAssistantError("Stopp nicht bestätigt! Am Gerät stoppen.") from exc
 
     async def async_remote_step(self, direction):
+        if direction == "undock":
+            if self._lock.locked() or monotonic() - self._last_request < 15:
+                raise HomeAssistantError("Roboter beschäftigt")
+            async with self._lock:
+                self._drive_cancel.clear()
+                try:
+                    await self.hass.async_add_executor_job(
+                        self._device.xtl_undock, self._drive_cancel, monotonic()+6
+                    )
+                except Exception as exc:
+                    raise HomeAssistantError(str(exc)) from exc
+                finally:
+                    self._refresh_station()
+                    self.async_schedule_update_ha_state(True)
+            return
         command = {"stop": 0, "forward": 1, "left": 2, "right": 3, "backward": 4}[direction]
         if not command:
             self._drive_cancel.set()

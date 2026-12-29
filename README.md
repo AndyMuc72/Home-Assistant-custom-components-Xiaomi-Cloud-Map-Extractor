@@ -128,6 +128,10 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf freier Fläche verwenden. Der Roboter muss außerhalb der Station im Standby sein. Ein Tipp bewegt ihn kurz vorwärts oder rückwärts oder dreht ihn. Home Assistant sendet anschließend Stopp. Bei Netzproblemen kann der Roboter weiterfahren: bei Bedarf direkt am Gerät stoppen.
 
+**Fernsteuerung (Beta):** Unter dem Steuerkreuz stehen zwei Tasten. **Ausparken** benötigt eine freie Station ohne laufende Aktion, mindestens 20 % Akku und deine Bestätigung. Home Assistant startet kurz eine echte Reinigung und versucht beim Wechsel in den Reinigungsbetrieb oder nach etwa sechs Sekunden zu stoppen. Netzwerkverzögerungen können den Stopp verzögern oder verhindern. Nur auf Sicht mit freier Fahrbahn testen und bei Bedarf sofort am Gerät stoppen. Der Haltepunkt ist nicht garantiert. **Zur Station** startet aus dem Standby die normale Rückfahrt.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/fernsteuerung.png" width="42%" alt="Simulation: Ausparken an der Station"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/ausparken.png" width="42%" alt="Simulation: Steuerkreuz und Rückfahrt im Standby">
+
 Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orange. Die Anzeige dient nur der Orientierung. Sperren in Xiaomi Home prüfen. Auch Räume teilen und vereinigen bleibt in Xiaomi Home.
 
 ### Sperrzonen-Editor (Beta)
