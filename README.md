@@ -100,6 +100,12 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
 
 2. Suche nach **Xiaomi Cloud Map Extractor** von **AndyMuc72**. Installiere die Integration und starte Home Assistant neu. Prüfe für optionale Funktionen die [Hinweise zu den Veröffentlichungen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases).
 
+### Fernsteuerung und Sperrzonen (Beta)
+
+Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf freier Fläche verwenden. Der Roboter muss außerhalb der Station im Standby sein. Ein Tipp bewegt ihn kurz vorwärts oder rückwärts oder dreht ihn. Home Assistant sendet anschließend Stopp. Bei Netzproblemen kann der Roboter weiterfahren: bei Bedarf direkt am Gerät stoppen.
+
+Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orange. Die Anzeige dient nur der Orientierung. Sperren in Xiaomi Home erstellen und prüfen. Auch Räume teilen und vereinigen bleibt in Xiaomi Home.
+
 ### Kartenverwaltung (Beta)
 
 Öffne **Zahnrad → Karten** und wähle einen Raum auf der aktiven Karte. Alternativ die Raumnummer lange drücken oder mit der rechten Maustaste anklicken. Name, Kategorie, Symbol und Farbe lassen sich vor dem Speichern in der Vorschau prüfen. „Zurücksetzen“ stellt die Originaldarstellung des ausgewählten Raums wieder her.
