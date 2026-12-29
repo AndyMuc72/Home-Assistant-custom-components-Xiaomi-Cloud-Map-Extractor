@@ -106,6 +106,8 @@ Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf fr
 
 Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orange. Die Anzeige dient nur der Orientierung. Sperren in Xiaomi Home erstellen und prüfen. Auch Räume teilen und vereinigen bleibt in Xiaomi Home.
 
+**Sperrzonen-Diagnose (Beta):** Unter Entwicklerwerkzeuge → Template zeigt `{{ state_attr('image.jonr_p20_pro_live_map', 'jonr_limits') | to_json(pretty_print=True) }}` die erkannten Bereiche mit IDs und Rasterkoordinaten. Feld 4 enthält Wände und Sperrzonen, Feld 5 Wischverbote. `raw` zeigt die dekodierten Zahlenfolgen. Die Werte beschreiben die gelesene Karte, keinen Schreibbefehl.
+
 ### Kartenverwaltung (Beta)
 
 Öffne **Zahnrad → Karten** und wähle einen Raum auf der aktiven Karte. Alternativ die Raumnummer lange drücken oder mit der rechten Maustaste anklicken. Name, Kategorie, Symbol und Farbe lassen sich vor dem Speichern in der Vorschau prüfen. „Zurücksetzen“ stellt die Originaldarstellung des ausgewählten Raums wieder her.
