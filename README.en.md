@@ -42,6 +42,10 @@ Tap room numbers in the desired order, choose a cleaning mode and press Start. T
 
 **Missing live map:** The grey map keeps the layout stable until fresh data arrives. Remote diagnostics show the last ten changes observed while the panel was open (status, map IDs, frame and room count). These are local to the card and cleared on reload. A changed frame alone does not mean a saved floor was replaced.
 
+**Remote and spot cleaning (experimental):** Drag the header. Each browser remembers the position per robot. Release an arrow to stop motion; red Stop or closing after driving also requests exit from remote mode. The target icon starts a real spot clean after confirmation, exit and a one-second wait. Requires standby off the dock, at least 20% battery and a matching live map in the card. A changed live ID blocks further driving. This does not prevent remapping.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/spot.png" width="320" alt="Spot Cleanup">
+
 <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/platzhalter.png" width="320" alt="Live map placeholder">
 
 The top-left map button opens map management. Change the active floor in Xiaomi Home. Custom labels only affect Home Assistant. For restricted areas, send one change at a time and verify it in Xiaomi Home before sending another.

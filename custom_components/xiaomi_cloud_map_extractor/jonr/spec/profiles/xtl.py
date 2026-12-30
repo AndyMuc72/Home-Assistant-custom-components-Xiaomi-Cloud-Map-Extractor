@@ -172,6 +172,7 @@ XTL_XM2216_CORE = XtlCoreCapability(
     fast_building_action=Action(17, 10),
     clean_building_action=Action(17, 11),
     manual_control=Action(17, 49, in_piid=62),
+    exit_control=Action(17, 52, in_piid=68),
     counts={"once": 1, "twice": 2},
     routes={"fast": 0, "daily": 1, "fine": 2},
     start_in=(1, "[]"),          # full-area clean

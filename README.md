@@ -81,6 +81,10 @@ Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den
 
 **Fehlende Live-Karte:** Die graue Schatzkarte hält die Fläche frei, bis wieder aktuelle Daten vorliegen. Fernsteuerung → Diagnose zeigt die letzten zehn im offenen Fenster beobachteten Änderungen mit Uhrzeit, Status, Karten-IDs, Rahmen und Raumzahl. Die Liste bleibt lokal bis zum Neuladen. Ein anderer Rahmen allein beweist keine neue gespeicherte Karte.
 
+**Fernsteuerung und Punktreinigung (experimentell):** Fenster an der Kopfzeile ziehen. Die Position wird pro Browser und Roboter gespeichert. Loslassen stoppt die Bewegung. Roter Stopp oder Schließen nach einer Fahrt fordert zusätzlich das Ende der Fernsteuerung an. Die Zielscheibe startet nach Bestätigung, Modusende und einer Sekunde Wartezeit eine echte Punktreinigung. Nur im Standby außerhalb der Station mit mindestens 20 % Akku und passender Live-Karte verfügbar. Ein Wechsel der Live-ID sperrt weitere Fahrbefehle. Das verhindert keine Neukartierung.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/spot.png" width="320" alt="Spot Cleanup">
+
 <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/platzhalter.png" width="320" alt="Live map placeholder">
 
 **Kartenverwaltung:** Tippe oben links auf den Kartennamen. Grün markiert die aktive Etage. Öffne Sperrzonen, Raumgestaltung oder Reihenfolge (Räume in der gewünschten Reihenfolge wählen). Schalte Nummern und Namen ein oder aus. Kartendetails zeigen beide Karten-IDs. Kartierung und Stockwerkwechsel erfolgen in Xiaomi Home. Bei roter Kartenwarnung zuerst dort die aktive Karte prüfen.

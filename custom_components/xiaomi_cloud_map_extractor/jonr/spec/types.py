@@ -495,6 +495,7 @@ class XtlCoreCapability(CoreCapability):
     clean_building_action: Action | None = None   # clean-building 17.11
     # manual drive (17.49 via control-order 62: 0 stop,1 up,2 left,3 right,4 down)
     manual_control: Action | None = None
+    exit_control: Action | None = None
     counts: dict[str, int] = field(default_factory=dict)   # label -> raw (17.28)
     routes: dict[str, int] = field(default_factory=dict)   # label -> raw (17.50)
     start_in: tuple = ()                # e.g. (1, "[]") — full clean

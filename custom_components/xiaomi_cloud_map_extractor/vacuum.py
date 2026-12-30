@@ -127,7 +127,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
         ("set_notifications", {vol.Required("enabled"): cv.boolean}),
         ("name_floor", {vol.Required("map_id"): cv.string, vol.Required("name"): vol.All(cv.string, vol.Length(max=40))}),
         ("remote_step", {vol.Required("direction"): vol.In(
-            ["forward", "left", "right", "backward", "stop", "undock", "refresh", "keep", "release"]),
+            ["forward", "left", "right", "stop", "exit", "spot", "undock", "refresh", "keep", "release"]),
             vol.Optional("session"): vol.All(cv.string, vol.Length(min=8, max=64))}),
         ("set_room_style", {
             vol.Required("map_id"): cv.string,
@@ -410,9 +410,8 @@ class JonrVacuum(StateVacuumEntity):
                 elif monotonic() < hold["until"]:
                     hold["until"] = monotonic() + 0.8
             return
-        if direction == "stop" and self._hold:
+        if direction in ("stop", "exit"):
             self._drive_cancel.set()
-            return
         trace = []
         started = monotonic()
 
@@ -433,11 +432,35 @@ class JonrVacuum(StateVacuumEntity):
                 self.async_write_ha_state()
 
     async def _run_remote(self, direction, session, log):
+        if direction in ("exit", "stop", "spot"):
+            spot = direction == "spot"
+            if spot and self._lock.locked():
+                raise HomeAssistantError("Roboter beschäftigt")
+            async with self._lock:
+                try:
+                    run = self.hass.async_add_executor_job
+                    if spot:
+                        self._drive_cancel.clear()
+                        if not await run(self._spot_ready, log) or self._drive_cancel.is_set():
+                            raise HomeAssistantError("Spot nur außerhalb der Station im Standby")
+                    elif direction == "stop":
+                        await run(self._drive_step, 0, monotonic()+3, None, log)
+                    await run(self._device.xtl_remote_action)
+                    log("Fernsteuerung beendet · bestätigt")
+                    if spot:
+                        await asyncio.sleep(1)
+                        if self._drive_cancel.is_set() or not await run(self._spot_ready, log) or self._drive_cancel.is_set():
+                            raise HomeAssistantError("Spot abgebrochen")
+                        await run(self._device.xtl_remote_action, True)
+                        log("Punktreinigung angefordert")
+                finally:
+                    self.async_schedule_update_ha_state(True)
+            return
         undock = direction == "undock"
         if undock:
             log("Ausparken · Vorwärtsimpuls")
             session = None
-        command = {"stop": 0, "forward": 1, "undock": 1, "left": 2, "right": 3, "backward": 4}[direction]
+        command = {"forward": 1, "undock": 1, "left": 2, "right": 3}[direction]
         if not command:
             self._drive_cancel.set()
         elif self._lock.locked() or monotonic() - self._last_request < 15:
@@ -454,6 +477,9 @@ class JonrVacuum(StateVacuumEntity):
                 self._hold = None
                 if command:
                     self.async_schedule_update_ha_state(True)
+
+    def _spot_ready(self, log):
+        return self._device.xtl_drive_ready(self._device.xtl_drive_client(), 0, log, spot=True)
 
     async def _store_draft(self, map_id, revision, **values):
         # Keep a revision even after discard so a stale tab cannot recreate the draft.

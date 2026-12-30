@@ -771,6 +771,14 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
   _closePopup(){
     if(!this.anchor)return;
     this.holdDrive?.release();
+    if(this.menu==="remote"){
+      if(this.remotePoint)try{localStorage.setItem("jonr-remote:"+this.cfg.entity,JSON.stringify(this.remotePoint));}catch{}
+      if(this.remoteUsed||this.spotPending){
+        this.remoteUsed=false;
+        this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id:this.cfg.entity,direction:"exit"})
+          .catch(()=>{this.driveError="Fernsteuerungsende nicht bestätigt. Am Gerät prüfen.";this._alerts(this.vac,this.vac?.attributes||{});});
+      }
+    }
     this.popupEvents.abort();
     this._feedback("");
     this.anchor.setAttribute("aria-expanded","false");
@@ -867,10 +875,13 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
   }
   _placePopup(){
     if(!this.anchor)return;
-    if(this.menu==="remote"&&this.remotePoint)return this._placeRemote();
     const card=this.shadowRoot.querySelector("ha-card").getBoundingClientRect();
     const rect=this.anchor.getBoundingClientRect(),popup=this.$("popup");
     const width=Math.min(this.menu==="remote"?230:this.menu==="languages"?210:["prefs","list","floors"].includes(this.menu)?380:292,card.width-12,innerWidth-12);
+    if(this.menu==="remote"&&this.remotePoint){
+      popup.style.width=width+"px";
+      return this._placeRemote();
+    }
     const left=Math.max(6,Math.min(innerWidth-width-6,card.right-width-6,
       Math.max(card.left+6,rect.left+(rect.width-width)/2)));
     if(this.anchor===this.$("floorMenu") || this.anchor===this.$("robotMenu") || this.menu==="dock" && rect.top-Math.max(card.top,0)<215){
@@ -926,17 +937,24 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       this.remotePoll=setInterval(poll,2000);
       poll();
       choices.innerHTML='<div id="drive"><button id="driveHome" title="Zur Station" aria-label="Zur Station"><ha-icon icon="mdi:home-import-outline"></ha-icon></button></div><p id="driveStatus" role="alert"></p>';
+      try{
+        const pos=JSON.parse(localStorage.getItem("jonr-remote:"+this.cfg.entity));
+        if(Number.isFinite(pos?.x)&&Number.isFinite(pos?.y))this.remotePoint=pos;
+      }catch{}
       this.$("driveHome").onclick=()=>this._drive("home");
       for(const [dir,label,symbol,pos] of [
         ["forward","Vorwärts","arrow-up","1/2"],["left","Links drehen","rotate-left","2/1"],
         ["stop","Stopp","stop","2/2"],["right","Rechts drehen","rotate-right","2/3"],
-        ["backward","Rückwärts","arrow-down","3/2"]]){
+        ["spot","Punktreinigung","target","3/1"]]){
         const b=document.createElement("button");
         b.title=label;b.setAttribute("aria-label",label);b.style.gridArea=pos;
         b.dataset.direction=dir;
         if(dir==="stop")b.id="driveStop";
         b.innerHTML='<ha-icon icon="mdi:'+symbol+'"></ha-icon>';
-        if(dir==="stop")b.onclick=()=>this.holdDrive?this.holdDrive.release():this._drive(dir);
+        if(dir==="stop")b.onclick=()=>{this.holdDrive?.release();this._drive(dir);};
+        else if(dir==="spot")b.onclick=()=>{
+          if(window.confirm("Punktreinigung an der aktuellen Position starten?"))this._drive("spot");
+        };
         else{
           b.oncontextmenu=e=>e.preventDefault();
           b.onpointerdown=e=>{
@@ -1819,7 +1837,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
   _syncDrive(){
     if(this.menu!=="remote")return;
     const a=this.vac?.attributes||{};
-    const ready=this.vac?.state==="idle" && a.raw_status===1 && !a.fault && !a.station_error_raw;
+    const ready=this.vac?.state==="idle" && a.raw_status===1 && a.fault===0 && a.station_error_raw===0;
     const b=this.map?.attributes||{};
     const sample="Status "+(a.raw_status??"–")+" · Station "+(a.station_status_raw??"–")+
       "\nLive-ID "+(b.jonr_map_id??"–")+" · Roboter-ID "+(a.jonr_map_id??"–")+" · Etage "+(a.active_floor??"–")+
@@ -1836,14 +1854,22 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     for(const button of this.$("drive").children)
       button.disabled=button.id!=="driveStop" && button!==this.holdDrive?.button &&
         ((!ready&&!(canExit&&button.dataset.direction==="forward"))||!!this.drivePending||!!this.holdDrive||!!this.driveError);
-    this.$("driveStatus").textContent=this.driveError||"";
+    if(this.remoteMapWarning)for(const button of this.$("drive").querySelectorAll('[data-direction]:not(#driveStop)'))button.disabled=true;
+    const spot=this.$("drive").querySelector('[data-direction="spot"]');
+    spot.disabled=spot.disabled||!this.ready||!!this.remoteMapWarning||!(a.battery>=20)||!["None","Idle"].includes(a.station_status_raw);
+    this.$("driveStatus").textContent=this.driveError||this.remoteMapWarning||"";
   }
   async _drive(direction,session){
     if(this.drivePending && direction!=="stop")return;
+    if(direction==="spot")this.spotPending=true;
+    if(["forward","left","right"].includes(direction)){
+      this.remoteUsed=true;
+      this.remoteMapStart??=this.map?.attributes?.jonr_map_id;
+    }
     const stationStop=direction==="stop" && (this.stationMove || this.vac?.state==="returning" || this.vac?.state==="cleaning");
     const stationMove=["undock","home"].includes(direction);
     if(stationMove)this.stationMove=direction==="home";
-    this.driveLabel=({undock:"Verlasse die Station",home:"Fahre zur Station",stop:"Stopp",forward:"Manuell · Vorwärts",backward:"Manuell · Rückwärts",left:"Manuell · Links",right:"Manuell · Rechts"})[direction];
+    this.driveLabel=({spot:"Punktreinigung",home:"Fahre zur Station",stop:"Stopp",forward:"Manuell · Vorwärts",left:"Manuell · Links",right:"Manuell · Rechts"})[direction];
     this._header();
     this.drivePending=(this.drivePending||0)+1;
     this._syncDrive();
@@ -1851,11 +1877,14 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       if(direction==="home"||stationStop)
         await this.h.callService("vacuum",stationStop?"stop":"return_to_base",{entity_id:this.cfg.entity});
       else await this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id:this.cfg.entity,direction,...(session?{session}:{})});
+      if(["spot","stop","home"].includes(direction))this.remoteUsed=false;
       if(direction==="stop")this.driveError="";
+      this._alerts(this.vac,this.vac?.attributes||{});
     }catch(e){
       this.driveError=stationMove?"Fahrt nicht bestätigt. Bei Bewegung am Gerät stoppen. "+(e.message||""):
         "Befehl nicht bestätigt. Bei Bewegung am Gerät stoppen. Mit Stopp erneut versuchen.";
     }finally{
+      if(direction==="spot")this.spotPending=false;
       if(stationMove)this.stationMove=false;
       this.drivePending--;
       if(!this.drivePending)this.driveLabel=null;
@@ -2094,6 +2123,8 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     const messages=live?faults.map((n,i)=>Number(n)>0?
       (i?"Station: ":"")+(codes[n] || "Fehler "+n):"").filter(Boolean):[];
     if(vac?.state==="error" && !messages.length)messages.push("Roboterfehler");
+    if(this.remoteMapWarning)messages.push(this.remoteMapWarning);
+    if(this.driveError)messages.push(this.driveError);
     if(this.ready===false)messages.push(this.mapMismatch?
       "Live-Karte passt nicht. Bitte in Xiaomi Home die richtige Karte auswählen.":
       this.imageFailed?"Live-Karte konnte nicht geladen werden.":"Warte auf aktuelle Kartendaten.");
@@ -2162,6 +2193,11 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     this.$("time").textContent = a.clean_time_label || "–";
     if(this.menu)this._metrics();
     this.mapId = b.jonr_map_id;
+    if(this.remoteMapStart!=null && this.mapId!=null){
+      this.remoteMapWarning=String(this.remoteMapStart)!==String(this.mapId)?
+        "Kartenwechsel nach Fernsteuerung: "+this.remoteMapStart+" → "+this.mapId+". Xiaomi Home prüfen.":"";
+      if(this.remoteMapWarning)this.holdDrive?.release();
+    }
     const floors=a.known_floors||{},list=this.$("floorList");
     const cloud=a.xiaomi_floors||{};
     const active=String(a.active_floor||a.jonr_map_id||this.mapId);
@@ -2205,6 +2241,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
           this.$("view").classList.toggle("waiting",!this.ready);
           this._alerts(this.vac,this.vac?.attributes||{});
           this._floorRows();
+          this._syncDrive();
           this.update();
           this._positionRoomLabels();
         };

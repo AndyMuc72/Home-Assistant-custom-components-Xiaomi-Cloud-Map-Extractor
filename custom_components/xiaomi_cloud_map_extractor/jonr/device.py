@@ -748,7 +748,7 @@ class XtlVacuumDevice:
     def xtl_drive_client(self):
         return MiotDevice(self.host, self.token, mapping={}, timeout=1)
 
-    def xtl_drive_ready(self, client, command, log, undock=False, after=False):
+    def xtl_drive_ready(self, client, command, log, undock=False, after=False, spot=False):
         core = self._xtl_core()
         props = (core.status, core.fault, core.station_error, core.robot_status, core.battery)
         rows = client.send("get_properties", [
@@ -761,11 +761,25 @@ class XtlVacuumDevice:
             f"Status {status} · Station {station} · Fehler {fault}/{error} · Akku {battery}")
         if fault != 0 or error != 0:
             return False
+        if spot:
+            return status == 1 and station in ("Idle", "None") and (battery or 0) >= 20
         if status == 1:
             return not undock
         return (command == 1 and self.profile.profile_id == "xtl.xm2216"
                 and status in (9, 13) and station in ("Charging", "Charged", "ChargeAsleep")
                 and (battery or 0) >= 20)
+
+    def xtl_remote_action(self, spot=False):
+        core = self._xtl_core()
+        if self.profile.profile_id != "xtl.xm2216" or not core.exit_control:
+            raise RuntimeError("Fernsteuerung nicht unterstützt")
+        action, values = (core.start, [6, ""]) if spot else (core.exit_control, [True])
+        result = self.xtl_drive_client().send("action", {
+            "did": f"call-{action.siid}-{action.aiid}", "siid": action.siid, "aiid": action.aiid,
+            "in": self._in_params(action, values)
+        }, retry_count=0)
+        if not isinstance(result, dict) or result.get("code") != 0:
+            raise RuntimeError("Spot nicht bestätigt" if spot else "Fernsteuerungsende nicht bestätigt")
 
     def xtl_manual_control(self, command: int, client=None) -> None:
         command = int(command)

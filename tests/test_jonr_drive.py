@@ -94,6 +94,42 @@ class Drive(unittest.TestCase):
         self.assertEqual(coord.async_refresh.await_count, 2)
         self.client.send.assert_not_called()
 
+    def test_spot_readiness(self):
+        for status, station, battery, allowed in [(1,"None",20,True),(1,"Idle",10,False),
+                                                   (13,"ChargeAsleep",90,False),(1,"Charging",90,False)]:
+            self.rows = self.rows[:3]
+            self.dock(status, battery, station)
+            self.assertEqual(self._device.xtl_drive_ready(self.client,0,Mock(),spot=True),allowed)
+
+    def test_spot_sequence(self):
+        path = Path(__file__).parents[1] / "custom_components/xiaomi_cloud_map_extractor/vacuum.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        method = next(n for n in ast.walk(tree) if getattr(n,"name","")=="_run_remote")
+        sleep = AsyncMock()
+        env = dict(asyncio=NS(sleep=sleep), HomeAssistantError=RuntimeError)
+        exec(compile(ast.Module([method], []), str(path), "exec"), env)
+        self._lock = asyncio.Lock()
+        self.async_schedule_update_ha_state = Mock()
+        self.hass = NS(async_add_executor_job=AsyncMock(side_effect=lambda fn,*args:fn(*args)))
+        self._spot_ready = Mock(return_value=True)
+        action = self._device.xtl_remote_action = Mock()
+        def start():
+            asyncio.run(env["_run_remote"](self,"spot",None,Mock()))
+        start()
+        self.assertEqual([c.args for c in action.call_args_list],[(),(True,)])
+        sleep.assert_awaited_once_with(1)
+        action.reset_mock()
+        sleep.side_effect = lambda _: setattr(self._drive_cancel.is_set,"return_value",True)
+        with self.assertRaises(RuntimeError):
+            start()
+        action.assert_called_once_with()
+        self._drive_cancel.is_set.return_value = False
+        action.reset_mock()
+        action.side_effect = RuntimeError("exit")
+        with self.assertRaisesRegex(RuntimeError,"exit"):
+            start()
+        action.assert_called_once_with()
+
     def test_pulse(self):
         self.client.send.side_effect = [self.rows, {"code":0}, {"code":0}, self.rows]
         self.drive()

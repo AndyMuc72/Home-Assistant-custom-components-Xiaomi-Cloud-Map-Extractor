@@ -131,7 +131,7 @@ remote_step:
       required: true
       selector:
         select:
-          options: [forward, left, right, backward, stop, undock]
+          options: [forward, left, right, stop, exit, spot, undock]
 
 set_room_style:
   name: Raumdarstellung ändern
