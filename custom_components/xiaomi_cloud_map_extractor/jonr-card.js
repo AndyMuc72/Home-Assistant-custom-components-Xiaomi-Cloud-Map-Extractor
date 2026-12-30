@@ -96,7 +96,7 @@ class JonrRoomCard extends HTMLElement {
         header{padding:0 6px 0 12px;flex-wrap:nowrap;height:36px}
         header strong{font-size:14px}
         #status{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        #status:before{content:"·";margin-right:8px}
+        #cardTitle{margin:0 4px 8px;font:500 16px/1.35 Roboto,Arial,sans-serif;color:var(--primary-text-color)}
         #headLevels,#route{display:flex;align-items:center;flex:none;white-space:nowrap}
         #headLevels:empty,#route:empty{display:none}
         #headLevels .level{display:grid;place-items:center;width:26px;height:30px;color:var(--primary-color,#0085ad)}
@@ -108,7 +108,9 @@ class JonrRoomCard extends HTMLElement {
         #route span+span:before{content:"→";color:var(--secondary-text-color)}
         #route .now{display:grid;place-items:center;width:24px;height:24px;background:#007762;color:white;border-radius:50%}
         #route .next,#status.paused{color:#ef9411}
-        #route:not(:empty)+#names{margin-left:0}
+        #roomProgress{flex:none;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+        #roomProgress:empty{display:none}
+        #route:not(:empty)~#names{margin-left:0}
         header #names{flex-shrink:0}
         header #names{margin-left:auto;display:grid;place-items:center;min-height:32px;width:36px;padding:0;border:none;background:transparent}
         header #names[aria-pressed=true]{color:#102535;background:#b9e8ff}
@@ -122,6 +124,8 @@ class JonrRoomCard extends HTMLElement {
         button:disabled{opacity:.5;cursor:default}
         button[aria-pressed=true],#start{background:#007762;color:white;border-color:#007762}
         #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
+        #floorMenu{position:absolute;top:6px;left:6px;display:flex;align-items:center;gap:5px;background:#142b3eee;color:white;border:0;border-radius:20px;max-width:45%;min-height:36px}
+        #floorMenu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         #zoom{position:absolute;right:5px;bottom:5px}
         #lock[aria-pressed=true]:is(:hover,:focus-visible)::after{
           content:attr(data-hint);position:absolute;right:0;bottom:calc(100% + 7px);
@@ -334,8 +338,9 @@ class JonrRoomCard extends HTMLElement {
         #popup > #cycles button[aria-pressed=true]{background:#007762;color:white}
         #popup #dockStatus{text-align:center;margin:4px 0 10px}
       </style>
+      <h2 id="cardTitle">Saugroboter (Robby)</h2>
       <ha-card>
-        <header><strong>Robby</strong><small id="status"></small><span id="headLevels"></span><span id="route"></span>
+        <header><small id="status"></small><span id="headLevels"></span><span id="route"></span><small id="roomProgress"></small>
           <button id="names" title="Raumnamen" aria-label="Raumnamen" aria-pressed="false"><ha-icon icon="mdi:tag-text-outline"></ha-icon></button>
         </header>
         <div id="view"><div id="map"><img draggable="false" alt="Live-Karte"><div id="pins"></div><button hidden id="dock" title="Station" aria-label="Station"></button><div id="box" hidden></div></div><div id="zoom"></div></div>
@@ -467,6 +472,8 @@ class JonrRoomCard extends HTMLElement {
     }
     icon("tools","remote","Fernsteuerung","gamepad-variant-outline",e=>this._openPopup("remote",e.currentTarget,"Fernsteuerung"));
     this._preferences(icon);
+    this.$("view").insertAdjacentHTML("beforeend",'<button id="floorMenu" title="Kartenverwaltung"><ha-icon icon="mdi:map-outline"></ha-icon><span></span></button>');
+    this.$("floorMenu").onclick=e=>this._openPopup("prefs",e.currentTarget,"Kartenverwaltung");
     this._setupPopups();
     this.$("passes").onclick=e=>{
       const btn=e.currentTarget;
@@ -554,7 +561,7 @@ class JonrRoomCard extends HTMLElement {
     const width=Math.min(this.menu==="prefs" || this.menu==="list"?380:292,card.width-12,innerWidth-12);
     const left=Math.max(6,Math.min(innerWidth-width-6,card.right-width-6,
       Math.max(card.left+6,rect.left+(rect.width-width)/2)));
-    if(this.menu==="dock" && rect.top-Math.max(card.top,0)<215){
+    if(this.anchor===this.$("floorMenu") || this.menu==="dock" && rect.top-Math.max(card.top,0)<215){
       const top=Math.max(6,rect.bottom+5);
       Object.assign(popup.style,{left:left+"px",width:width+"px",top:top+"px",bottom:"auto",
         maxHeight:Math.max(40,Math.min(innerHeight,card.bottom)-top-6)+"px"});
@@ -608,6 +615,7 @@ class JonrRoomCard extends HTMLElement {
     }else if(key==="prefs"){
       this.$("prefs").hidden=this.$("tabs").hidden=false;
       this.selectStation();
+      if(anchor===this.$("floorMenu"))this.roomTab.click();
       this._syncPreferences();
     }else if(key==="list"){
       popup.append(this.$("extra"));
@@ -757,6 +765,7 @@ class JonrRoomCard extends HTMLElement {
           this._area();
           return;
         }
+        if(key==="notify")return this._preferenceAction("set_notifications",{enabled:input.checked});
         await this._preferenceAction("configure_robot",{setting:key,value});
       };
     };
@@ -785,6 +794,7 @@ class JonrRoomCard extends HTMLElement {
     row("child_lock","Kindersicherung");
     heading("Nicht stören");
     row("disturb","Nicht stören");
+    row("notify","Systemmeldungen nach Reinigung");
     panel.insertAdjacentHTML("beforeend",`
       <div id="quiet">
         <label>Von<input id="quietFrom" type="time" required></label>
@@ -813,6 +823,9 @@ class JonrRoomCard extends HTMLElement {
     panel.id="roomEditor";
     panel.innerHTML=`
       <strong id="roomHeading">Kartenverwaltung</strong>
+      <label>Stockwerke<select id="floorList"></select></label>
+      <div class="line"><input type="text" id="floorName" maxlength="40" placeholder="Name in Home Assistant" aria-label="Kartenname in Home Assistant"><button id="saveFloor">Benennen</button></div>
+      <p>Etagenwechsel in Xiaomi Home. Bearbeitung der aktiven Karte:</p>
       <label>Raum<select id="editRoom"></select></label>
       <label>Name<input id="editName" type="text" maxlength="40"></label>
       <label>Kategorie<select id="editCategory"></select></label>
@@ -827,9 +840,12 @@ class JonrRoomCard extends HTMLElement {
       this.$("editCategory").add(new Option(name||"Keine",name));
       this.$("editIcon").add(new Option(name||"Kein Symbol",name?icon:""));
     }
-    panel.insertAdjacentHTML("beforeend",'<button id="openLimits">Sperrzonen · Editor</button>');
+    this.$("roomHeading").insertAdjacentHTML("afterend",'<button id="openLimits">Sperrzonen · Editor</button>');
     this._wallButton();
     this.$("openLimits").onclick=()=>this._limitEditor();
+    const list=this.$("floorList"),name=this.$("floorName");
+    list.onchange=()=>{name.value=this.vac?.attributes?.known_floors?.[list.value]||"";};
+    this.$("saveFloor").onclick=()=>this._preferenceAction("name_floor",{map_id:list.value,name:name.value.trim()});
     this.$("editRoom").onchange=e=>this._editRoom(e.target.value);
     this.$("editCategory").onchange=e=>{
       this.$("editIcon").value=e.target.value?categories[e.target.value]:"";
@@ -1733,6 +1749,19 @@ class JonrRoomCard extends HTMLElement {
     this.$("time").textContent = a.clean_time_label || "–";
     if(this.menu)this._metrics();
     this.mapId = b.jonr_map_id;
+    const floors=a.known_floors||{},list=this.$("floorList");
+    const floorKey=JSON.stringify([this.mapId,floors]);
+    if(this.floorKey!==floorKey){
+      this.floorKey=floorKey;
+      const active=String(this.mapId);
+      this.$("floorMenu").querySelector("span").textContent=floors[active]||("Karte "+(this.mapId||"–"));
+      list.replaceChildren();
+      for(const [id,label] of Object.entries(floors)){
+        list.add(new Option((label||"Karte "+id)+(id===active?" · aktiv":""),id,false,id===active));
+      }
+      list.onchange();
+      this.$("saveFloor").disabled=this.$("floorName").disabled=!list.length;
+    }
     this.ready = !b.map_stale && !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
       (!b.jonr_control || b.jonr_control===this.cfg.entity) &&
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
@@ -1838,6 +1867,9 @@ class JonrRoomCard extends HTMLElement {
     const levels=this.$("headLevels"),row=this.$("route"),paused=state==="paused";
     const active=state==="cleaning"||paused;
     levels.replaceChildren();row.replaceChildren();
+    const progress=this.$("roomProgress");
+    progress.textContent="";
+    progress.removeAttribute("title");
     status.classList.toggle("paused",paused);
     let text=this.driveLabel || (state==="returning"?({12:"Fahre zur Moppwäsche",23:"Fahre zum Entleeren"}[a.raw_status]||"Fahre zur Station"):this.baseStatus);
     if(active && !this.driveLabel){
@@ -1856,6 +1888,12 @@ class JonrRoomCard extends HTMLElement {
       const current=this.map?.attributes?.map_stale?null:this.cleaningRoom|| (paused?this.plan?.last:null);
       const ids=(this.plan?.ids||[]).filter(id=>id!==current&&!this.plan.seen.has(id));
       const next=ids[0];
+      if(this.plan?.ids.length){
+        // The last visited planned room is still in progress, even during a pause.
+        const done=Math.max(0,this.plan.seen.size-1),total=this.plan.ids.length;
+        progress.textContent="("+done+"/"+total+")";
+        progress.title=done+" von "+total+" Räumen fertig (geschätzt anhand der Raumwechsel)";
+      }
       if(current && this.rooms?.[current])ids.unshift(current);
       for(const id of ids){
         const item=document.createElement("span"),number=document.createElement("b");

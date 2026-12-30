@@ -94,6 +94,30 @@ add_virtual_wall:
     points: {name: Wandendpunkte, required: true}
     confirm_add: {name: Bestätigung, required: true}
 
+set_notifications:
+  name: Abschlussmeldungen
+  target:
+    entity:
+      domain: vacuum
+  fields:
+    enabled:
+      required: true
+      selector:
+        boolean: {}
+name_floor:
+  name: Kartenname in Home Assistant
+  target:
+    entity:
+      domain: vacuum
+  fields:
+    map_id:
+      required: true
+      selector:
+        text: {}
+    name:
+      required: true
+      selector:
+        text: {}
 remote_step:
   name: Fernsteuerung
   description: Fahrimpuls mit anschließendem Stopp. Nur unter Aufsicht verwenden.

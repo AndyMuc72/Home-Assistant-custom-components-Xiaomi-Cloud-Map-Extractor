@@ -12,7 +12,10 @@ class Completion(unittest.TestCase):
         tree = ast.parse(source.read_text(encoding="utf-8"))
         method = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_track_completion")
         self.notifications = Mock()
-        env = {"persistent_notification": self.notifications}
+        self.preferences = {"enabled": True}
+        self.clock = Mock()
+        self._attr_extra_state_attributes = {"jonr_settings":{"disturb":"off"}, "quiet_hours":"22:00 - 07:00"}
+        env = {"persistent_notification": self.notifications, "dt_util": self.clock}
         exec(compile(ast.Module([method], []), str(source), "exec"), env)
         self.track = env["_track_completion"]
         self._cycle_active = self._cycle_wet = False
@@ -36,6 +39,24 @@ class Completion(unittest.TestCase):
         self.step(7)
         self.step(9, 11)
         self.assertNotIn("Schmutzwasser", self.notifications.async_create.call_args.args[1])
+
+    def test_quiet(self):
+        self._attr_extra_state_attributes["jonr_settings"]["disturb"] = "on"
+        self.clock.now.return_value.strftime.side_effect = ["22:00", "06:59", "07:00"]
+        self.step(5)
+        self.step(9, 11)
+        self.step(9, 11)
+        self.notifications.async_create.assert_not_called()
+        self.step(9, 11)
+        self.step(9, 11)
+        self.notifications.async_create.assert_called_once()
+
+    def test_disabled(self):
+        self.preferences["enabled"] = False
+        self.step(5)
+        self.step(9, 11)
+        self.assertNotIn("pending", self.preferences)
+        self.notifications.async_create.assert_not_called()
 
     def test_cancel(self):
         self.step(5)

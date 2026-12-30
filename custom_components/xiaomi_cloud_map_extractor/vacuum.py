@@ -8,6 +8,7 @@ from functools import partial
 from time import monotonic
 from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from hashlib import sha256
 from .const import DOMAIN
@@ -121,6 +122,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             vol.Required("points"): vol.All([int], vol.Length(min=4, max=4)),
             vol.Required("confirm_add"): vol.In(["ADD_ONE_WALL"]),
         }),
+        ("set_notifications", {vol.Required("enabled"): cv.boolean}),
+        ("name_floor", {vol.Required("map_id"): cv.string, vol.Required("name"): vol.All(cv.string, vol.Length(max=40))}),
         ("remote_step", {vol.Required("direction"): vol.In(
             ["forward", "left", "right", "backward", "stop", "undock"])}),
         ("set_room_style", {
@@ -165,6 +168,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
         entity._attr_unique_id = f"{entry_id}_jonr_control"
     key = entry_id or sha256(config["token"].lower().encode()).hexdigest()[:24]
     entity.style_store = Store(hass, 1, f"{DOMAIN}.rooms.{key}")
+    entity.preference_store = Store(hass, 1, f"{DOMAIN}.preferences.{key}")
+    entity.preferences = await entity.preference_store.async_load() or {"enabled": True, "floors": {}}
     entity.wall_store = Store(hass, 1, f"{DOMAIN}.wall_backup.{key}")
     entity.draft_store = Store(hass, 1, f"{DOMAIN}.limit_drafts.{key}")
     entity.drafts = await entity.draft_store.async_load() or {}
@@ -205,6 +210,23 @@ class JonrVacuum(StateVacuumEntity):
         self.async_on_remove(self._cancel_station_refresh)
         self.async_on_remove(self._drive_cancel.set)
 
+    async def async_name_floor(self, map_id, name):
+        async with self._lock:
+            if map_id not in self.preferences["floors"]:
+                raise ValueError("Unbekannte Karte")
+            self.preferences["floors"][map_id] = name.strip()
+            await self.preference_store.async_save(self.preferences)
+
+    async def async_set_notifications(self, enabled):
+        async with self._lock:
+            updated = {**self.preferences, "enabled": enabled}
+            if not enabled:
+                updated.pop("pending", None)
+            await self.preference_store.async_save(updated)
+            self.preferences = updated
+            if not enabled:
+                persistent_notification.async_dismiss(self.hass, f"jonr_finished_{self.entity_id}")
+
     def _track_completion(self, status):
         raw, count = status.raw_status, status.total_clean_count
         if raw in (4, 5, 7):
@@ -218,16 +240,28 @@ class JonrVacuum(StateVacuumEntity):
             # Dock visits for mop washing or charging are not necessarily final.
             if count is None or self._cycle_count is None or count <= self._cycle_count:
                 return
-            message = "Reinigung abgeschlossen."
-            if self._cycle_wet:
-                message += " Bitte den Schmutzwassertank leeren."
-            persistent_notification.async_create(
-                self.hass, message, title=self._attr_name,
-                notification_id=f"jonr_finished_{self.entity_id}",
-            )
+            if self.preferences["enabled"]:
+                self.preferences["pending"] = self._cycle_wet or self.preferences.get("pending", False)
             self._cycle_active = self._cycle_wet = False
         if not self._cycle_active and count is not None:
             self._cycle_count = count
+        if "pending" not in self.preferences:
+            return
+        attrs = self._attr_extra_state_attributes
+        if attrs["jonr_settings"].get("disturb") != "off":
+            hours = attrs["quiet_hours"]
+            if not hours or " - " not in hours:
+                return
+            start, end = hours.split(" - ")
+            now = dt_util.now().strftime("%H:%M")
+            if (start <= now < end if start < end else now >= start or now < end):
+                return
+        message = "Reinigung abgeschlossen."
+        if self.preferences["pending"]:
+            message += " Bitte den Schmutzwassertank leeren."
+        persistent_notification.async_create(self.hass, message, title=self._attr_name,
+                                             notification_id=f"jonr_finished_{self.entity_id}")
+        del self.preferences["pending"]
 
     async def async_update(self):
         async with self._lock:
@@ -237,7 +271,6 @@ class JonrVacuum(StateVacuumEntity):
                 self._attr_available = False
                 raise
             self._attr_available = True
-            self._track_completion(status)
             self._attr_fan_speed = next((name for name, value in self._device.core.fan_speeds.items()
                                          if value == status.fan_speed_raw), None)
             self._attr_activity = (
@@ -257,6 +290,17 @@ class JonrVacuum(StateVacuumEntity):
             self._attr_extra_state_attributes["integration_version"] = VERSION
             self._dnd = xtl_parse_dnd(status.disturb_time_raw)
             self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
+            prefs = self.preferences
+            previous = prefs.get("pending")
+            self._track_completion(status)
+            floors = prefs["floors"]
+            new_floor = bool(info and info[4] and str(info[4]) not in floors)
+            if new_floor:
+                floors[str(info[4])] = ""
+            if new_floor or previous != prefs.get("pending"):
+                await self.preference_store.async_save(prefs)
+            self._attr_extra_state_attributes["known_floors"] = dict(floors)
+            self._attr_extra_state_attributes["jonr_settings"]["notify"] = "on" if prefs["enabled"] else "off"
             if info:
                 self._attr_extra_state_attributes["limit_draft"] = self.drafts.get(info[4])
                 self._attr_extra_state_attributes["room_styles"] = self.styles.get(info[4], {})
