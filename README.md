@@ -182,7 +182,9 @@ Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf fr
 
 **Fernsteuerung (Beta):** Nur auf Sicht und mit freier Fahrbahn testen. Netzwerkprobleme können den Stopp verzögern oder verhindern. Bei Bedarf sofort am Gerät stoppen.
 
-**Ausparken** sendet nach Bestätigung einen kurzen lokalen Vorwärtsbefehl (0,8 s) mit anschließendem Stopp, ohne Reinigung. Alternativ den Vorwärtspfeil gedrückt halten. Voraussetzung: freie Station, kein Fehler und mindestens 20 % Akku. Die Karte wird bei sichtbarer Fernsteuerung und aktiver automatischer Aktualisierung alle zwei Sekunden angefragt. Die Cloud kann Positionen verzögert oder gar nicht liefern.
+**Kompakte Fernsteuerung:** Zum Ausparken den Vorwärtspfeil gedrückt halten (freie Station, kein Fehler, mindestens 20 % Akku). Das Stationssymbol unten rechts startet die Rückfahrt. Unter den Tasten erscheinen nur Fehlermeldungen. Bei sichtbarer Fernsteuerung und aktiver automatischer Aktualisierung wird die Karte alle zwei Sekunden angefragt. Die Cloud kann Positionen verzögert oder gar nicht liefern.
+
+**Kartenhinweis:** Nach manueller Fahrt wurde in Xiaomi Home eine zweite, unvollständige Karte beobachtet. Die Ursache ist offen. In diesem Fall nicht weiterfahren und vor der Reinigung in Xiaomi Home die aktive Karte prüfen.
 
 Vergleiche unter **Fernsteuerung → Diagnose** den Roboter- und Stationsstatus vor der Fahrt und nach dem Stopp. Der Befehl allein bestätigt keine Bewegung.
 
