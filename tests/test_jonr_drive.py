@@ -27,12 +27,30 @@ class Drive(unittest.TestCase):
         self._drive_cancel.is_set.return_value = False
         self.rows = [dict(siid=17, piid=i, code=0, value=int(i==2)) for i in (2,35,79)]
         self.drive = lambda: env["_drive_step"](self, 1, 4)
+        self.worker = env["_drive_step"]
+        self.clock = env["monotonic"]
 
     def test_pulse(self):
         self.client.send.side_effect = [self.rows, {"code":0}, {"code":0}]
         self.drive()
         self.assertAlmostEqual(self._drive_cancel.wait.call_args.args[0], 0.6)
         self.assertEqual([c.args[1]["in"] for c in self.client.send.call_args_list[1:]], [[1],[0]])
+
+    def test_hold_deadlines(self):
+        for until, expected in [(1.8, 0.6), (9, 2.8)]:
+            self.clock.side_effect = [1, 1, 1.2, 1.2+expected, 1.2+expected]
+            self.client.send.side_effect = [self.rows, {"code":0}, {"code":0}]
+            self._drive_cancel.wait.return_value = True
+            self.worker(self, 1, 4, {"until":until})
+            self.assertAlmostEqual(self._drive_cancel.wait.call_args.args[0], expected)
+            self.assertEqual(self.client.send.call_args.args[1]["in"], [0])
+
+    def test_expired_before_drive(self):
+        self.client.send.side_effect = [self.rows, {"code":0}]
+        with self.assertRaisesRegex(RuntimeError, "abgelaufen"):
+            self.worker(self, 1, 4, {"until":0.9})
+        self.assertEqual(self.client.send.call_count, 2)
+        self.assertEqual(self.client.send.call_args.args[1]["in"], [0])
 
     def test_missing_status(self):
         self.client.send.return_value = self.rows[:-1]

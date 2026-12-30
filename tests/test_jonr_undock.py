@@ -31,7 +31,7 @@ class Position(unittest.IsolatedAsyncioTestCase):
         self.hass = NS(data={"xcme_wall_maps":{"test":self.coord}}, async_create_task=asyncio.create_task,
                        async_add_executor_job=self.drive)
 
-    async def drive(self, worker, cancel, deadline, changed):
+    async def drive(self, worker, cancel, deadline, changed, log):
         check = self.coord.async_add_listener.call_args.args[0]
         check()
         self.assertFalse(changed.is_set())
@@ -78,7 +78,8 @@ class Undock(unittest.TestCase):
         self.changed = Mock()
         self.changed.is_set.return_value = False
         self.changed.wait.side_effect = wait
-        self.run_worker = lambda: env["xtl_undock"](dev, self.cancel, 7, self.changed)
+        self.trace = []
+        self.run_worker = lambda: env["xtl_undock"](dev, self.cancel, 7, self.changed, self.trace.append)
         self.docked = self.rows(13, "Charged", 0, 0, 90)
         self.ok = {"code": 0}
 
@@ -94,6 +95,7 @@ class Undock(unittest.TestCase):
         self.client.send.side_effect = [self.docked, self.ok] + [self.rows(7,0)]*9 + [self.ok, self.rows(1,0)]
         self.run_worker()
         self.assertEqual(self.changed.wait.call_count, 10)
+        self.assertIn("Stopp angefordert: Kartensignal", self.trace)
         self.assertEqual(self.commands(), [1,3])
 
     def test_motion_before_cleaning_status(self):
@@ -128,9 +130,10 @@ class Undock(unittest.TestCase):
         self.assertEqual(self.commands(), [1,3])
 
     def test_cancel(self):
-        self.cancel.is_set.side_effect = [False, True, True]
+        self.cancel.is_set.side_effect = lambda: bool(self.commands())
         self.client.send.side_effect = [self.docked, self.ok, self.ok]
         self.run_worker()
+        self.assertIn("Stopp angefordert: Abbruch", self.trace)
         self.assertEqual(self.commands(), [1,3])
 
     def test_stop_failure(self):

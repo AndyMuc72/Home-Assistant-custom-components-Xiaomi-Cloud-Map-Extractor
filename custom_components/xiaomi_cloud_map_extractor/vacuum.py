@@ -127,7 +127,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
         ("set_notifications", {vol.Required("enabled"): cv.boolean}),
         ("name_floor", {vol.Required("map_id"): cv.string, vol.Required("name"): vol.All(cv.string, vol.Length(max=40))}),
         ("remote_step", {vol.Required("direction"): vol.In(
-            ["forward", "left", "right", "backward", "stop", "undock"])}),
+            ["forward", "left", "right", "backward", "stop", "undock", "keep", "release"]),
+            vol.Optional("session"): vol.All(cv.string, vol.Length(min=8, max=64))}),
         ("set_room_style", {
             vol.Required("map_id"): cv.string,
             vol.Required("room_id"): vol.All(int, vol.Range(min=3, max=63)),
@@ -199,6 +200,8 @@ class JonrVacuum(StateVacuumEntity):
         self._draft_lock = asyncio.Lock()
         self._station_timers = []
         self._drive_cancel = Event()
+        self._hold = None
+        self._drive_trace = []
         self._cycle_count = None
         self._cycle_active = self._cycle_wet = False
         self._last_request = float("-inf")
@@ -316,6 +319,7 @@ class JonrVacuum(StateVacuumEntity):
             self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
             self._attr_extra_state_attributes["jonr_settings"] = read_settings(status, self._device.core)
             self._attr_extra_state_attributes["integration_version"] = VERSION
+            self._attr_extra_state_attributes["drive_trace"] = self._drive_trace
             self._dnd = xtl_parse_dnd(status.disturb_time_raw)
             self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
             prefs = self.preferences
@@ -346,7 +350,7 @@ class JonrVacuum(StateVacuumEntity):
                     zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
                     jonr_map_id=info[4])
 
-    def _drive_step(self, command, deadline):
+    def _drive_step(self, command, deadline, hold=None, log=lambda message: None):
         # Stop in the same worker even if the dashboard disconnects.
         client = self._device.xtl_drive_client()
         if command:
@@ -356,13 +360,26 @@ class JonrVacuum(StateVacuumEntity):
         try:
             if command:
                 # Count transport time toward the pulse; never replay a movement.
-                stop_at = monotonic() + 0.8
+                started = monotonic()
+                if hold and started >= hold["until"]:
+                    raise HomeAssistantError("Fahrfreigabe abgelaufen")
+                log(f"Richtung {command} gesendet")
                 self._device.xtl_manual_control(command, client)
-                self._drive_cancel.wait(max(0, stop_at - monotonic()))
+                if not hold:
+                    self._drive_cancel.wait(max(0, started + 0.8 - monotonic()))
+                else:
+                    log("Fahrbefehl bestätigt")
+                    while not self._drive_cancel.is_set():
+                        remaining = min(started + 3, hold["until"]) - monotonic()
+                        if remaining <= 0 or self._drive_cancel.wait(remaining):
+                            break
+                    log("Stopp: " + ("Losgelassen / Abbruch" if self._drive_cancel.is_set()
+                                    else "3 s erreicht" if monotonic() >= started + 3 else "Freigabe abgelaufen"))
         finally:
             for attempt in range(3):
                 try:
                     self._device.xtl_manual_control(0, client)
+                    log("Stopp bestätigt")
                     break
                 except Exception as exc:
                     if attempt == 2:
@@ -381,7 +398,7 @@ class JonrVacuum(StateVacuumEntity):
             return None
         return map_id, point["x"], point["y"]
 
-    async def _undock_with_position(self):
+    async def _undock_with_position(self, log=lambda message: None):
         coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
         if not coord:
             raise HomeAssistantError("Keine Live-Karte zum Ausparken")
@@ -403,11 +420,21 @@ class JonrVacuum(StateVacuumEntity):
             raise HomeAssistantError("Keine aktuelle Startposition. Ausparken nicht gestartet.")
         changed = Event()
         done = asyncio.Event()
+        log("Startposition erfasst")
+
+        def trigger(reason):
+            if not changed.is_set() and not done.is_set():
+                log(reason)
+                changed.set()
 
         def check_position():
-            if self._undock_position(coord) != origin:
-                # Missing coordinates or a different map also require a stop.
-                changed.set()
+            point = self._undock_position(coord)
+            if point is None:
+                trigger("Position fehlt oder Karte ungültig")
+            elif point[0] != origin[0]:
+                trigger("Karte gewechselt")
+            elif point != origin:
+                trigger(f"Position geändert: Δx {point[1]-origin[1]:g}, Δy {point[2]-origin[2]:g}")
 
         async def watch():
             while not done.is_set() and not changed.is_set():
@@ -418,31 +445,63 @@ class JonrVacuum(StateVacuumEntity):
                     pass
                 try:
                     if not await sample():
-                        changed.set()
+                        trigger("Keine neue Kartenantwort")
                         return
                     check_position()
-                except Exception:
-                    changed.set()
+                except Exception as exc:
+                    trigger("Kartenfehler: " + type(exc).__name__)
                     return
 
         remove = coord.async_add_listener(check_position)
         self.hass.async_create_task(watch())
         try:
             await self.hass.async_add_executor_job(
-                self._device.xtl_undock, self._drive_cancel, monotonic()+6, changed
+                self._device.xtl_undock, self._drive_cancel, monotonic()+6, changed, log
             )
         finally:
             done.set()
             remove()
 
-    async def async_remote_step(self, direction):
+    async def async_remote_step(self, direction, session=None):
+        if direction in ("keep", "release"):
+            hold = self._hold
+            if hold and hold["id"] == session:
+                if direction == "release":
+                    self._drive_cancel.set()
+                elif monotonic() < hold["until"]:
+                    hold["until"] = monotonic() + 0.8
+            return
+        if direction == "stop" and self._hold:
+            self._drive_cancel.set()
+            return
+        trace = []
+        started = monotonic()
+
+        def log(message):
+            if len(trace) < 40:
+                trace.append(f"{monotonic()-started:.2f} s  {message}")
+
+        try:
+            await self._run_remote(direction, session, log)
+        except Exception as exc:
+            log(str(exc) if isinstance(exc, HomeAssistantError) else type(exc).__name__)
+            raise
+        finally:
+            if trace:
+                self._drive_trace = trace.copy()
+                self._attr_extra_state_attributes = {**(self._attr_extra_state_attributes or {}),
+                                                     "drive_trace": self._drive_trace}
+                self.async_write_ha_state()
+
+    async def _run_remote(self, direction, session, log):
         if direction == "undock":
             if self._lock.locked() or monotonic() - self._last_request < 15:
                 raise HomeAssistantError("Roboter beschäftigt")
             async with self._lock:
                 self._drive_cancel.clear()
                 try:
-                    await self._undock_with_position()
+                    log("Ausparken · Karte prüfen")
+                    await self._undock_with_position(log)
                 except Exception as exc:
                     raise HomeAssistantError(str(exc)) from exc
                 finally:
@@ -457,7 +516,11 @@ class JonrVacuum(StateVacuumEntity):
         async with self._lock:
             if command:
                 self._drive_cancel.clear()
-            await self.hass.async_add_executor_job(self._drive_step, command, monotonic()+3)
+            self._hold = {"id": session, "until": monotonic()+0.8} if command and session else None
+            try:
+                await self.hass.async_add_executor_job(self._drive_step, command, monotonic()+3, self._hold, log)
+            finally:
+                self._hold = None
 
     async def _store_draft(self, map_id, revision, **values):
         # Keep a revision even after discard so a stale tab cannot recreate the draft.

@@ -162,7 +162,11 @@ Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf fr
 
 <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/positionsstopp.png" width="360" alt="Simulation: Standby nach der ersten Positionsänderung">
 
-**Pfeiltasten:** Im Standby löst jeder Tipp einen einzelnen Fahrimpuls aus (Zielzeit 0,8 Sekunden inklusive Antwortzeit). Die Steuerung wiederholt nur unbestätigte Stoppbefehle, keine Fahrbefehle. **Zur Station** startet die normale Rückfahrt.
+**Pfeiltasten:** Im Standby einen Richtungspfeil gedrückt halten. Loslassen fordert Stopp an. Home Assistant beendet die Freigabe nach 0,8 Sekunden ohne Bestätigung oder nach drei Sekunden Fahrt. Für weitere Fahrten loslassen und erneut drücken. **Zur Station** startet die normale Rückfahrt.
+
+**Diagnose:** Nach dem Ausparken oder einer manuellen Fahrt unten in der Fernsteuerung auf „Diagnose“ tippen. Das Protokoll zeigt Zeiten seit dem Auftrag, Statusmeldungen und den Stoppgrund. Eine Befehlsbestätigung ist kein Nachweis der Bewegung. Das letzte Protokoll steht auch im Attribut `drive_trace` der Roboterentität.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/diagnose.png" width="360" alt="Simuliertes Diagnoseprotokoll">
 
 <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/fahrimpuls.png" width="360" alt="Simulation nach einem Vorwärtsimpuls">
 

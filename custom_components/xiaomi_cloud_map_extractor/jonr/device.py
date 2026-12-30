@@ -744,7 +744,7 @@ class XtlVacuumDevice:
             "in": [{"did": "-", "piid": 56, "value": payload}],
         }, retry_count=0)
 
-    def xtl_undock(self, cancel, deadline, changed):
+    def xtl_undock(self, cancel, deadline, changed, log=lambda message: None):
         if self.profile.profile_id != "xtl.xm2216":
             raise ValueError("Ausparken für dieses Modell nicht verfügbar")
         c = self._xtl_core()
@@ -775,22 +775,36 @@ class XtlVacuumDevice:
                 or cancel.is_set() or changed.is_set() or time.monotonic() > deadline):
             raise RuntimeError("Ausparken nicht möglich: Station, Fehler und Akku prüfen")
         until = time.monotonic() + 6
+        reason = "Kommunikationsfehler"
+        last = None
         try:
+            log(f"Start angefordert · Status {status} · {station}")
             action(c.start, list(c.start_in))
+            log("Start bestätigt")
             # A cleaning announcement alone does not mean the wheels moved.
             while not cancel.is_set() and time.monotonic() < until:
                 if changed.wait(min(0.35, max(0, until-time.monotonic()))):
+                    reason = "Kartensignal"
                     break
                 if cancel.is_set() or time.monotonic() >= until:
+                    reason = "Abbruch" if cancel.is_set() else "Zeitlimit"
                     break
                 current, fault = read(c.status, c.fault)
+                if current != last:
+                    log(f"Status {current} · Fehler {fault}")
+                    last = current
                 if fault != 0 or current not in (9, 13, 2, 3, 17, 4, 5, 7):
+                    reason = f"Status {current} · Fehler {fault}"
                     break
+            else:
+                reason = "Abbruch" if cancel.is_set() else "Zeitlimit"
         finally:
+            log("Stopp angefordert: " + reason)
             # Also stop on lost start acknowledgement, cancellation or failed polling.
             for attempt in range(3):
                 try:
                     action(c.stop, [])
+                    log("Stopp bestätigt")
                     break
                 except Exception as exc:
                     if attempt == 2:
@@ -803,8 +817,10 @@ class XtlVacuumDevice:
                 if fault != 0:
                     raise RuntimeError("Fehlerstatus nach Stopp prüfen.")
                 if current == 1:
+                    log("Standby bestätigt")
                     return
             if current in (9, 13):
+                log("Weiterhin angedockt")
                 raise RuntimeError("Roboter meldet weiterhin: Angedockt.")
             raise RuntimeError("Standby nicht bestätigt. Position am Gerät prüfen.")
 

@@ -120,7 +120,7 @@ name_floor:
         text: {}
 remote_step:
   name: Fernsteuerung
-  description: Fahrimpuls mit anschließendem Stopp. Nur unter Aufsicht verwenden.
+  description: Fahrimpuls mit anschließendem Stopp. Die Karte nutzt eine zeitlich begrenzte Freigabe beim Gedrückthalten. Nur unter Aufsicht verwenden.
   target:
     entity:
       domain: vacuum

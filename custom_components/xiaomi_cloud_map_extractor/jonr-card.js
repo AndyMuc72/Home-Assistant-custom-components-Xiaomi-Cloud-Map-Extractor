@@ -1,5 +1,6 @@
 class JonrRoomCard extends HTMLElement {
   static labels=new Map(`Sprache|Language|Langue|Мова|语言
+Diagnose|Diagnostics|Diagnostic|Діагностика|诊断
 Roboter|Robot|Robot|Робот|机器人
 Station|Dock|Station|Станція|基站
 Einstellungen|Settings|Réglages|Налаштування|设置
@@ -485,6 +486,9 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
         #choices #drive{display:grid;grid-template-columns:repeat(3,48px);justify-content:center;gap:5px}
         #choices #drive button{height:46px;background:#b9e8ff;color:#113347;text-align:center;border-radius:50%}
         #choices #drive #driveStop{background:#bd263e;color:white}
+        #choices #drive button{touch-action:none;user-select:none;-webkit-touch-callout:none}
+        #choices #drive button[aria-pressed=true]{background:#007762;color:white}
+        #driveTrace{font:12px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto;user-select:text}
         #driveDock{display:flex;gap:6px;margin-top:8px}
         #choices #driveDock button{display:flex;align-items:center;justify-content:center;gap:4px;
           background:#b9e8ff;color:#113347;font-size:13px;padding:4px;border-radius:6px}
@@ -739,6 +743,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
   }
   _closePopup(){
     if(!this.anchor)return;
+    this.holdDrive?.release();
     this.popupEvents.abort();
     this._feedback("");
     this.anchor.setAttribute("aria-expanded","false");
@@ -821,9 +826,25 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
         b.title=label;b.setAttribute("aria-label",label);b.style.gridArea=pos;
         if(dir==="stop")b.id="driveStop";
         b.innerHTML='<ha-icon icon="mdi:'+symbol+'"></ha-icon>';
-        b.onclick=()=>this._drive(dir);
+        if(dir==="stop")b.onclick=()=>this.holdDrive?this.holdDrive.release():this._drive(dir);
+        else{
+          b.oncontextmenu=e=>e.preventDefault();
+          b.onpointerdown=e=>{
+            if(e.button!==0||!e.isPrimary||this.drivePending||this.holdDrive)return;
+            e.preventDefault();
+            b.setPointerCapture(e.pointerId);
+            this._holdDirection(b,dir,e.pointerId);
+          };
+          b.onkeydown=e=>{
+            if([" ","Enter"].includes(e.key)){
+              e.preventDefault();
+              if(!e.repeat&&!this.drivePending&&!this.holdDrive)this._holdDirection(b,dir,null);
+            }
+          };
+        }
         this.$("drive").append(b);
       }
+      choices.insertAdjacentHTML("beforeend",'<details><summary>Diagnose</summary><pre id="driveTrace"></pre></details>');
       this._syncDrive();
     }else if(key==="dock"){
       popup.insertAdjacentHTML("beforeend",'<p id="dockStatus"></p>');
@@ -1636,12 +1657,41 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
   _activeCycle(){
     return {HotDry:"dry",WindDry:"dry",WashMop:"wash",ClctDust:"empty"}[this.vac?.attributes?.station_status_raw];
   }
+  _holdDirection(button,direction,id){
+    const session=Date.now().toString(36)+Math.random().toString(36).slice(2);
+    const events=new AbortController(), options={signal:events.signal};
+    const entity_id=this.cfg.entity;
+    const send=action=>this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id,direction:action,session});
+    const release=()=>{
+      if(this.holdDrive?.session!==session)return;
+      this.holdDrive=null;
+      events.abort();
+      clearInterval(pulse);
+      clearTimeout(limit);
+      button.removeAttribute("aria-pressed");
+      send("release").catch(()=>{this.driveError="Stopp unbestätigt! Am Gerät stoppen.";this._syncDrive();});
+      this._syncDrive();
+    };
+    const pulse=setInterval(()=>send("keep").catch(release),250);
+    const limit=setTimeout(release,3000);
+    this.holdDrive={session,button,release};
+    button.setAttribute("aria-pressed","true");
+    for(const type of ["pointerup","pointercancel","lostpointercapture"])
+      button.addEventListener(type,e=>{if(e.pointerId===id)release();},options);
+    button.addEventListener("keyup",e=>{if(id===null&&[" ","Enter"].includes(e.key))release();},options);
+    button.addEventListener("blur",release,options);
+    for(const type of ["blur","pagehide","offline"])window.addEventListener(type,release,options);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)release();},options);
+    this._drive(direction,session).then(()=>{if(this.driveError)release();});
+  }
   _syncDrive(){
     if(this.menu!=="remote")return;
     const a=this.vac?.attributes||{};
     const ready=this.vac?.state==="idle" && a.raw_status===1 && !a.fault && !a.station_error_raw;
+    this.$("driveTrace").textContent=a.drive_trace?.join("\n")||"–";
     for(const button of this.$("drive").children)
-      button.disabled=button.id!=="driveStop" && (!ready||!!this.drivePending||!!this.driveError);
+      button.disabled=button.id!=="driveStop" && button!==this.holdDrive?.button &&
+        (!ready||!!this.drivePending||!!this.holdDrive||!!this.driveError);
     const docked=this.vac?.state==="docked" && [9,13].includes(a.raw_status) &&
       ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw);
     this.$("undock").disabled=!!this.drivePending||!docked||!!this.driveError||
@@ -1651,7 +1701,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       docked?"Angedockt · Ausparken nur auf Sicht":
       ready?"Bereit · Nur auf Sicht fahren":"Nur im Standby außerhalb der Station");
   }
-  async _drive(direction){
+  async _drive(direction,session){
     if(this.drivePending && direction!=="stop")return;
     const stationStop=direction==="stop" && (this.stationMove || this.vac?.state==="returning" || this.vac?.state==="cleaning");
     const stationMove=["undock","home"].includes(direction);
@@ -1663,7 +1713,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     try{
       if(direction==="home"||stationStop)
         await this.h.callService("vacuum",stationStop?"stop":"return_to_base",{entity_id:this.cfg.entity});
-      else await this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id:this.cfg.entity,direction});
+      else await this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id:this.cfg.entity,direction,...(session?{session}:{})});
       if(direction==="stop")this.driveError="";
     }catch(e){
       this.driveError=stationMove?"Fahrt nicht bestätigt. Bei Bewegung am Gerät stoppen. "+(e.message||""):
