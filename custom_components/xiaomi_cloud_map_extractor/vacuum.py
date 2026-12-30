@@ -420,7 +420,8 @@ class JonrVacuum(StateVacuumEntity):
             raise HomeAssistantError("Keine aktuelle Startposition. Ausparken nicht gestartet.")
         changed = Event()
         done = asyncio.Event()
-        log("Startposition erfasst")
+        log(f"Karte {origin[0]} · Start X {origin[1]:g}, Y {origin[2]:g}")
+        gap_timer = None
 
         def trigger(reason):
             if not changed.is_set() and not done.is_set():
@@ -428,13 +429,31 @@ class JonrVacuum(StateVacuumEntity):
                 changed.set()
 
         def check_position():
+            nonlocal gap_timer
+            if done.is_set() or changed.is_set():
+                return
+            data = getattr(coord.data, "map_data", None)
+            status = getattr(getattr(coord.data, "status", None), "name", "unbekannt")
+            if not coord.last_update_success or not data or status != "OK":
+                trigger(f"Kartenfehler: {status} · Update {coord.last_update_success}")
+                return
+            if data.additional_parameters.get("jonr_map_id") != origin[0]:
+                trigger("Karte gewechselt oder ID fehlt")
+                return
             point = self._undock_position(coord)
             if point is None:
-                trigger("Position fehlt oder Karte ungültig")
-            elif point[0] != origin[0]:
-                trigger("Karte gewechselt")
-            elif point != origin:
-                trigger(f"Position geändert: Δx {point[1]-origin[1]:g}, Δy {point[2]-origin[2]:g}")
+                # Repeated missing samples must not extend the grace period.
+                if gap_timer is None:
+                    log("Position fehlt · Karte OK · warte bis zu 1,5 s")
+                    gap_timer = asyncio.get_running_loop().call_later(
+                        1.5, trigger, "Position seit 1,5 s nicht verfügbar")
+                return
+            if gap_timer is not None:
+                gap_timer.cancel()
+                gap_timer = None
+                log("Position wieder verfügbar")
+            if point != origin:
+                trigger(f"Position X {point[1]:g}, Y {point[2]:g} · Δx {point[1]-origin[1]:g}, Δy {point[2]-origin[2]:g}")
 
         async def watch():
             while not done.is_set() and not changed.is_set():
@@ -460,6 +479,8 @@ class JonrVacuum(StateVacuumEntity):
             )
         finally:
             done.set()
+            if gap_timer is not None:
+                gap_timer.cancel()
             remove()
 
     async def async_remote_step(self, direction, session=None):

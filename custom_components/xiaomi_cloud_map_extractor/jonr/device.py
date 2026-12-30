@@ -789,10 +789,10 @@ class XtlVacuumDevice:
                 if cancel.is_set() or time.monotonic() >= until:
                     reason = "Abbruch" if cancel.is_set() else "Zeitlimit"
                     break
-                current, fault = read(c.status, c.fault)
-                if current != last:
-                    log(f"Status {current} · Fehler {fault}")
-                    last = current
+                current, fault, station = read(c.status, c.fault, c.robot_status)
+                if (current, station) != last:
+                    log(f"Status {current} · Station {station} · Fehler {fault}")
+                    last = current, station
                 if fault != 0 or current not in (9, 13, 2, 3, 17, 4, 5, 7):
                     reason = f"Status {current} · Fehler {fault}"
                     break
@@ -813,7 +813,10 @@ class XtlVacuumDevice:
             for _ in range(10):
                 if cancel.wait(0.5):
                     return
-                current, fault = read(c.status, c.fault)
+                current, fault, station = read(c.status, c.fault, c.robot_status)
+                if (current, station) != last:
+                    log(f"Nach Stopp: Status {current} · Station {station} · Fehler {fault}")
+                    last = current, station
                 if fault != 0:
                     raise RuntimeError("Fehlerstatus nach Stopp prüfen.")
                 if current == 1:

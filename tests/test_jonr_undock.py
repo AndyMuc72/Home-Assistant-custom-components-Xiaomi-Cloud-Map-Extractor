@@ -18,7 +18,8 @@ class Position(unittest.IsolatedAsyncioTestCase):
         env = dict(asyncio=asyncio, Event=Event, monotonic=monotonic, HomeAssistantError=RuntimeError)
         exec(compile(ast.Module(methods, []), str(src), "exec"), env)
         self._undock_position = env["_undock_position"].__func__
-        self.run_worker = lambda: env["_undock_with_position"](self)
+        self.trace = []
+        self.run_worker = lambda: env["_undock_with_position"](self, self.trace.append)
         self._drive_cancel = Event()
         self._host = "test"
         self._device = Mock()
@@ -47,6 +48,41 @@ class Position(unittest.IsolatedAsyncioTestCase):
     async def test_failed_map(self):
         self.change = lambda: setattr(self.coord.data.status, "name", "FAILED_MAP_DOWNLOAD")
         await self.run_worker()
+        self.assertIn("FAILED_MAP_DOWNLOAD", self.trace[-1])
+
+    async def test_gap_then_movement(self):
+        async def drive(worker, cancel, deadline, changed, log):
+            check = self.coord.async_add_listener.call_args.args[0]
+            self.pos.update(vacuum_position_source="unavailable")
+            check()
+            self.assertFalse(changed.is_set())
+            self.pos.update(vacuum_position_source="map", vacuum_position=dict(x=11,y=20))
+            check()
+            self.assertTrue(changed.is_set())
+        self.hass.async_add_executor_job = drive
+        await self.run_worker()
+        self.assertIn("Δx 1, Δy 0", self.trace[-1])
+
+    async def test_gap_timeout_and_recovery(self):
+        for recover in (True, False):
+            async def drive(worker, cancel, deadline, changed, log):
+                check = self.coord.async_add_listener.call_args.args[0]
+                self.pos.update(vacuum_position_source="unavailable")
+                check()
+                self.assertFalse(changed.is_set())
+                await asyncio.sleep(.4)
+                if recover:
+                    self.pos.update(vacuum_position_source="map")
+                check()
+                await asyncio.sleep(1.2)
+                self.assertEqual(changed.is_set(), not recover)
+            self.hass.async_add_executor_job = drive
+            await self.run_worker()
+
+    async def test_map_switch(self):
+        self.change = lambda: self.coord.data.map_data.additional_parameters.update(jonr_map_id="2")
+        await self.run_worker()
+        self.assertIn("Karte gewechselt", self.trace[-1])
 
     async def test_cached_origin(self):
         self.pos["vacuum_position_source"] = "last_known"
@@ -85,15 +121,17 @@ class Undock(unittest.TestCase):
 
     def rows(self, *values):
         return [dict(siid=17, piid=i, value=v, code=0)
-                for i, v in zip([2,49,35,79,1] if len(values)==5 else [2,35], values)]
+                for i, v in zip([2,49,35,79,1] if len(values)==5 else [2,35,49], values)]
 
     def commands(self):
         return [call.args[1]["aiid"] for call in self.client.send.call_args_list if call.args[0]=="action"]
 
     def test_normal(self):
         self.changed.wait.side_effect = [False]*9 + [True]
-        self.client.send.side_effect = [self.docked, self.ok] + [self.rows(7,0)]*9 + [self.ok, self.rows(1,0)]
+        self.client.send.side_effect = [self.docked, self.ok] + [self.rows(7,0,"ChargeAsleep")]*9 + [self.ok, self.rows(1,0,"Idle")]
         self.run_worker()
+        self.assertIn("Status 7 · Station ChargeAsleep · Fehler 0", self.trace)
+        self.assertIn("Nach Stopp: Status 1 · Station Idle · Fehler 0", self.trace)
         self.assertEqual(self.changed.wait.call_count, 10)
         self.assertIn("Stopp angefordert: Kartensignal", self.trace)
         self.assertEqual(self.commands(), [1,3])
