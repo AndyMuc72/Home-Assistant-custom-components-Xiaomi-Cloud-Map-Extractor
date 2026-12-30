@@ -777,9 +777,21 @@ class XtlVacuumDevice:
         until = time.monotonic() + 6
         try:
             action(c.start, list(c.start_in))
-            while time.monotonic() < until and not cancel.wait(0.35):
+            # Cleaning may be reported while the start announcement is playing.
+            moving_since = None
+            while time.monotonic() < until and not cancel.wait(min(0.35, max(0, until-time.monotonic()))):
+                if time.monotonic() >= until:
+                    break
                 current, fault = read(c.status, c.fault)
-                if fault != 0 or current not in (9, 13, 2, 17):
+                if fault != 0:
+                    break
+                if current in (4, 5, 7):
+                    now = time.monotonic()
+                    if moving_since is None:
+                        moving_since = now
+                    elif now - moving_since >= 1.5:
+                        break
+                elif moving_since is not None or current not in (9, 13, 2, 3, 17):
                     break
         finally:
             # Also stop on lost start acknowledgement, cancellation or failed polling.
@@ -791,17 +803,41 @@ class XtlVacuumDevice:
                     if attempt == 2:
                         raise RuntimeError("Stopp unbestätigt! Sofort am Gerät stoppen.") from exc
         if not cancel.is_set():
-            for _ in range(4):
-                if cancel.wait(0.5) or read(c.status, c.fault) == [1, 0]:
+            for _ in range(10):
+                if cancel.wait(0.5):
                     return
+                current, fault = read(c.status, c.fault)
+                if fault != 0:
+                    raise RuntimeError("Fehlerstatus nach Stopp prüfen.")
+                if current == 1:
+                    return
+            if current in (9, 13):
+                raise RuntimeError("Roboter meldet weiterhin: Angedockt.")
             raise RuntimeError("Standby nicht bestätigt. Position am Gerät prüfen.")
 
-    def xtl_manual_control(self, command: int) -> None:
+    def xtl_drive_client(self):
+        return MiotDevice(self.host, self.token, mapping={}, timeout=1)
+
+    def xtl_drive_ready(self, client):
+        core = self._xtl_core()
+        props = (core.status, core.fault, core.station_error)
+        rows = client.send("get_properties", [
+            {"did": f"{p.siid}-{p.piid}", "siid": p.siid, "piid": p.piid}
+            for p in props
+        ], retry_count=0)
+        values = {(r["siid"], r["piid"]): r.get("value") for r in rows if r.get("code") == 0}
+        return [values.get((p.siid, p.piid)) for p in props] == [1, 0, 0]
+
+    def xtl_manual_control(self, command: int, client=None) -> None:
         command = int(command)
         if not 0 <= command <= 4:
             raise ValueError("control-order is 0 (stop) to 4 (backward)")
-        result = self._action(self._xtl_core().manual_control, [command])
-        if isinstance(result, dict) and result.get("code", 0) != 0:
+        action = self._xtl_core().manual_control
+        result = (client or self.xtl_drive_client()).send("action", {
+            "did": f"call-{action.siid}-{action.aiid}", "siid": action.siid, "aiid": action.aiid,
+            "in": self._in_params(action, [command])
+        }, retry_count=0)
+        if not isinstance(result, dict) or result.get("code") != 0:
             raise RuntimeError("Manual control rejected")
 
     def xtl_note_dnd(self, payload: str) -> None:

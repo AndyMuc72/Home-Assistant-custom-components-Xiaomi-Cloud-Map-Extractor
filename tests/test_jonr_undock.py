@@ -14,7 +14,12 @@ class Undock(unittest.TestCase):
         self.client = Mock()
         self.cancel = Mock()
         self.cancel.is_set.return_value = self.cancel.wait.return_value = False
-        env = dict(MiotDevice=Mock(return_value=self.client), time=NS(monotonic=lambda: 1))
+        self.now = 1
+        def wait(seconds):
+            self.now += seconds
+            return self.cancel.wait.return_value
+        self.cancel.wait.side_effect = wait
+        env = dict(MiotDevice=Mock(return_value=self.client), time=NS(monotonic=lambda: self.now))
         exec(compile(ast.Module([method], []), str(src), "exec"), env)
         p = lambda i: NS(siid=17, piid=i, aiid=i)
         core = NS(status=p(2), robot_status=p(49), fault=p(35), station_error=p(79),
@@ -33,8 +38,21 @@ class Undock(unittest.TestCase):
         return [call.args[1]["aiid"] for call in self.client.send.call_args_list if call.args[0]=="action"]
 
     def test_normal(self):
-        self.client.send.side_effect = [self.docked, self.ok, self.rows(7,0), self.ok, self.rows(1,0)]
+        self.client.send.side_effect = [self.docked, self.ok] + [self.rows(7,0)]*6 + [self.ok, self.rows(1,0)]
         self.run_worker()
+        self.assertAlmostEqual(self.now, 3.6)
+        self.assertEqual(self.commands(), [1,3])
+
+    def test_still_docked(self):
+        self.client.send.side_effect = [self.docked, self.ok] + [self.rows(13,0)]*17 + [self.ok] + [self.rows(13,0)]*10
+        with self.assertRaisesRegex(RuntimeError, "Angedockt"):
+            self.run_worker()
+        self.assertEqual(self.commands(), [1,3])
+
+    def test_fault_interrupts_start(self):
+        self.client.send.side_effect = [self.docked, self.ok, self.rows(7,0), self.rows(8,1), self.ok, self.rows(8,1)]
+        with self.assertRaisesRegex(RuntimeError, "Fehlerstatus"):
+            self.run_worker()
         self.assertEqual(self.commands(), [1,3])
 
     def test_busy_or_low(self):
@@ -57,7 +75,7 @@ class Undock(unittest.TestCase):
         self.assertEqual(self.commands(), [1,3])
 
     def test_stop_failure(self):
-        self.client.send.side_effect = [self.docked, self.ok, self.rows(7,0)] + [TimeoutError()]*3
+        self.client.send.side_effect = [self.docked, self.ok] + [self.rows(7,0)]*6 + [TimeoutError()]*3
         with self.assertRaisesRegex(RuntimeError, "Stopp"):
             self.run_worker()
         self.assertEqual(self.commands(), [1,3,3,3])

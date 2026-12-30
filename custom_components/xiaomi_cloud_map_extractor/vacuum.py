@@ -348,19 +348,21 @@ class JonrVacuum(StateVacuumEntity):
 
     def _drive_step(self, command, deadline):
         # Stop in the same worker even if the dashboard disconnects.
+        client = self._device.xtl_drive_client()
         if command:
-            status = self._device.status()
-            if (status.raw_status != 1 or status.fault or status.station_error_raw
+            if (not self._device.xtl_drive_ready(client)
                     or self._drive_cancel.is_set() or monotonic() > deadline):
                 raise HomeAssistantError("Roboter nicht bereit oder Befehl veraltet")
         try:
             if command:
-                self._device.xtl_manual_control(command)
-                self._drive_cancel.wait(0.25)
+                # Count transport time toward the pulse; never replay a movement.
+                stop_at = monotonic() + 0.8
+                self._device.xtl_manual_control(command, client)
+                self._drive_cancel.wait(max(0, stop_at - monotonic()))
         finally:
             for attempt in range(3):
                 try:
-                    self._device.xtl_manual_control(0)
+                    self._device.xtl_manual_control(0, client)
                     break
                 except Exception as exc:
                     if attempt == 2:
