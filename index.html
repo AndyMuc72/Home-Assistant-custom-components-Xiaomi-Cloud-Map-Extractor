@@ -108,7 +108,7 @@ class JonrRoomCard extends HTMLElement {
     return {entity,image};
   }
   connectedCallback(){
-    this.resize = new ResizeObserver(()=>{this._transform?.();this._placePopup();});
+    this.resize = new ResizeObserver(()=>{this._transform?.();this._placePopup();this._fitRoute();});
     this.resize.observe(this);
   }
   disconnectedCallback(){this.resize?.disconnect();this._closePopup();clearTimeout(this.noticeTimer);}
@@ -160,6 +160,19 @@ class JonrRoomCard extends HTMLElement {
         header strong{font-size:14px}
         #status{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         #status:before{content:"·";margin-right:8px}
+        #headLevels,#route{display:flex;align-items:center;flex:none;white-space:nowrap}
+        #headLevels:empty,#route:empty{display:none}
+        #headLevels .level{display:grid;place-items:center;width:26px;height:30px;color:var(--primary-color,#0085ad)}
+        #headLevels .level ha-icon{grid-area:1/1}
+        #headLevels .level ha-icon:first-child:not([icon="mdi:water-outline"]){opacity:.32}
+        #headLevels .level ha-icon:last-child{clip-path:inset(var(--empty,0%) 0 0)}
+        #route{margin-left:auto;font-size:12px;gap:4px}
+        #route span{display:inline-flex;align-items:center;gap:4px}
+        #route span+span:before{content:"→";color:var(--secondary-text-color)}
+        #route .now{display:grid;place-items:center;width:24px;height:24px;background:#007762;color:white;border-radius:50%}
+        #route .next,#status.paused{color:#ef9411}
+        #route:not(:empty)+#names{margin-left:0}
+        header #names{flex-shrink:0}
         header #names{margin-left:auto;display:grid;place-items:center;min-height:32px;width:36px;padding:0;border:none;background:transparent}
         header #names[aria-pressed=true]{color:#102535;background:#b9e8ff}
         header #names[hidden]{display:none}
@@ -208,12 +221,12 @@ class JonrRoomCard extends HTMLElement {
         #tools .level ha-icon{grid-area:1/1;pointer-events:none}
         #tools .level ha-icon:first-child{opacity:.32}
         #tools #waterBtn ha-icon:first-child{opacity:1}
-        #tools #fanBtn.turbo{position:relative;color:#c74449}
-        #tools #fanBtn.quiet{position:relative}
-        #tools #fanBtn.quiet::after{content:"Zzz";position:absolute;top:3px;right:2px;
+        #tools #fanBtn.turbo,#headLevels .level.turbo{position:relative;color:#c74449}
+        .level.quiet{position:relative}
+        .level.quiet::after{content:"Zzz";position:absolute;top:3px;right:2px;
           font:bold 10px/1 Arial,sans-serif;transform:rotate(-12deg);pointer-events:none}
         #tools #fanBtn.turbo[aria-pressed=true]{color:#ffbaba}
-        #tools #fanBtn.turbo::after{content:"";position:absolute;width:24px;height:26px;
+        .level.turbo::after{content:"";position:absolute;width:24px;height:26px;
           border:1.5px solid currentColor;border-block-color:transparent;border-radius:50%;pointer-events:none}
         #tools .level ha-icon:last-child{clip-path:inset(var(--empty,0%) 0 0)}
         #choices label{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
@@ -385,7 +398,7 @@ class JonrRoomCard extends HTMLElement {
         #popup #dockStatus{text-align:center;margin:4px 0 10px}
       </style>
       <ha-card>
-        <header><strong>Robby</strong><small id="status"></small>
+        <header><strong>Robby</strong><small id="status"></small><span id="headLevels"></span><span id="route"></span>
           <button id="names" title="Raumnamen" aria-label="Raumnamen" aria-pressed="false"><ha-icon icon="mdi:tag-text-outline"></ha-icon></button>
         </header>
         <div id="view"><div id="map"><img draggable="false" alt="Live-Karte"><div id="pins"></div><button hidden id="dock" title="Station" aria-label="Station"></button><div id="box" hidden></div></div><div id="zoom"></div></div>
@@ -1468,6 +1481,8 @@ class JonrRoomCard extends HTMLElement {
     const stationStop=direction==="stop" && (this.stationMove || this.vac?.state==="returning" || this.vac?.state==="cleaning");
     const stationMove=["undock","home"].includes(direction);
     if(stationMove)this.stationMove=true;
+    this.driveLabel=({undock:"Verlasse die Station",home:"Fahre zur Station",stop:"Stopp",forward:"Manuell · Vorwärts",backward:"Manuell · Rückwärts",left:"Manuell · Links",right:"Manuell · Rechts"})[direction];
+    this._header();
     this.drivePending=(this.drivePending||0)+1;
     this._syncDrive();
     try{
@@ -1481,6 +1496,8 @@ class JonrRoomCard extends HTMLElement {
     }finally{
       if(stationMove)this.stationMove=false;
       this.drivePending--;
+      if(!this.drivePending)this.driveLabel=null;
+      this._header();
       this._syncDrive();
     }
   }
@@ -1771,8 +1788,7 @@ class JonrRoomCard extends HTMLElement {
       HotDry:drying, WindDry:drying,
       WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
     }[a.station_status_raw] || "Station ist beschäftigt") : null;
-    this.$("status").textContent = (b.map_stale?"Karte veraltet · ":"")+
-      (station || a.status_de || vac?.state || "Nicht verfügbar");
+    this.baseStatus=station || a.status_de || vac?.state || "Nicht verfügbar";
     this.$("battery").textContent = (a.battery ?? "–")+" %";
     this._area();
     this._syncPreferences();
@@ -1871,7 +1887,53 @@ class JonrRoomCard extends HTMLElement {
     this.update();
     this._positionRoomLabels();
   }
+  _fitRoute(){
+    if(!this.shadowRoot || !this.$)return;
+    const row=this.$("route"),status=this.$("status");
+    if(!row?.children.length)return;
+    const items=[...row.children];
+    for(const item of items)item.style.display="";
+    for(let i=items.length-1;i>0 && status.scrollWidth>status.clientWidth;i--)
+      items[i].style.display="none";
+  }
+  _header(){
+    const state=this.vac?.state,a=this.vac?.attributes||{},status=this.$("status");
+    const levels=this.$("headLevels"),row=this.$("route"),paused=state==="paused";
+    const active=state==="cleaning"||paused;
+    levels.replaceChildren();row.replaceChildren();
+    status.classList.toggle("paused",paused);
+    let text=this.driveLabel || (state==="returning"?({12:"Fahre zur Moppwäsche",23:"Fahre zum Entleeren"}[a.raw_status]||"Fahre zur Station"):this.baseStatus);
+    if(active && !this.driveLabel){
+      const mode=({0:"both",1:"sweep",2:"mop",3:"sweep_then_mop"})[a.mode_raw] ||
+        this.plan?.mode || ({4:"mop",5:"both",7:"sweep"})[a.raw_status];
+      text=(paused?"⏸ Pause · ":"")+(({both:"Saugen & Wischen",sweep:"Saugen",mop:"Wischen",sweep_then_mop:"Saugen → Wischen"})[mode]||"Reinigung");
+      for(const key of ["fan","water"]){
+        if(!mode || (key==="fan"?mode==="mop":mode==="sweep"))continue;
+        const source=this.$(key+"Btn"),level=document.createElement("span");
+        level.className=source.className;
+        level.title=source.title;
+        level.style.setProperty("--empty",source.style.getPropertyValue("--empty"));
+        for(const icon of source.children)level.append(icon.cloneNode(false));
+        levels.append(level);
+      }
+      const current=this.map?.attributes?.map_stale?null:this.cleaningRoom|| (paused?this.plan?.last:null);
+      const ids=(this.plan?.ids||[]).filter(id=>id!==current&&!this.plan.seen.has(id));
+      const next=ids[0];
+      if(current && this.rooms?.[current])ids.unshift(current);
+      for(const id of ids){
+        const item=document.createElement("span"),number=document.createElement("b");
+        number.textContent=id;number.className=id===current?"now":id===next?"next":"";
+        item.title=this.rooms?.[id]||"Raum "+id;
+        item.append(number);row.append(item);
+      }
+    }
+    status.textContent=(this.map?.attributes?.map_stale?"Karte veraltet · ":"")+(text||"");
+    status.title=status.textContent;
+    this._fitRoute();
+  }
   update(){
+    if(this.plan && this.cleaningRoom && this.rooms?.[this.cleaningRoom])this.plan.last=this.cleaningRoom;
+    this._header();
     const order=this.ids.size?[...this.ids]:(this.plan?.ids || []);
     const next=order.find(id=>id!==this.cleaningRoom && (this.ids.size || !this.plan?.seen.has(id)));
     for (const {id,pin,item} of this.buttons || []) {
@@ -1943,6 +2005,7 @@ class JonrRoomCard extends HTMLElement {
     btn.title=select.getAttribute("aria-label")+": "+(this._levelName(select.value)||"Unbekannt")+
       (this.pendingLevels[key]?" (Bestätigung ausstehend)":"");
     btn.setAttribute("aria-label",btn.title);
+    if(this.vac?.state==="cleaning")this._header();
   }
   async _setLevel(key,value){
     const pending={value};
@@ -2011,7 +2074,7 @@ class JonrRoomCard extends HTMLElement {
     clearTimeout(this.noticeTimer);
     this.busy=true; this.update();
     this.$("msg").textContent="Auftrag wird übermittelt …";
-    const plan=this.zoning?null:{ids:[...this.ids],map:this.mapId,seen:new Set(),until:Date.now()+90000};
+    const plan=this.zoning?null:{ids:[...this.ids],mode:this.$("mode").value,map:this.mapId,seen:new Set(),until:Date.now()+90000};
     try {
       for(const {key,select,original} of fields || []){
         if(select.value===original)continue;
@@ -2098,7 +2161,7 @@ async function callService(domain,action,d){
   const targets=d.room_ids?.map(id=>[id,...rects[id]])||[[null,d.x1,d.y1,d.x2-d.x1,d.y2-d.y1]];
   route=Array.from({length:d.passes||1},()=>targets).flat();step=0;trail=[];state='cleaning';
   mode={sweep:'Saugen',mop:'Wischen',both:'Saugen & Wischen',sweep_then_mop:'Saugen, dann Wischen'}[d.mode];
-  Object.assign(a,{clean_area:0,clean_time:0,raw_status:7,station_status_raw:null,station_status_de:'Bereit'});
+  Object.assign(a,{clean_area:0,clean_time:0,mode_raw:({both:0,sweep:1,mop:2,sweep_then_mop:3})[d.mode],raw_status:7,station_status_raw:null,station_status_de:'Bereit'});
  }else if(action==='start_station'){
   const [raw,name]={dry:['HotDry','Heißtrocknen'],wash:['WashMop','Moppwäsche'],empty:['ClctDust','Entleeren']}[d.cycle];
   station=65;Object.assign(a,{station_status_raw:raw,station_status_de:name,raw_status:18});
