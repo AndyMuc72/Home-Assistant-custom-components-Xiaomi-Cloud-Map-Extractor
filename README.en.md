@@ -1,0 +1,33 @@
+# JONR P20 Pro for Home Assistant
+
+[Deutsch](README.md) · [Interactive demo](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/) · [Releases](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases)
+
+The dashboard combines a Xiaomi Cloud map with local control of the JONR P20 Pro (xtl.vacuum.xm2216).
+
+## Installation
+
+1. Check that the vacuum is online and the map appears in Xiaomi Home.
+2. In HACS, open Custom repositories and add `https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor` as an Integration. Do not install alongside the original Xiaomi Cloud Map Extractor. Select a beta that supports languages, download and restart Home Assistant.
+3. Go to Settings → Devices & services → Add integration → Xiaomi Cloud Map Extractor. Use the same Xiaomi account and region as in Xiaomi Home. Select your robot.
+4. Edit your dashboard, add a Manual card and enter the following YAML. Check your actual entity IDs in Developer tools → States.
+
+```yaml
+type: custom:jonr-room-card
+entity: vacuum.jonr_p20_pro
+image: image.jonr_p20_pro_live_map
+name: Robby
+```
+
+## Switch to English
+
+Tap **Robby** at the top right of the map. In **Roboter → Sprache**, select **English**. Your choice is saved in this browser for this vacuum. It does not change the robot voice, room names or Home Assistant notifications. Some detailed instructions, confirmations and device messages remain in German.
+
+<img src="docs/jonr/simulation/english.png" width="360" alt="Robot tab with English selected">
+
+## Daily use
+
+Tap room numbers in the desired order, choose a cleaning mode and press Start. The fan and water icons adjust suction and water level. Tap the dock for emptying, drying or washing.
+
+The top-left map button opens map management. Change the active floor in Xiaomi Home. Custom labels only affect Home Assistant. For restricted areas, send one change at a time and verify it in Xiaomi Home before sending another.
+
+Under **Robot**, turn completion notifications on or off. With Do not disturb enabled, notifications wait until quiet hours end.
