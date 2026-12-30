@@ -1,12 +1,18 @@
 # JONR P20 Pro für Home Assistant
 
+## Dashboard in 8 Sprachen
+
+**🇩🇪 Deutsch · 🇬🇧 English · 🇫🇷 Français · 🇺🇦 Українська · 🇨🇳 简体中文 · 🇷🇺 Русский · 🇪🇸 Español · 🇵🇹 Português**
+
+Das Sprachsymbol neben dem Zahnrad öffnet die Auswahl. Die Karte speichert deine Sprache pro Browser und Roboter. Die Roboterstimme bleibt unverändert.
+
 [English installation and user guide](README.en.md)
 
 **Schnellzugriff:** Tippe links neben dem Zahnrad auf das Übersetzungssymbol. Die aktive Sprache ist grün mit Häkchen markiert. Nach der Auswahl schließt sich das Menü.
 
 <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/sprachen.png" width="360" alt="Sprachwahl / Language menu">
 
-**Kartensprache:** Robby → Roboter → Sprache. Deutsch, English, Français, Українська oder 简体中文. Die Auswahl gilt pro Browser und Roboter. Einzelne Meldungen, Hilfetexte und Geräteinformationen bleiben auf Deutsch.
+Alternativ findest du die Auswahl unter **Roboter → Sprache**. Einzelne Meldungen, Hilfetexte und Geräteinformationen bleiben auf Deutsch.
 
 [JONR-Wiki: Bedienung, Sperrzonen und Tastenkürzel](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/wiki) · [Kurzanleitung im Repository](docs/jonr/Wiki.md)
 

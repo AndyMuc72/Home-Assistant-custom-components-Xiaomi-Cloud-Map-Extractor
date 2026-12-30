@@ -1,5 +1,11 @@
 # JONR P20 Pro for Home Assistant
 
+## Dashboard in 8 languages
+
+**🇩🇪 Deutsch · 🇬🇧 English · 🇫🇷 Français · 🇺🇦 Українська · 🇨🇳 简体中文 · 🇷🇺 Русский · 🇪🇸 Español · 🇵🇹 Português**
+
+Use the translation icon next to the gear. Your choice is saved per browser and robot. This does not change the robot’s voice. Some messages and device details remain in German.
+
 [Deutsch](README.md) · [Interactive demo](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/) · [Releases](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases)
 
 The dashboard combines a Xiaomi Cloud map with local control of the JONR P20 Pro (xtl.vacuum.xm2216).
