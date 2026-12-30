@@ -62,6 +62,190 @@ The MIT license applies to all non-font and non-icon files.
  -->
 <script>
 class JonrRoomCard extends HTMLElement {
+  static labels=new Map(`Sprache|Language|Langue|Мова|语言
+Roboter|Robot|Robot|Робот|机器人
+Station|Dock|Station|Станція|基站
+Einstellungen|Settings|Réglages|Налаштування|设置
+Robotereinstellungen|Robot settings|Réglages du robot|Налаштування робота|机器人设置
+Roboter und Station|Robot and dock|Robot et station|Робот і станція|机器人和基站
+Nicht stören|Do not disturb|Ne pas déranger|Не турбувати|勿扰
+Ton & Anzeige|Sound & display|Son et écran|Звук і екран|声音和显示
+Karten|Maps|Cartes|Карти|地图
+Teppichstrategie|Carpet strategy|Tapis|Килими|地毯策略
+Automatisch|Automatic|Automatique|Автоматично|自动
+Meiden|Avoid|Éviter|Уникати|避开
+Nur Teppiche|Carpets only|Tapis uniquement|Лише килими|仅地毯
+Ignorieren|Ignore|Ignorer|Ігнорувати|忽略
+Wischen bis zum Rand|Edge mopping|Lavage des bords|Миття країв|沿边拖地
+Reinigung fortsetzen|Resume cleaning|Reprendre le nettoyage|Продовжити прибирання|断点续扫
+Kindersicherung|Child lock|Sécurité enfant|Захист від дітей|童锁
+Systemmeldungen nach Reinigung|Completion notifications|Notifications de fin|Сповіщення про завершення|清洁完成通知
+Von|From|De|З|从
+Bis|Until|À|До|至
+Ruhezeit speichern|Save quiet hours|Enregistrer la plage|Зберегти тихі години|保存勿扰时段
+Stimme|Voice|Voix|Голос|语音
+Lautstärke|Volume|Volume|Гучність|音量
+Flächeneinheit (Karte)|Area unit|Unité de surface|Одиниця площі|面积单位
+Waschintervall|Wash interval|Intervalle de lavage|Інтервал миття|清洗间隔
+Automatisch trocknen|Auto-dry|Séchage auto|Автосушіння|自动烘干
+Trockenzeit|Drying time|Durée de séchage|Час сушіння|烘干时间
+Automatisch entleeren|Auto-empty|Vidage auto|Автоочищення|自动集尘
+Stunden|hours|heures|год|小时
+Aus|Off|Désactivé|Вимкнено|关闭
+Jedes Mal|Every time|À chaque fois|Щоразу|每次
+Alle 5 Reinigungen|Every 5 runs|Tous les 5 cycles|Кожні 5 циклів|每5次
+Entleeren|Empty|Vider|Спорожнити|集尘
+Trocknen|Dry|Sécher|Сушити|烘干
+Waschen|Wash|Laver|Мити|清洗
+Angedockt|Docked|En station|На станції|已停靠
+Geladen|Charged|Chargé|Заряджено|已充满
+Wird geladen|Charging|En charge|Заряджання|充电中
+Mopps werden getrocknet|Drying mops|Séchage des serpillières|Сушіння мопів|正在烘干拖布
+Mopps werden gewaschen|Washing mops|Lavage des serpillières|Миття мопів|正在清洗拖布
+Staubbehälter wird entleert|Emptying dustbin|Vidage du bac|Очищення контейнера|正在集尘
+Räume|Rooms|Pièces|Кімнати|房间
+Alle|All|Tout|Усі|全部
+Alle Räume|All rooms|Toutes les pièces|Усі кімнати|全部房间
+Raumliste|Room list|Liste des pièces|Список кімнат|房间列表
+Raumnamen|Room names|Noms des pièces|Назви кімнат|房间名称
+Auswahl löschen|Clear selection|Effacer la sélection|Скасувати вибір|取消选择
+Zone|Zone|Zone|Зона|区域
+Saugen|Vacuum|Aspirer|Пилососити|扫地
+Wischen|Mop|Laver|Мити|拖地
+Saugen & Wischen|Vacuum & mop|Aspirer et laver|Пилососити й мити|扫拖
+Erst saugen, dann wischen|Vacuum then mop|Aspirer puis laver|Спочатку пилососити, потім мити|先扫后拖
+Saugleistung|Suction|Aspiration|Потужність|吸力
+Wassermenge|Water level|Débit d’eau|Кількість води|水量
+Wasser|Water|Eau|Вода|水
+Leise|Quiet|Silencieux|Тихо|安静
+Standard|Standard|Normal|Стандарт|标准
+Stark|Strong|Fort|Сильно|强力
+Turbo|Turbo|Turbo|Турбо|超强
+Niedrig|Low|Faible|Низький|低
+Mittel|Medium|Moyen|Середній|中
+Hoch|High|Élevé|Високий|高
+Reinigung starten|Start cleaning|Démarrer|Почати прибирання|开始清洁
+Durchgänge wechseln|Change passes|Nombre de passages|Кількість проходів|清洁次数
+Fortsetzen|Resume|Reprendre|Продовжити|继续
+Pause|Pause|Pause|Пауза|暂停
+Stopp|Stop|Arrêter|Стоп|停止
+Zur Station|Return to dock|Retour à la station|На станцію|返回基站
+Fernsteuerung|Remote control|Télécommande|Пульт|遥控
+Ausparken|Undock|Quitter la station|Виїхати|离开基站
+Vorwärts|Forward|Avancer|Вперед|前进
+Rückwärts|Reverse|Reculer|Назад|后退
+Links drehen|Turn left|Tourner à gauche|Ліворуч|左转
+Rechts drehen|Turn right|Tourner à droite|Праворуч|右转
+Schließen|Close|Fermer|Закрити|关闭
+✓ Keine Fehler|✓ No errors|✓ Aucune erreur|✓ Без помилок|✓ 无故障
+Fehlerstatus unbekannt|Error status unknown|État inconnu|Стан невідомий|故障状态未知
+Nicht verfügbar|Unavailable|Indisponible|Недоступно|不可用
+Akku|Battery|Batterie|Акумулятор|电池
+Akkustand|Battery level|Niveau de batterie|Рівень заряду|电量
+Filter|Filter|Filtre|Фільтр|滤芯
+Hauptbürste|Main brush|Brosse principale|Основна щітка|主刷
+Seitenbürste|Side brush|Brosse latérale|Бічна щітка|边刷
+Mopps|Mops|Serpillières|Мопи|拖布
+Staubbeutel|Dust bag|Sac à poussière|Мішок для пилу|尘袋
+Beutel|Bag|Sac|Мішок|尘袋
+Gereinigte Fläche|Cleaned area|Surface nettoyée|Прибрана площа|已清洁面积
+Reinigungsdauer|Cleaning time|Durée du nettoyage|Час прибирання|清洁时间
+Reinigung|Cleaning|Nettoyage|Прибирання|清洁
+Raum|Room|Pièce|Кімната|房间
+Fortschritt|Progress|Progression|Прогрес|进度
+Gesamtfläche|Total area|Surface totale|Загальна площа|总面积
+Reinigungen|Cleaning runs|Nettoyages|Прибирань|清洁次数
+Ø pro Reinigung|Average per run|Moyenne par cycle|У середньому|平均每次
+Im aktuellen Raum|In current room|Dans cette pièce|У цій кімнаті|当前房间
+Gesamtdauer|Total time|Durée totale|Загальний час|总时长
+Kartenverwaltung|Map management|Gestion des cartes|Керування картами|地图管理
+Karte|Map|Carte|Карта|地图
+Stockwerke|Floors|Étages|Поверхи|楼层
+aktiv|active|actif|активна|当前
+Benennen|Rename|Renommer|Перейменувати|重命名
+Name in Home Assistant|Name in Home Assistant|Nom dans Home Assistant|Назва в Home Assistant|Home Assistant 名称
+Etagenwechsel in Xiaomi Home. Bearbeitung der aktiven Karte:|Switch floors in Xiaomi Home. Edit active map:|Changez d’étage dans Xiaomi Home. Carte active :|Змінюйте поверх у Xiaomi Home. Активна карта:|请在米家切换楼层。编辑当前地图：
+Name|Name|Nom|Назва|名称
+Kategorie|Category|Catégorie|Категорія|类别
+Symbol|Icon|Icône|Значок|图标
+Speichern|Save|Enregistrer|Зберегти|保存
+Zurücksetzen|Reset|Réinitialiser|Скинути|重置
+Sperrzonen|Restricted areas|Zones interdites|Заборонені зони|禁区
+Sperrzonen · Editor|Restricted area editor|Éditeur de zones interdites|Редактор заборонених зон|禁区编辑器
+Virtuelle Wand|Virtual wall|Mur virtuel|Віртуальна стіна|虚拟墙
+No-Go-Zone|No-go zone|Zone interdite|Заборонена зона|禁区
+Nicht-Wisch-Zone|No-mop zone|Zone sans lavage|Зона без миття|禁拖区
++ Hinzufügen|+ Add|+ Ajouter|+ Додати|+ 添加
+Original laden|Load original|Charger l’original|Завантажити оригінал|加载原始地图
+Entwurf speichern|Save draft|Enregistrer le brouillon|Зберегти чернетку|保存草稿
+An Roboter senden|Send to robot|Envoyer au robot|Надіслати роботу|发送至机器人
+Rückgängig|Undo|Annuler|Скасувати|撤销
+Wiederholen|Redo|Rétablir|Повторити|重做
+Löschen|Delete|Supprimer|Видалити|删除
+Drehen|Rotate|Tourner|Повернути|旋转
+Gesamtansicht|Fit map|Vue générale|Вся карта|全图
+Verkleinern|Zoom out|Zoom arrière|Зменшити|缩小
+Vergrößern|Zoom in|Zoom avant|Збільшити|放大
+Waagrecht|Horizontal|Horizontal|Горизонтально|水平
+Senkrecht|Vertical|Vertical|Вертикально|垂直
+Legende & Tastenkürzel|Legend & shortcuts|Légende et raccourcis|Позначення та клавіші|图例和快捷键
+Auftrag übermittelt|Request sent|Demande envoyée|Запит надіслано|任务已发送
+Wird gesendet …|Sending…|Envoi…|Надсилання…|发送中…
+✓ Befehl gesendet|✓ Command sent|✓ Commande envoyée|✓ Команду надіслано|✓ 命令已发送
+Fehler beim Senden|Send failed|Échec de l’envoi|Помилка надсилання|发送失败
+Ruhemodus|Sleep mode|Veille|Режим сну|休眠
+Pausiert|Paused|En pause|Пауза|已暂停
+Fährt zur Station|Returning to dock|Retour à la station|Повернення на станцію|正在回充
+Bereit|Ready|Prêt|Готово|就绪
+Deutsch|German|Allemand|Німецька|德语
+Englisch|English|Anglais|Англійська|英语
+Französisch|French|Français|Французька|法语
+Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
+    const [key,...values]=line.split("|");
+    return [key,values];
+  }));
+  _language(code){
+    const index=["en","fr","uk","zh"].indexOf(code);
+    this.lang=code;
+    this.translator?.disconnect();
+    const root=this.shadowRoot;
+    this.originals??=new WeakMap();
+    const translate=s=>{
+      const label=key=>JonrRoomCard.labels.get(key)?.[index]??key;
+      if(JonrRoomCard.labels.has(s))return label(s);
+      return s.replace(/^(Räume|Karte|Robotereinstellungen|Mopps werden getrocknet|Wasser|Saugen|Wischen|Beutel)(?=[: ·])/,label)
+        .replace(/Stunden$|aktiv$|(?<=: )(Leise|Niedrig|Mittel|Hoch|Stark)$/,label);
+    };
+    const render=()=>{
+      this.translator?.disconnect();
+      const visit=(node,attr)=>{
+        const value=attr?node.getAttribute(attr):node.data;
+        if(!value?.trim())return;
+        const cache=this.originals.get(node)||{};
+        const prior=cache[attr];
+        const source=prior?.output===value?prior.source:value;
+        const output=source.replace(source.trim(),translate(source.trim()));
+        cache[attr]={source,output};
+        this.originals.set(node,cache);
+        if(output!==value){
+          if(attr)node.setAttribute(attr,output);
+          else node.data=output;
+        }
+      };
+      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+      while(walker.nextNode()){
+        const node=walker.currentNode;
+        if(!node.parentElement?.closest("style,script,#robotMenu,#floorMenu,#pins,#editRoom,#roomPreview,#language,#cardTitle"))visit(node);
+      }
+      const attrs=["title","aria-label","placeholder"];
+      for(const el of root.querySelectorAll("[title],[aria-label],[placeholder]"))
+        for(const attr of attrs)visit(el,attr);
+      if(index>=0)this.translator.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs});
+    };
+    this.translator=new MutationObserver(render);
+    render();
+    this._fitRoute();
+  }
   // Xiaomi Home, firmware newer than 4.3.9_0632. Preview only.
   static limitPackets(mapId, original, draft) {
     const changes=[];
@@ -548,6 +732,13 @@ class JonrRoomCard extends HTMLElement {
     this.$("robotMenu").querySelector("span").textContent=robotName;
     this.$("cardTitle").textContent="Saugroboter ("+robotName+")";
     this.$("robotMenu").onclick=e=>this._openPopup("prefs",e.currentTarget,"Einstellungen");
+    const language=this.$("language"),storageKey="jonr-language:"+this.cfg.entity;
+    try{language.value=localStorage.getItem(storageKey)||"de";}catch{}
+    language.onchange=()=>{
+      try{localStorage.setItem(storageKey,language.value);}catch{}
+      this._language(language.value);
+    };
+    if(language.value && language.value!=="de")queueMicrotask(()=>this._language(language.value));
     this._setupPopups();
     this.$("passes").onclick=e=>{
       const btn=e.currentTarget;
@@ -864,6 +1055,7 @@ class JonrRoomCard extends HTMLElement {
     row("dust_collection","Automatisch entleeren",{none:"Aus",every_clean:"Jedes Mal",medium:"Alle 5 Reinigungen"});
     heading("Roboter");
     this.robotTab=this.$("tabs").lastElementChild;
+    panel.insertAdjacentHTML("beforeend",'<label>Sprache<select id="language"><option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option><option value="uk">Українська</option><option value="zh">简体中文</option></select></label>');
     row("carpet_prefer","Teppichstrategie",{adaptive:"Automatisch",evade:"Meiden",carpet_only:"Nur Teppiche",ignore:"Ignorieren"});
     row("mop_augment","Wischen bis zum Rand");
     row("break_point","Reinigung fortsetzen");
@@ -2148,7 +2340,7 @@ class JonrRoomCard extends HTMLElement {
       this.points=[];
       this.$("msg").textContent="Auftrag übermittelt";
       this.noticeTimer=setTimeout(()=>{
-        if(this.$("msg").textContent==="Auftrag übermittelt")this.$("msg").textContent="";
+        if(this.$("msg").textContent==="Auftrag übermittelt" || JonrRoomCard.labels.get("Auftrag übermittelt").includes(this.$("msg").textContent))this.$("msg").textContent="";
       },3500);
       if(!this.zoning)this.$("target").value="rooms";
     } catch (e) {
