@@ -32,7 +32,9 @@ Tap **Robby** at the top right of the map. In **Roboter → Sprache**, select **
 
 ## Daily use
 
-**Undocking:** Confirm a short local forward command (0.8 s) or hold the forward arrow. Requires a free dock, no faults and at least 20% battery. No cleaning is started. Diagnostics show robot and station status before and after the command.
+**Compact remote:** Hold the forward arrow to leave the dock (free dock, no faults, at least 20% battery). The bottom-right dock icon returns the robot to its base. Only errors appear below the controls.
+
+**Map warning:** A second, incomplete map was observed in Xiaomi Home after manual driving. The cause is unknown. If this happens, stop driving and check the active map in Xiaomi Home before cleaning.
 
 **Remote control (experimental):** Only drive within sight on a clear floor. Release the arrow to request a stop. The hold expires after three seconds or 0.8 seconds without a heartbeat. Network failures can prevent stopping. Be ready to stop on the device. While visible the remote requests map updates every two seconds when auto updates are enabled. Cloud positions may lag or be missing.
 

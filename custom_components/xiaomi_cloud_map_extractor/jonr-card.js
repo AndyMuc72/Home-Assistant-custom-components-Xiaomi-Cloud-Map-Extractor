@@ -507,10 +507,10 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
         #choices #drive button{touch-action:none;user-select:none;-webkit-touch-callout:none}
         #choices #drive button[aria-pressed=true]{background:#007762;color:white}
         #driveTrace{font:12px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto;user-select:text}
-        #driveDock{display:flex;gap:6px;margin-top:8px}
-        #choices #driveDock button{display:flex;align-items:center;justify-content:center;gap:4px;
-          background:#b9e8ff;color:#113347;font-size:13px;padding:4px;border-radius:6px}
-        #driveStatus{font-size:13px;text-align:center;min-height:36px;margin:6px 0 0}
+        #choices #drive #driveHome{grid-area:3/3}
+        #driveStatus{font-size:13px;text-align:center;color:#ffaba5;margin:6px 0 0}
+        #driveStatus:empty{display:none}
+        #popup.remotePanel details{margin-top:6px}
         #choices button:hover,#stats>div:hover{background:#80808022}
         #choices button[aria-pressed=true]{background:#007762;color:white}
         #choices [data-language][aria-pressed=true]::after{content:"✓";float:right;font-weight:bold}
@@ -870,7 +870,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     if(this.menu==="remote"&&this.remotePoint)return this._placeRemote();
     const card=this.shadowRoot.querySelector("ha-card").getBoundingClientRect();
     const rect=this.anchor.getBoundingClientRect(),popup=this.$("popup");
-    const width=Math.min(this.menu==="languages"?210:["prefs","list","floors"].includes(this.menu)?380:292,card.width-12,innerWidth-12);
+    const width=Math.min(this.menu==="remote"?230:this.menu==="languages"?210:["prefs","list","floors"].includes(this.menu)?380:292,card.width-12,innerWidth-12);
     const left=Math.max(6,Math.min(innerWidth-width-6,card.right-width-6,
       Math.max(card.left+6,rect.left+(rect.width-width)/2)));
     if(this.anchor===this.$("floorMenu") || this.anchor===this.$("robotMenu") || this.menu==="dock" && rect.top-Math.max(card.top,0)<215){
@@ -925,11 +925,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       };
       this.remotePoll=setInterval(poll,2000);
       poll();
-      choices.innerHTML='<div id="drive"></div><div id="driveDock"><button id="undock" title="Kurzer Vorwärtsimpuls mit Stopp"><ha-icon icon="mdi:arrow-up-bold-circle-outline"></ha-icon>Ausparken</button><button id="driveHome" title="Zur Ladestation zurückfahren"><ha-icon icon="mdi:home-import-outline"></ha-icon>Zur Station</button></div><p id="driveStatus" role="status"></p>';
-      this.$("undock").onclick=()=>{
-        if(window.confirm("Kurzer Vorwärtsimpuls mit Stopp. Nur auf Sicht mit freier Fahrbahn starten. Bei Bedarf am Gerät stoppen."))
-          this._drive("undock");
-      };
+      choices.innerHTML='<div id="drive"><button id="driveHome" title="Zur Station" aria-label="Zur Station"><ha-icon icon="mdi:home-import-outline"></ha-icon></button></div><p id="driveStatus" role="alert"></p>';
       this.$("driveHome").onclick=()=>this._drive("home");
       for(const [dir,label,symbol,pos] of [
         ["forward","Vorwärts","arrow-up","1/2"],["left","Links drehen","rotate-left","2/1"],
@@ -1840,11 +1836,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     for(const button of this.$("drive").children)
       button.disabled=button.id!=="driveStop" && button!==this.holdDrive?.button &&
         ((!ready&&!(canExit&&button.dataset.direction==="forward"))||!!this.drivePending||!!this.holdDrive||!!this.driveError);
-    this.$("undock").disabled=!!this.drivePending||!canExit||!!this.driveError;
-    this.$("driveHome").disabled=!!this.drivePending||!ready;
-    this.$("driveStatus").textContent=this.driveError || (this.drivePending?"Befehl läuft …":
-      docked?"Angedockt · Ausparken nur auf Sicht":
-      ready?"Bereit · Nur auf Sicht fahren":`Fahrt gesperrt · Status ${a.raw_status??"?"} · ${a.station_status_raw??"–"}`);
+    this.$("driveStatus").textContent=this.driveError||"";
   }
   async _drive(direction,session){
     if(this.drivePending && direction!=="stop")return;
