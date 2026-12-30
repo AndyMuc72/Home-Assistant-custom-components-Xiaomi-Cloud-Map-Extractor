@@ -158,7 +158,9 @@ Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf fr
 
 **Fernsteuerung (Beta):** Nur auf Sicht und mit freier Fahrbahn testen. Netzwerkprobleme können den Stopp verzögern oder verhindern. Bei Bedarf sofort am Gerät stoppen.
 
-**Ausparken** startet nach Bestätigung eine echte Reinigung (freie Station, mindestens 20 % Akku). Nach der ersten Reinigungsmeldung wartet die Steuerung etwa 1,5 Sekunden, bevor sie Stopp sendet. Das Startfenster bleibt auf etwa sechs Sekunden begrenzt. Danach prüft die Steuerung den Standby und meldet, wenn der Roboter weiter angedockt ist. Der Haltepunkt ist nicht garantiert.
+**Ausparken** startet nach Bestätigung eine echte Reinigung (freie Station, mindestens 20 % Akku). Ohne aktuelle Startposition startet der Roboter nicht. Die Steuerung sendet Stopp, sobald sich die gemeldete X- oder Y-Koordinate ändert, bei ungültigen Kartendaten oder nach etwa sechs Sekunden. Die Ansage allein löst keinen Stopp aus. Die Cloud kann Bewegungen verspätet melden. Der Haltepunkt ist nicht garantiert.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/positionsstopp.png" width="360" alt="Simulation: Standby nach der ersten Positionsänderung">
 
 **Pfeiltasten:** Im Standby löst jeder Tipp einen einzelnen Fahrimpuls aus (Zielzeit 0,8 Sekunden inklusive Antwortzeit). Die Steuerung wiederholt nur unbestätigte Stoppbefehle, keine Fahrbefehle. **Zur Station** startet die normale Rückfahrt.
 

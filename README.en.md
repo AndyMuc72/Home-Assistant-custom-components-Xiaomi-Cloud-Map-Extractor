@@ -32,7 +32,7 @@ Tap **Robby** at the top right of the map. In **Roboter → Sprache**, select **
 
 ## Daily use
 
-**Remote control (experimental):** Only test within sight on a clear floor. Undocking starts a real cleaning run and attempts to stop around 1.5 seconds after cleaning is detected, within a roughly six-second start window. In standby, each arrow sends one movement pulse targeting 0.8 seconds including response time. Network failures can prevent stopping. Be ready to stop the vacuum on the device.
+**Remote control (experimental):** Only test within sight on a clear floor. Undocking requires a fresh starting position and starts a real cleaning run. A stop is requested on the first reported X or Y change, invalid map data or after about six seconds. Cloud updates may lag. In standby, each arrow sends one movement pulse targeting 0.8 seconds including response time. Network failures can prevent stopping. Be ready to stop the vacuum on the device.
 
 Tap room numbers in the desired order, choose a cleaning mode and press Start. The fan and water icons adjust suction and water level. Tap the dock for emptying, drying or washing.
 

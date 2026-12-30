@@ -368,6 +368,73 @@ class JonrVacuum(StateVacuumEntity):
                     if attempt == 2:
                         raise HomeAssistantError("Stopp nicht bestätigt! Am Gerät stoppen.") from exc
 
+    @staticmethod
+    def _undock_position(coord):
+        data = getattr(coord.data, "map_data", None)
+        positions = getattr(data, "_jonr_positions", {})
+        if (not coord.last_update_success or not data or coord.data.status.name != "OK"
+                or positions.get("vacuum_position_source") != "map"):
+            return None
+        point = positions["vacuum_position"]
+        map_id = data.additional_parameters.get("jonr_map_id")
+        if not map_id or map_id == "None":
+            return None
+        return map_id, point["x"], point["y"]
+
+    async def _undock_with_position(self):
+        coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
+        if not coord:
+            raise HomeAssistantError("Keine Live-Karte zum Ausparken")
+        async def sample():
+            # Normal refresh requests can be debounced past the entire drive window.
+            previous = getattr(coord, "_map_received", None)
+            coord.connector.force_refresh()
+            await coord.async_refresh()
+            return getattr(coord, "_map_received", None) != previous
+
+        try:
+            fresh = await asyncio.wait_for(sample(), 6)
+        except asyncio.TimeoutError:
+            fresh = False
+        origin = self._undock_position(coord)
+        if self._drive_cancel.is_set():
+            return
+        if not origin or not fresh:
+            raise HomeAssistantError("Keine aktuelle Startposition. Ausparken nicht gestartet.")
+        changed = Event()
+        done = asyncio.Event()
+
+        def check_position():
+            if self._undock_position(coord) != origin:
+                # Missing coordinates or a different map also require a stop.
+                changed.set()
+
+        async def watch():
+            while not done.is_set() and not changed.is_set():
+                try:
+                    await asyncio.wait_for(done.wait(), 0.6)
+                    return
+                except asyncio.TimeoutError:
+                    pass
+                try:
+                    if not await sample():
+                        changed.set()
+                        return
+                    check_position()
+                except Exception:
+                    changed.set()
+                    return
+
+        remove = coord.async_add_listener(check_position)
+        self.hass.async_create_task(watch())
+        try:
+            await self.hass.async_add_executor_job(
+                self._device.xtl_undock, self._drive_cancel, monotonic()+6, changed
+            )
+        finally:
+            done.set()
+            remove()
+
     async def async_remote_step(self, direction):
         if direction == "undock":
             if self._lock.locked() or monotonic() - self._last_request < 15:
@@ -375,9 +442,7 @@ class JonrVacuum(StateVacuumEntity):
             async with self._lock:
                 self._drive_cancel.clear()
                 try:
-                    await self.hass.async_add_executor_job(
-                        self._device.xtl_undock, self._drive_cancel, monotonic()+6
-                    )
+                    await self._undock_with_position()
                 except Exception as exc:
                     raise HomeAssistantError(str(exc)) from exc
                 finally:

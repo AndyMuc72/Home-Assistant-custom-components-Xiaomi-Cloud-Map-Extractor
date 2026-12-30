@@ -809,7 +809,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     }else if(key==="remote"){
       choices.innerHTML='<div id="drive"></div><div id="driveDock"><button id="undock" title="Kurzer Reinigungsstart mit automatischem Stopp"><ha-icon icon="mdi:arrow-up-bold-circle-outline"></ha-icon>Ausparken</button><button id="driveHome" title="Zur Ladestation zurückfahren"><ha-icon icon="mdi:home-import-outline"></ha-icon>Zur Station</button></div><p id="driveStatus" role="status"></p>';
       this.$("undock").onclick=()=>{
-        if(window.confirm("Ausparken startet kurz eine Reinigung und versucht automatisch zu stoppen. Nur auf Sicht mit freier Fahrbahn starten. Bei Verbindungsverlust am Gerät stoppen."))
+        if(window.confirm("Ausparken startet eine Reinigung. Stopp bei der ersten gemeldeten Positionsänderung. Die Karte kann verzögert sein. Nur auf Sicht mit freier Fahrbahn starten. Bei Bedarf am Gerät stoppen."))
           this._drive("undock");
       };
       this.$("driveHome").onclick=()=>this._drive("home");

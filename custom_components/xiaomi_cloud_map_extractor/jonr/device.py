@@ -744,7 +744,7 @@ class XtlVacuumDevice:
             "in": [{"did": "-", "piid": 56, "value": payload}],
         }, retry_count=0)
 
-    def xtl_undock(self, cancel, deadline):
+    def xtl_undock(self, cancel, deadline, changed):
         if self.profile.profile_id != "xtl.xm2216":
             raise ValueError("Ausparken für dieses Modell nicht verfügbar")
         c = self._xtl_core()
@@ -772,26 +772,19 @@ class XtlVacuumDevice:
         )
         if (status not in (9, 13) or station not in ("Charging", "Charged", "ChargeAsleep")
                 or fault != 0 or error != 0 or (battery or 0) < 20
-                or cancel.is_set() or time.monotonic() > deadline):
+                or cancel.is_set() or changed.is_set() or time.monotonic() > deadline):
             raise RuntimeError("Ausparken nicht möglich: Station, Fehler und Akku prüfen")
         until = time.monotonic() + 6
         try:
             action(c.start, list(c.start_in))
-            # Cleaning may be reported while the start announcement is playing.
-            moving_since = None
-            while time.monotonic() < until and not cancel.wait(min(0.35, max(0, until-time.monotonic()))):
-                if time.monotonic() >= until:
+            # A cleaning announcement alone does not mean the wheels moved.
+            while not cancel.is_set() and time.monotonic() < until:
+                if changed.wait(min(0.35, max(0, until-time.monotonic()))):
+                    break
+                if cancel.is_set() or time.monotonic() >= until:
                     break
                 current, fault = read(c.status, c.fault)
-                if fault != 0:
-                    break
-                if current in (4, 5, 7):
-                    now = time.monotonic()
-                    if moving_since is None:
-                        moving_since = now
-                    elif now - moving_since >= 1.5:
-                        break
-                elif moving_since is not None or current not in (9, 13, 2, 3, 17):
+                if fault != 0 or current not in (9, 13, 2, 3, 17, 4, 5, 7):
                     break
         finally:
             # Also stop on lost start acknowledgement, cancellation or failed polling.
