@@ -1,5 +1,7 @@
 """Optional local JONR P20 Pro control for YAML installations."""
 import asyncio
+import logging
+from .jonr.spec.profiles.xtl import xtl_parse_map_infos_catalog
 from threading import Event
 from pathlib import Path
 from homeassistant.components.http import StaticPathConfig
@@ -201,6 +203,9 @@ class JonrVacuum(StateVacuumEntity):
         self._cycle_active = self._cycle_wet = False
         self._last_request = float("-inf")
         self._dnd = None
+        self._catalog = []
+        self._catalog_map = None
+        self._refresh_at = 0
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
@@ -263,6 +268,29 @@ class JonrVacuum(StateVacuumEntity):
                                              notification_id=f"jonr_finished_{self.entity_id}")
         del self.preferences["pending"]
 
+    async def _read_floors(self, live):
+        if live != self._catalog_map:
+            self._catalog_map, self._catalog, self._refresh_at = live, [], 0
+        if monotonic() < self._refresh_at:
+            return
+        coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
+        if not coord:
+            return
+        self._refresh_at = monotonic() + 120
+        try:
+            self._device.last_map_infos_file = None
+            rows = await self.hass.async_add_executor_job(self._device.map_list)
+            path = self._device.last_map_infos_file
+            if path:
+                # The driver's placeholder ID is the account ID, never a floor.
+                data = await asyncio.wait_for(coord.connector.jonr_catalog(path), 6)
+                rows = xtl_parse_map_infos_catalog(data)
+            self._catalog = [r for r in rows if str(r.get("id", "")).isdigit() and int(r["id"]) > 0]
+            if self._catalog:
+                self._refresh_at = monotonic() + 600
+        except Exception as exc:
+            logging.getLogger(__name__).debug("JONR map list unavailable: %s", type(exc).__name__)
+
     async def async_update(self):
         async with self._lock:
             try:
@@ -294,11 +322,21 @@ class JonrVacuum(StateVacuumEntity):
             previous = prefs.get("pending")
             self._track_completion(status)
             floors = prefs["floors"]
-            new_floor = bool(info and info[4] and str(info[4]) not in floors)
-            if new_floor:
-                floors[str(info[4])] = ""
-            if new_floor or previous != prefs.get("pending"):
+            live = str(info[4]) if info else ""
+            if live:
+                await self._read_floors(live)
+            names = {str(r["id"]): (r.get("name") or "") for r in self._catalog}
+            current = [str(r["id"]) for r in self._catalog if r.get("cur") == 1]
+            active = current[0] if len(current) == 1 else live
+            if not current and len(names) == 1:
+                active = next(iter(names))
+            before = len(floors)
+            for key in [*names, active]:
+                if key.isdigit() and int(key) > 0:
+                    floors.setdefault(key, "")
+            if before != len(floors) or previous != prefs.get("pending"):
                 await self.preference_store.async_save(prefs)
+            self._attr_extra_state_attributes.update(xiaomi_floors=names, active_floor=active)
             self._attr_extra_state_attributes["known_floors"] = dict(floors)
             self._attr_extra_state_attributes["jonr_settings"]["notify"] = "on" if prefs["enabled"] else "off"
             if info:

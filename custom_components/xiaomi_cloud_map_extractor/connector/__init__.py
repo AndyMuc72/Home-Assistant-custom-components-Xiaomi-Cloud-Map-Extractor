@@ -223,6 +223,12 @@ class XiaomiCloudMapExtractorConnector:
             if self._vacuum_connector:
                 self._map_cache.additional_vacuum_data = self._vacuum_connector.additional_data()
 
+    async def jonr_catalog(self, path):
+        device = self._vacuum_connector
+        if isinstance(device, XiaomiCloudVacuum):
+            return await device.get_raw_map_data(path.rsplit("/", 1)[-1])
+        return None
+
     def _create_device(self: Self, device_details: XiaomiCloudDeviceInfo) -> BaseXiaomiCloudVacuum:
         vacuum_config = VacuumConfig(
             self._cloud_connector,

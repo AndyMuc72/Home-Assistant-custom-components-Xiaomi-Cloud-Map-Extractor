@@ -472,6 +472,7 @@ class JonrRoomCard extends HTMLElement {
     }
     icon("tools","remote","Fernsteuerung","gamepad-variant-outline",e=>this._openPopup("remote",e.currentTarget,"Fernsteuerung"));
     this._preferences(icon);
+    this.$("cardTitle").hidden=this.cfg.show_title!==true;
     this.$("view").insertAdjacentHTML("beforeend",'<button id="floorMenu" title="Kartenverwaltung"><ha-icon icon="mdi:map-outline"></ha-icon><span></span></button>');
     this.$("floorMenu").onclick=e=>this._openPopup("prefs",e.currentTarget,"Kartenverwaltung");
     this._setupPopups();
@@ -1750,14 +1751,15 @@ class JonrRoomCard extends HTMLElement {
     if(this.menu)this._metrics();
     this.mapId = b.jonr_map_id;
     const floors=a.known_floors||{},list=this.$("floorList");
-    const floorKey=JSON.stringify([this.mapId,floors]);
+    const cloud=a.xiaomi_floors||{};
+    const active=String(a.jonr_map_id===this.mapId && a.active_floor || this.mapId);
+    const floorKey=JSON.stringify([this.mapId,active,floors,cloud]);
     if(this.floorKey!==floorKey){
       this.floorKey=floorKey;
-      const active=String(this.mapId);
-      this.$("floorMenu").querySelector("span").textContent=floors[active]||("Karte "+(this.mapId||"–"));
+      this.$("floorMenu").querySelector("span").textContent=floors[active]||cloud[active]||("Karte "+(this.mapId||"–"));
       list.replaceChildren();
       for(const [id,label] of Object.entries(floors)){
-        list.add(new Option((label||"Karte "+id)+(id===active?" · aktiv":""),id,false,id===active));
+        list.add(new Option((label||cloud[id]||"Karte "+id)+(id===active?" · aktiv":""),id,false,id===active));
       }
       list.onchange();
       this.$("saveFloor").disabled=this.$("floorName").disabled=!list.length;
