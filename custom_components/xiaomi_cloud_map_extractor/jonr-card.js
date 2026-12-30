@@ -124,8 +124,13 @@ class JonrRoomCard extends HTMLElement {
         button:disabled{opacity:.5;cursor:default}
         button[aria-pressed=true],#start{background:#007762;color:white;border-color:#007762}
         #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
-        #floorMenu{position:absolute;top:6px;left:6px;display:flex;align-items:center;gap:5px;background:#142b3eee;color:white;border:0;border-radius:20px;max-width:45%;min-height:36px}
-        #floorMenu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #floorMenu,#robotMenu{position:absolute;top:6px;display:flex;align-items:center;gap:5px;background:#142b3eee;color:white;border:0;border-radius:20px;max-width:45%;min-height:36px}
+        #floorMenu,#robotMenu{opacity:.6;transition:opacity .15s ease}
+        #floorMenu:is(:active,:focus-visible,[aria-expanded=true]),#robotMenu:is(:active,:focus-visible,[aria-expanded=true]){opacity:1}
+        @media(hover:hover){#floorMenu:hover,#robotMenu:hover{opacity:1}}
+        #floorMenu{left:6px}
+        #robotMenu{right:6px}
+        #floorMenu span,#robotMenu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         #zoom{position:absolute;right:5px;bottom:5px}
         #lock[aria-pressed=true]:is(:hover,:focus-visible)::after{
           content:attr(data-hint);position:absolute;right:0;bottom:calc(100% + 7px);
@@ -475,6 +480,11 @@ class JonrRoomCard extends HTMLElement {
     this.$("cardTitle").hidden=this.cfg.show_title!==true;
     this.$("view").insertAdjacentHTML("beforeend",'<button id="floorMenu" title="Kartenverwaltung"><ha-icon icon="mdi:map-outline"></ha-icon><span></span></button>');
     this.$("floorMenu").onclick=e=>this._openPopup("prefs",e.currentTarget,"Kartenverwaltung");
+    this.$("view").insertAdjacentHTML("beforeend",'<button id="robotMenu"><ha-icon icon="mdi:robot-vacuum"></ha-icon><span></span></button>');
+    const robotName=this.cfg.name||"Robby";
+    this.$("robotMenu").querySelector("span").textContent=robotName;
+    this.$("cardTitle").textContent="Saugroboter ("+robotName+")";
+    this.$("robotMenu").onclick=e=>this._openPopup("prefs",e.currentTarget,"Einstellungen");
     this._setupPopups();
     this.$("passes").onclick=e=>{
       const btn=e.currentTarget;
@@ -562,7 +572,7 @@ class JonrRoomCard extends HTMLElement {
     const width=Math.min(this.menu==="prefs" || this.menu==="list"?380:292,card.width-12,innerWidth-12);
     const left=Math.max(6,Math.min(innerWidth-width-6,card.right-width-6,
       Math.max(card.left+6,rect.left+(rect.width-width)/2)));
-    if(this.anchor===this.$("floorMenu") || this.menu==="dock" && rect.top-Math.max(card.top,0)<215){
+    if(this.anchor===this.$("floorMenu") || this.anchor===this.$("robotMenu") || this.menu==="dock" && rect.top-Math.max(card.top,0)<215){
       const top=Math.max(6,rect.bottom+5);
       Object.assign(popup.style,{left:left+"px",width:width+"px",top:top+"px",bottom:"auto",
         maxHeight:Math.max(40,Math.min(innerHeight,card.bottom)-top-6)+"px"});
@@ -617,6 +627,7 @@ class JonrRoomCard extends HTMLElement {
       this.$("prefs").hidden=this.$("tabs").hidden=false;
       this.selectStation();
       if(anchor===this.$("floorMenu"))this.roomTab.click();
+      if(anchor===this.$("robotMenu"))this.robotTab.click();
       this._syncPreferences();
     }else if(key==="list"){
       popup.append(this.$("extra"));
@@ -789,13 +800,14 @@ class JonrRoomCard extends HTMLElement {
     row("drying_time","Trockenzeit",{120:"2 Stunden",180:"3 Stunden",240:"4 Stunden"});
     row("dust_collection","Automatisch entleeren",{none:"Aus",every_clean:"Jedes Mal",medium:"Alle 5 Reinigungen"});
     heading("Roboter");
+    this.robotTab=this.$("tabs").lastElementChild;
     row("carpet_prefer","Teppichstrategie",{adaptive:"Automatisch",evade:"Meiden",carpet_only:"Nur Teppiche",ignore:"Ignorieren"});
     row("mop_augment","Wischen bis zum Rand");
     row("break_point","Reinigung fortsetzen");
     row("child_lock","Kindersicherung");
+    row("notify","Systemmeldungen nach Reinigung");
     heading("Nicht stören");
     row("disturb","Nicht stören");
-    row("notify","Systemmeldungen nach Reinigung");
     panel.insertAdjacentHTML("beforeend",`
       <div id="quiet">
         <label>Von<input id="quietFrom" type="time" required></label>
@@ -1743,6 +1755,12 @@ class JonrRoomCard extends HTMLElement {
       WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
     }[a.station_status_raw] || "Station ist beschäftigt") : null;
     this.baseStatus=station || a.status_de || vac?.state || "Nicht verfügbar";
+    const robot=this.$("robotMenu");
+    robot.style.color=!vac || ["unknown","unavailable"].includes(vac.state)?"#bac1c8":
+      vac.state==="error" || Number(a.fault)>0 || Number(a.station_error_raw)>0?"#ff8383":
+      station || this._activeCycle()?"#ffb35a":vac.state==="cleaning"?"#66efab":
+      vac.state==="docked"?"#b9e8ff":"#fff";
+    robot.title="Robotereinstellungen · "+this.baseStatus;
     this.$("battery").textContent = (a.battery ?? "–")+" %";
     this._area();
     this._syncPreferences();
