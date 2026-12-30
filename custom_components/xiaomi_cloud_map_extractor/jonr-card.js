@@ -314,7 +314,16 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
         button:focus-visible,select:focus-visible{outline:3px solid #faaf34}
         button:disabled{opacity:.5;cursor:default}
         button[aria-pressed=true],#start{background:#007762;color:white;border-color:#007762}
-        #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
+        #view{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;
+          aspect-ratio:242/276;display:grid;grid-template:100% / 100%;place-items:center;background:#15578e}
+        #map{grid-area:1/1;min-width:0;min-height:0}
+        #map img{height:100%;object-fit:contain}
+        #view.waiting{background:#82899112}
+        #view.waiting #map,#view.waiting #zoom{visibility:hidden}
+        #mapWaiting{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;
+          color:var(--secondary-text-color,#999);gap:14px;font-size:14px;pointer-events:none}
+        #mapWaiting svg{width:154px;opacity:.48;transform:rotate(-7deg)}
+        #view:not(.waiting) #mapWaiting{display:none}
         #floorMenu,#robotMenu{position:absolute;top:6px;display:flex;align-items:center;gap:5px;background:#142b3eee;color:white;border:0;border-radius:20px;max-width:45%;min-height:36px}
         #floorMenu,#robotMenu{opacity:.6;transition:opacity .15s ease}
         #floorMenu:is(:active,:focus-visible,[aria-expanded=true]),#robotMenu:is(:active,:focus-visible,[aria-expanded=true]){opacity:1}
@@ -545,7 +554,19 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
         <header><small id="status"></small><span id="headLevels"></span><span id="route"></span><small id="roomProgress"></small>
           <button id="names" title="Raumnamen" aria-label="Raumnamen" aria-pressed="false"><ha-icon icon="mdi:tag-text-outline"></ha-icon></button>
         </header>
-        <div id="view"><div id="map"><img draggable="false" alt="Live-Karte"><div id="pins"></div><button hidden id="dock" title="Station" aria-label="Station"></button><div id="box" hidden></div></div><div id="zoom"></div></div>
+        <div id="view" class="waiting">
+          <div id="mapWaiting" role="status">
+            <svg viewBox="0 0 160 110" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" aria-hidden="true">
+              <path d="M8 21 55 8 104 21 151 8V89L104 102 55 89 8 102Z" fill="currentColor" fill-opacity=".09"/>
+              <path d="M55 8V89M104 21V102" opacity=".45"/>
+              <circle cx="27" cy="76" r="5"/>
+              <path d="M33 72C58 33 71 94 87 69S68 30 118 39" stroke-dasharray="4 6"/>
+              <path d="m122 30 15 15m0-15-15 15" stroke-width="5"/>
+            </svg>
+            <span>Warte auf Live-Karte …</span>
+          </div>
+          <div id="map"><img draggable="false" alt="Live-Karte"><div id="pins"></div><button hidden id="dock" title="Station" aria-label="Station"></button><div id="box" hidden></div></div><div id="zoom"></div>
+        </div>
         <div id="stats">
           <div title="Akkustand"><ha-icon icon="mdi:battery" role="img" aria-label="Akkustand"></ha-icon><b id="battery"></b></div>
           <div title="Gereinigte Fläche"><ha-icon icon="mdi:texture-box" role="img" aria-label="Gereinigte Fläche"></ha-icon><b id="area"></b></div>
@@ -1803,11 +1824,16 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     if(this.menu!=="remote")return;
     const a=this.vac?.attributes||{};
     const ready=this.vac?.state==="idle" && a.raw_status===1 && !a.fault && !a.station_error_raw;
-    this.$("driveTrace").textContent=[
-      "Status "+(a.raw_status??"–")+" · Station "+(a.station_status_raw??"–"),
-      "Live-ID "+(this.map?.attributes?.jonr_map_id??"–")+" · Roboter-ID "+(a.jonr_map_id??"–")+" · Etage "+(a.active_floor??"–"),
-      ...(a.drive_trace||[])
-    ].join("\n");
+    const b=this.map?.attributes||{};
+    const sample="Status "+(a.raw_status??"–")+" · Station "+(a.station_status_raw??"–")+
+      "\nLive-ID "+(b.jonr_map_id??"–")+" · Roboter-ID "+(a.jonr_map_id??"–")+" · Etage "+(a.active_floor??"–")+
+      "\nRahmen "+(b.zone_frame?.join?.(",")||"–")+" · Räume "+Object.keys(b.room_points||{}).length+
+      (b.map_stale?" · veraltet":"");
+    if(this.lastMapSample!==sample){
+      this.lastMapSample=sample;
+      this.remoteHistory=[new Date().toLocaleTimeString()+" "+sample,...(this.remoteHistory||[])].slice(0,10);
+    }
+    this.$("driveTrace").textContent=[this.remoteHistory[0],...(a.drive_trace||[]),...this.remoteHistory.slice(1)].join("\n");
     const docked=this.vac?.state==="docked" && [9,13].includes(a.raw_status) &&
       ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw);
     const canExit=docked && a.fault===0 && a.station_error_raw===0 && a.battery>=20;
@@ -2078,7 +2104,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     if(vac?.state==="error" && !messages.length)messages.push("Roboterfehler");
     if(this.ready===false)messages.push(this.mapMismatch?
       "Live-Karte passt nicht. Bitte in Xiaomi Home die richtige Karte auswählen.":
-      "Warte auf passende Live-Karte. Kartenauswahl in Xiaomi Home prüfen.");
+      this.imageFailed?"Live-Karte konnte nicht geladen werden.":"Warte auf aktuelle Kartendaten.");
     const ok=live && faults.every(n=>n===0 || n==="0");
     const notice=this.wallNotice;
     health.setAttribute?.("data-level",messages.length?"error":notice?.level||(ok?"ok":"unknown"));
@@ -2123,10 +2149,6 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     const img = this.shadowRoot.querySelector("img");
     const url = b.entity_picture || (b.access_token ?
       "/api/image_proxy/"+this.cfg.image+"?token="+encodeURIComponent(b.access_token) : null);
-    if (url && this.frame !== url+map.state) {
-      this.frame = url+map.state;
-      img.src = (url.startsWith("/") ? hass.hassUrl(url) : url)+(url.includes("?")?"&":"?")+"v=1.0-"+encodeURIComponent(map.state);
-    }
     const drying=a.drying_minutes_estimated>0
       ? "Mopps werden getrocknet (ca. "+a.drying_minutes_estimated+" min)"
       : "Mopps werden getrocknet";
@@ -2162,10 +2184,42 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       list.onchange();
       this.$("saveFloor").disabled=this.$("floorName").disabled=!list.length;
     }
-    this.ready = !b.map_stale && !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
+    const valid = !b.map_stale && !!url && !!this.mapId && String(this.mapId)===String(a.jonr_map_id) &&
       (!b.jonr_control || b.jonr_control===this.cfg.entity) &&
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
     this.mapMismatch=!!this.mapId&&!!a.jonr_map_id&&String(this.mapId)!==String(a.jonr_map_id);
+    const frameKey=valid ? JSON.stringify([this.mapId,url,map.state]) : null;
+    if(this.frame!==frameKey){
+      this.frame=frameKey;
+      this.imageFailed=false;
+      if(!valid || this.loadedMap!==this.mapId){
+        this.loadedMap=null;
+        this.$("view").classList.add("waiting");
+      }
+      if(valid){
+        const next=new Image();
+        next.onload=next.onerror=()=>{
+          if(this.frame!==frameKey)return;
+          this.imageFailed=!next.naturalWidth || !next.naturalHeight;
+          this.loadedMap=this.imageFailed?null:this.mapId;
+          this.ready=!this.imageFailed;
+          if(this.ready){
+            const ratio=next.naturalWidth/next.naturalHeight/(242/276);
+            Object.assign(this.$("map").style,{
+              width:Math.min(1,ratio)*100+"%",height:Math.min(1,1/ratio)*100+"%"
+            });
+            img.src=next.src;
+          }else this.frame=null;
+          this.$("view").classList.toggle("waiting",!this.ready);
+          this._alerts(this.vac,this.vac?.attributes||{});
+          this._floorRows();
+          this.update();
+          this._positionRoomLabels();
+        };
+        next.src=(url.startsWith("/")?hass.hassUrl(url):url)+(url.includes("?")?"&":"?")+"v=1.0-"+encodeURIComponent(map.state);
+      }
+    }
+    this.ready=!!valid && this.loadedMap===this.mapId;
     this._alerts(vac,a);
     this._floorRows();
     this.styles=this.mapId===a.jonr_map_id?a.room_styles||{}:{};

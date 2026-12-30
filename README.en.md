@@ -38,6 +38,10 @@ Tap **Robby** at the top right of the map. In **Roboter → Sprache**, select **
 
 Tap room numbers in the desired order, choose a cleaning mode and press Start. The fan and water icons adjust suction and water level. Tap the dock for emptying, drying or washing.
 
+**Missing live map:** The grey map keeps the layout stable until fresh data arrives. Remote diagnostics show the last ten changes observed while the panel was open (status, map IDs, frame and room count). These are local to the card and cleared on reload. A changed frame alone does not mean a saved floor was replaced.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/platzhalter.png" width="320" alt="Live map placeholder">
+
 The top-left map button opens map management. Change the active floor in Xiaomi Home. Custom labels only affect Home Assistant. For restricted areas, send one change at a time and verify it in Xiaomi Home before sending another.
 
 Green marks the active floor. Open room appearance, restricted areas or cleaning order, or compare live and robot IDs in map details. Use the robot name for direct settings. Drag the translucent remote by its header. After undocking, open Diagnostics before pressing Stop to record status and map IDs.
