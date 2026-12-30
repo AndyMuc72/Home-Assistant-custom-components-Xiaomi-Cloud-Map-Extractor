@@ -77,7 +77,11 @@ Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den
 
 **Nach der Reinigung:** Wenn Home Assistant die Reinigung beobachtet hat und an der Station einen erhöhten Reinigungszähler erkennt, erscheint eine Meldung unter **Benachrichtigungen**. Bei erkanntem Wischbetrieb erinnert sie ans Leeren des Schmutzwassertanks. Grundlage ist der Betriebsmodus, keine Messung des Wasserverbrauchs. Dafür muss die Karte nicht geöffnet sein.
 
-**Einstellungen > Nicht stören > Systemmeldungen nach Reinigung** schaltet nur diese Meldungen ein oder aus. Bei aktiver Ruhezeit wartet Home Assistant bis zur ersten erfolgreichen Statusabfrage nach ihrem Ende (Ortszeit von Home Assistant). Mehrere Abschlüsse werden zusammengefasst. Das Ausschalten verwirft wartende Meldungen.
+**Einstellungen > Roboter > Systemmeldungen nach Reinigung** schaltet nur diese Meldungen ein oder aus. Bei aktiver Ruhezeit wartet Home Assistant bis zur ersten erfolgreichen Statusabfrage nach ihrem Ende (Ortszeit von Home Assistant). Mehrere Abschlüsse werden zusammengefasst. Das Ausschalten verwirft wartende Meldungen.
+
+**Robby:** Oben rechts öffnet der Robotername direkt den Tab „Roboter“. Grün bedeutet Reinigung, Hellblau angedockt, Orange Stationsbetrieb, Rot Fehler und Grau nicht erreichbar. Andere Zustände erscheinen weiß. Mit `name: Robby` kannst du den Namen in der Karten-YAML ändern.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/roboter.png" width="360" alt="Robotereinstellungen mit Schalter für Abschlussmeldungen">
 
 **Kartentitel:** Die eigene Überschrift der Karte ist standardmäßig ausgeblendet. Mit `show_title: true` in der Karten-YAML blendest du sie ein.
 
