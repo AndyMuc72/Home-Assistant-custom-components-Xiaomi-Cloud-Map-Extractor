@@ -535,6 +535,7 @@ class JonrRoomCard extends HTMLElement {
     }
     icon("tools","remote","Fernsteuerung","gamepad-variant-outline",e=>this._openPopup("remote",e.currentTarget,"Fernsteuerung"));
     this._preferences(icon);
+    this.$("cardTitle").hidden=this.cfg.show_title!==true;
     this.$("view").insertAdjacentHTML("beforeend",'<button id="floorMenu" title="Kartenverwaltung"><ha-icon icon="mdi:map-outline"></ha-icon><span></span></button>');
     this.$("floorMenu").onclick=e=>this._openPopup("prefs",e.currentTarget,"Kartenverwaltung");
     this._setupPopups();
@@ -1813,14 +1814,15 @@ class JonrRoomCard extends HTMLElement {
     if(this.menu)this._metrics();
     this.mapId = b.jonr_map_id;
     const floors=a.known_floors||{},list=this.$("floorList");
-    const floorKey=JSON.stringify([this.mapId,floors]);
+    const cloud=a.xiaomi_floors||{};
+    const active=String(a.jonr_map_id===this.mapId && a.active_floor || this.mapId);
+    const floorKey=JSON.stringify([this.mapId,active,floors,cloud]);
     if(this.floorKey!==floorKey){
       this.floorKey=floorKey;
-      const active=String(this.mapId);
-      this.$("floorMenu").querySelector("span").textContent=floors[active]||("Karte "+(this.mapId||"–"));
+      this.$("floorMenu").querySelector("span").textContent=floors[active]||cloud[active]||("Karte "+(this.mapId||"–"));
       list.replaceChildren();
       for(const [id,label] of Object.entries(floors)){
-        list.add(new Option((label||"Karte "+id)+(id===active?" · aktiv":""),id,false,id===active));
+        list.add(new Option((label||cloud[id]||"Karte "+id)+(id===active?" · aktiv":""),id,false,id===active));
       }
       list.onchange();
       this.$("saveFloor").disabled=this.$("floorName").disabled=!list.length;
@@ -2186,7 +2188,8 @@ function render(){
    if(z.type===2)g.closePath();
    g.lineWidth=3;g.strokeStyle=z.field===5?'#ffac24':'#ef3554';g.stroke();
  }
- a.known_floors??={demo:"Brunnwart",og:"Obergeschoss"};
+ a.known_floors??={demo:"",og:""};
+ a.xiaomi_floors={demo:"Brunnwart",og:"Obergeschoss"};
  a.jonr_settings.notify??="on";
  a.drying_minutes_estimated=station && a.station_status_raw==='HotDry'?Math.ceil(station*a.jonr_settings.drying_time/65):null;
  card.hass={callService,states:{editor:{state:String(frame),attributes:{entity_picture:picture,jonr_editor_for:card.cfg.image,editor_map_id:'demo'}},[card.cfg.entity]:{state,attributes:{...a}},[card.cfg.image]:{state:String(++frame),attributes:{
