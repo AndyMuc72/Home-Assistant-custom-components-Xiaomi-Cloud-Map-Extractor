@@ -1,5 +1,9 @@
 # JONR P20 Pro für Home Assistant
 
+[English installation and user guide](README.en.md)
+
+**Kartensprache:** Robby → Roboter → Sprache. Deutsch, English, Français, Українська oder 简体中文. Die Auswahl gilt pro Browser und Roboter. Einzelne Meldungen, Hilfetexte und Geräteinformationen bleiben auf Deutsch.
+
 [JONR-Wiki: Bedienung, Sperrzonen und Tastenkürzel](docs/jonr/Wiki.md)
 
 **[Simulation starten](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/)** · [Video ansehen (44 Sekunden)](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html) · [20 Screenshots zum Ablauf](docs/jonr/simulation/README.md)
