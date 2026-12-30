@@ -235,7 +235,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
       while(walker.nextNode()){
         const node=walker.currentNode;
-        if(!node.parentElement?.closest("style,script,#robotMenu,#floorMenu,#pins,#editRoom,#roomPreview,#language,#cardTitle"))visit(node);
+        if(!node.parentElement?.closest("style,script,#robotMenu,#floorMenu,#pins,#editRoom,#roomPreview,#language,#cardTitle,[data-language]"))visit(node);
       }
       const attrs=["title","aria-label","placeholder"];
       for(const el of root.querySelectorAll("[title],[aria-label],[placeholder]"))
@@ -554,6 +554,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
         #driveStatus{font-size:13px;text-align:center;min-height:36px;margin:6px 0 0}
         #choices button:hover,#stats>div:hover{background:#80808022}
         #choices button[aria-pressed=true]{background:#007762;color:white}
+        #choices [data-language][aria-pressed=true]::after{content:"✓";float:right;font-weight:bold}
         #stats>div{cursor:pointer;height:100%}
         #popup:popover-open:has(#prefs:not([hidden])){display:flex;flex-direction:column;overflow:hidden}
         #popupHead,#tabs{flex:none}
@@ -723,6 +724,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       btn.append(fill);
     }
     icon("tools","remote","Fernsteuerung","gamepad-variant-outline",e=>this._openPopup("remote",e.currentTarget,"Fernsteuerung"));
+    icon("tools","languageBtn","Sprache","translate",e=>this._openPopup("languages",e.currentTarget,"Sprache"));
     this._preferences(icon);
     this.$("cardTitle").hidden=this.cfg.show_title!==true;
     this.$("view").insertAdjacentHTML("beforeend",'<button id="floorMenu" title="Kartenverwaltung"><ha-icon icon="mdi:map-outline"></ha-icon><span></span></button>');
@@ -823,7 +825,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     if(!this.anchor)return;
     const card=this.shadowRoot.querySelector("ha-card").getBoundingClientRect();
     const rect=this.anchor.getBoundingClientRect(),popup=this.$("popup");
-    const width=Math.min(this.menu==="prefs" || this.menu==="list"?380:292,card.width-12,innerWidth-12);
+    const width=Math.min(this.menu==="languages"?210:this.menu==="prefs" || this.menu==="list"?380:292,card.width-12,innerWidth-12);
     const left=Math.max(6,Math.min(innerWidth-width-6,card.right-width-6,
       Math.max(card.left+6,rect.left+(rect.width-width)/2)));
     if(this.anchor===this.$("floorMenu") || this.anchor===this.$("robotMenu") || this.menu==="dock" && rect.top-Math.max(card.top,0)<215){
@@ -850,7 +852,22 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     this.$("popupTitle").textContent=title;
     choices.replaceChildren();
     this.$("metrics").replaceChildren();
-    if(key==="review"){
+    if(key==="languages"){
+      const select=this.$("language");
+      for(const option of select.options){
+        const button=document.createElement("button");
+        button.lang=button.dataset.language=option.value;
+        button.textContent=option.textContent;
+        button.setAttribute("aria-pressed",String(option.selected));
+        button.onclick=()=>{
+          this._closePopup();
+          select.value=option.value;
+          select.dispatchEvent(new Event("change"));
+          anchor.focus({preventScroll:true});
+        };
+        choices.append(button);
+      }
+    }else if(key==="review"){
       this._reviewLevels(choices);
     }else if(key==="remote"){
       choices.innerHTML='<div id="drive"></div><div id="driveDock"><button id="undock" title="Kurzer Reinigungsstart mit automatischem Stopp"><ha-icon icon="mdi:arrow-up-bold-circle-outline"></ha-icon>Ausparken</button><button id="driveHome" title="Zur Ladestation zurückfahren"><ha-icon icon="mdi:home-import-outline"></ha-icon>Zur Station</button></div><p id="driveStatus" role="status"></p>';
