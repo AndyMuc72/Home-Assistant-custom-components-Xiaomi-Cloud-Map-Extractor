@@ -4,6 +4,18 @@
 
 **[Simulation starten](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/)** · [Video ansehen](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html) · [Screenshots zum Ablauf](docs/jonr/simulation/README.md)
 
+## ToDos
+Ich versuche so viel wie möglich von der Original App zu kopieren und zu verbessern. Es funktioniert mehr als ich erwartet habe.
+1. rudimentäre Kartenverwaltung
+2. Mehrere Stockwerke
+
+## Was funktioniert nicht wie in der Original-App
+Es funktioniert nicht alles. 
+1. Sperren können nur einzeln gesetzt werden
+2. Kartierungen müssen in der Xiaomi App gemacht werden
+3. GoTo funktioniert nicht
+4. und noch einiges anderes
+
 Probiere die Karte ohne Anmeldung und ohne Roboter aus: Tippe auf **7**, dann auf **4** und auf **Start**. Die Demo zeigt die Fahrt im Zeitraffer mit Beispieldaten. Sie sendet keine Befehle an Geräte.
 
 <a href="https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/"><img src="docs/jonr/simulation/fahrt.png" width="31%" alt="Simulation starten"></a> <a href="https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html"><img src="docs/jonr/simulation/waschen.png" width="31%" alt="Video ansehen"></a> <a href="docs/jonr/simulation/README.md"><img src="docs/jonr/simulation/fortschritt.png" width="31%" alt="Bildergalerie öffnen"></a>
