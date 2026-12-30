@@ -4,13 +4,13 @@
 
 **Schnellzugriff:** Tippe links neben dem Zahnrad auf das Übersetzungssymbol. Die aktive Sprache ist grün mit Häkchen markiert. Nach der Auswahl schließt sich das Menü.
 
-<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/sprachen.png" width="360" alt="Sprachwahl / Language menu">
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/sprachen.png" width="360" alt="Sprachwahl / Language menu">
 
 **Kartensprache:** Robby → Roboter → Sprache. Deutsch, English, Français, Українська oder 简体中文. Die Auswahl gilt pro Browser und Roboter. Einzelne Meldungen, Hilfetexte und Geräteinformationen bleiben auf Deutsch.
 
-[JONR-Wiki: Bedienung, Sperrzonen und Tastenkürzel](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/wiki) · [Kurzanleitung im Repository](docs/jonr/Wiki.md)
+[JONR-Wiki: Bedienung, Sperrzonen und Tastenkürzel](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/wiki) · [Kurzanleitung im Repository](docs/jonr/Wiki.md)
 
-**[Simulation starten](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/)** · [Video ansehen](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html) · [Screenshots zum Ablauf](docs/jonr/simulation/README.md)
+**[Simulation starten](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/)** · [Video ansehen](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/video.html) · [Screenshots zum Ablauf](docs/jonr/simulation/README.md)
 
 ## ToDos
 Ich versuche so viel wie möglich von der Original App zu kopieren und zu verbessern. Es funktioniert mehr als ich erwartet habe.
@@ -26,13 +26,13 @@ Es funktioniert nicht alles.
 
 Probiere die Karte ohne Anmeldung und ohne Roboter aus: Tippe auf **7**, dann auf **4** und auf **Start**. Die Demo zeigt die Fahrt im Zeitraffer mit Beispieldaten. Sie sendet keine Befehle an Geräte.
 
-<a href="https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/"><img src="docs/jonr/simulation/fahrt.png" width="31%" alt="Simulation starten"></a> <a href="https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/video.html"><img src="docs/jonr/simulation/waschen.png" width="31%" alt="Video ansehen"></a> <a href="docs/jonr/simulation/README.md"><img src="docs/jonr/simulation/fortschritt.png" width="31%" alt="Bildergalerie öffnen"></a>
+<a href="https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/"><img src="docs/jonr/simulation/fahrt.png" width="31%" alt="Simulation starten"></a> <a href="https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/video.html"><img src="docs/jonr/simulation/waschen.png" width="31%" alt="Video ansehen"></a> <a href="docs/jonr/simulation/README.md"><img src="docs/jonr/simulation/fortschritt.png" width="31%" alt="Bildergalerie öffnen"></a>
 
 Mit dieser Erweiterung siehst du die Live-Karte deines **JONR P20 Pro** (`xtl.vacuum.xm2216`) und kannst einzelne Räume direkt im Dashboard zur Reinigung auswählen. Die Karte kommt aus der Xiaomi Cloud, die Steuerung läuft über dein lokales Netzwerk.
 
-[Stabile Ausgabe herunterladen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases/latest) · [Alle Veröffentlichungen und Vorabversionen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases)
+[Stabile Ausgabe herunterladen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/latest) · [Alle Veröffentlichungen und Vorabversionen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases)
 
-**Zum Herunterladen:** [Offline-Demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/raw/refs/heads/master/docs/jonr/demo.html) · [MP4-Video](docs/jonr/simulation/jonr.mp4)
+**Zum Herunterladen:** [Offline-Demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/raw/refs/heads/master/docs/jonr/demo.html) · [MP4-Video](docs/jonr/simulation/jonr.mp4)
 
 ## Schnellstart
 
@@ -89,7 +89,7 @@ Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den
 
 **Robby:** Oben rechts öffnet der Robotername direkt den Tab „Roboter“. Grün bedeutet Reinigung, Hellblau angedockt, Orange Stationsbetrieb, Rot Fehler und Grau nicht erreichbar. Andere Zustände erscheinen weiß. Mit `name: Robby` kannst du den Namen in der Karten-YAML ändern.
 
-<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/roboter.png" width="360" alt="Robotereinstellungen mit Schalter für Abschlussmeldungen">
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/roboter.png" width="360" alt="Robotereinstellungen mit Schalter für Abschlussmeldungen">
 
 **Kartentitel:** Die eigene Überschrift der Karte ist standardmäßig ausgeblendet. Mit `show_title: true` in der Karten-YAML blendest du sie ein.
 
@@ -97,9 +97,9 @@ Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den
 
 **Stockwerke:** Tippe links oben auf den Kartennamen. Home Assistant merkt sich die seit der Installation erkannten Karten-IDs pro Roboter. Wähle eine davon zum Benennen, etwa „Brunnwart“. Der Name gilt nur in Home Assistant. Zum Wechseln der aktiven Etage verwende Xiaomi Home und warte auf die aktualisierte Live-Karte. Räume und Sperrzonen bearbeitest du nur auf der aktiven Karte.
 
-<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/stockwerke.png" width="47%" alt="Stockwerke in der Simulation"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/ruhezeit.png" width="47%" alt="Schalter für Abschlussmeldungen">
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/stockwerke.png" width="47%" alt="Stockwerke in der Simulation"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/ruhezeit.png" width="47%" alt="Schalter für Abschlussmeldungen">
 
-<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/fahrt.png" width="42%" alt="Simulation: aktuelle und nächste Raumnummer"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/pause.png" width="42%" alt="Simulation: pausierte Reinigung">
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/fahrt.png" width="42%" alt="Simulation: aktuelle und nächste Raumnummer"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/pause.png" width="42%" alt="Simulation: pausierte Reinigung">
 
 Ein Klick oder Tipp außerhalb schließt das Pop-up. Im Sperrzonen-Editor kannst du bei ungespeicherten Änderungen das Verwerfen abbrechen und weiterarbeiten. Der rote Hinweis unter „Sperrzonen“ erinnert daran, dass du jeweils nur eine Änderung übertragen kannst.
 
@@ -107,13 +107,13 @@ Zum Verschieben der Hauptkarte zuerst hineinzoomen und das Schloss öffnen. Halt
 
 Das kleine **Zzz** am Ventilator zeigt die Stufe „Leise“ an. Beispiel aus der Simulation:
 
-![Bedienleiste mit leiser Saugleistung](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/leise.png)
+![Bedienleiste mit leiser Saugleistung](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/menues/leise.png)
 
 **Beispiele mit simulierten Gerätedaten** (zum Vergrößern anklicken)
 
 | Stufen vor dem Start prüfen | Restzeit beim Trocknen | Wand an den Roboter senden |
 |---|---|---|
-| [![stufenpruefung](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/stufenpruefung.png)](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/stufenpruefung.png) | [![trockenzeit](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/trockenzeit.png)](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/trockenzeit.png) | [![sperrzonen-editor](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/sperrzonen-editor.png)](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/menues/sperrzonen-editor.png) |
+| [![stufenpruefung](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/menues/stufenpruefung.png)](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/menues/stufenpruefung.png) | [![trockenzeit](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/menues/trockenzeit.png)](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/menues/trockenzeit.png) | [![sperrzonen-editor](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/menues/sperrzonen-editor.png)](https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/menues/sperrzonen-editor.png) |
 
 Im Sperrzonen-Editor kannst du pro Übertragung eine Wand oder Zone ändern. Solange eine Änderung offen ist, bleibt „Hinzufügen“ deaktiviert. Sende die Änderung an den Roboter oder mache sie rückgängig, bevor du ein weiteres Objekt hinzufügst. Das Speichern eines Entwurfs allein ändert nichts am Roboter.
 
@@ -166,15 +166,21 @@ Im kompakten Mobil-Layout ist das Schloss anfangs offen. Wische mit einem Finger
    https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor
    ```
 
-2. Suche nach **Xiaomi Cloud Map Extractor** von **AndyMuc72**. Installiere die Integration und starte Home Assistant neu. Prüfe für optionale Funktionen die [Hinweise zu den Veröffentlichungen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases).
+2. Suche nach **Xiaomi Cloud Map Extractor** von **AndyMuc72**. Installiere die Integration und starte Home Assistant neu. Prüfe für optionale Funktionen die [Hinweise zu den Veröffentlichungen](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases).
 
 ### Fernsteuerung und Sperrzonen (Beta)
 
 Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf freier Fläche verwenden. Der Roboter muss außerhalb der Station im Standby sein. Ein Tipp bewegt ihn kurz vorwärts oder rückwärts oder dreht ihn. Home Assistant sendet anschließend Stopp. Bei Netzproblemen kann der Roboter weiterfahren: bei Bedarf direkt am Gerät stoppen.
 
-**Fernsteuerung (Beta):** Unter dem Steuerkreuz stehen zwei Tasten. **Ausparken** benötigt eine freie Station ohne laufende Aktion, mindestens 20 % Akku und deine Bestätigung. Home Assistant startet kurz eine echte Reinigung und versucht beim Wechsel in den Reinigungsbetrieb oder nach etwa sechs Sekunden zu stoppen. Netzwerkverzögerungen können den Stopp verzögern oder verhindern. Nur auf Sicht mit freier Fahrbahn testen und bei Bedarf sofort am Gerät stoppen. Der Haltepunkt ist nicht garantiert. **Zur Station** startet aus dem Standby die normale Rückfahrt.
+**Fernsteuerung (Beta):** Nur auf Sicht und mit freier Fahrbahn testen. Netzwerkprobleme können den Stopp verzögern oder verhindern. Bei Bedarf sofort am Gerät stoppen.
 
-<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/fernsteuerung.png" width="42%" alt="Simulation: Ausparken an der Station"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/ausparken.png" width="42%" alt="Simulation: Steuerkreuz und Rückfahrt im Standby">
+**Ausparken** startet nach Bestätigung eine echte Reinigung (freie Station, mindestens 20 % Akku). Nach der ersten Reinigungsmeldung wartet die Steuerung etwa 1,5 Sekunden, bevor sie Stopp sendet. Das Startfenster bleibt auf etwa sechs Sekunden begrenzt. Danach prüft die Steuerung den Standby und meldet, wenn der Roboter weiter angedockt ist. Der Haltepunkt ist nicht garantiert.
+
+**Pfeiltasten:** Im Standby löst jeder Tipp einen einzelnen Fahrimpuls aus (Zielzeit 0,8 Sekunden inklusive Antwortzeit). Die Steuerung wiederholt nur unbestätigte Stoppbefehle, keine Fahrbefehle. **Zur Station** startet die normale Rückfahrt.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/fahrimpuls.png" width="360" alt="Simulation nach einem Vorwärtsimpuls">
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/fernsteuerung.png" width="42%" alt="Simulation: Ausparken an der Station"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/ausparken.png" width="42%" alt="Simulation: Steuerkreuz und Rückfahrt im Standby">
 
 Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orange. Die Anzeige dient nur der Orientierung. Sperren in Xiaomi Home prüfen. Auch Räume teilen und vereinigen bleibt in Xiaomi Home.
 
@@ -182,7 +188,7 @@ Die Karte zeigt erkannte virtuelle Wände und Sperrzonen rot, Wischverbote orang
 
 Am ausgewählten Objekt: oben links um 90° im Uhrzeigersinn drehen (R), oben rechts mit X löschen, unten rechts zum Ändern der Größe ziehen. H und V richten Wände bzw. die lange Rechteckseite waagrecht oder senkrecht aus. Die JSON-Taste zeigt die geplanten Änderungspakete für Firmware neuer als 4.3.9_0632 an. Sie sendet nichts.
 
-**Beta: Jeweils eine Wand, No-Go-Zone oder Nicht-Wisch-Zone anlegen, verschieben oder löschen und am Roboter bestätigen.** [Wandtest](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/wiki/Sperrzonen). Unter Zahnrad → Karten → Sperrzonen · Editor einen Bereich antippen oder aus der Liste auswählen. Ziehe die Fläche oder Linie zum Verschieben und die weißen Punkte zum Ändern der Größe oder Richtung. Die Maße beruhen auf einem Raster von 5 cm. „+ Hinzufügen“ legt den gewählten Typ in der Kartenmitte an.
+**Beta: Jeweils eine Wand, No-Go-Zone oder Nicht-Wisch-Zone anlegen, verschieben oder löschen und am Roboter bestätigen.** [Wandtest](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/wiki/Sperrzonen). Unter Zahnrad → Karten → Sperrzonen · Editor einen Bereich antippen oder aus der Liste auswählen. Ziehe die Fläche oder Linie zum Verschieben und die weißen Punkte zum Ändern der Größe oder Richtung. Die Maße beruhen auf einem Raster von 5 cm. „+ Hinzufügen“ legt den gewählten Typ in der Kartenmitte an.
 
 „Entwurf speichern“ sichert die Sperren in Home Assistant pro Roboter und Karte. Öffne den Editor auf dem anderen Gerät neu. Bei geänderten Sperren wird das neue Original statt des alten Entwurfs geöffnet. „Original laden“ entfernt den gemeinsamen Entwurf auf allen Geräten und zeigt die beim Öffnen eingelesenen Sperren wieder an. Gesendete Wände in Xiaomi Home prüfen und dort bei Bedarf löschen. Das zusätzliche Bild „JONR Editor“ enthält absichtlich keine Sperren und ist nicht die Live-Karte.
 

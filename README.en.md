@@ -1,13 +1,13 @@
 # JONR P20 Pro for Home Assistant
 
-[Deutsch](README.md) · [Interactive demo](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/) · [Releases](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/releases)
+[Deutsch](README.md) · [Interactive demo](https://andymuc72.github.io/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/) · [Releases](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases)
 
 The dashboard combines a Xiaomi Cloud map with local control of the JONR P20 Pro (xtl.vacuum.xm2216).
 
 ## Installation
 
 1. Check that the vacuum is online and the map appears in Xiaomi Home.
-2. In HACS, open Custom repositories and add `https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor` as an Integration. Do not install alongside the original Xiaomi Cloud Map Extractor. Select a beta that supports languages, download and restart Home Assistant.
+2. In HACS, open Custom repositories and add `https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro` as an Integration. Do not install alongside the original Xiaomi Cloud Map Extractor. Select a beta that supports languages, download and restart Home Assistant.
 3. Go to Settings → Devices & services → Add integration → Xiaomi Cloud Map Extractor. Use the same Xiaomi account and region as in Xiaomi Home. Select your robot.
 4. Edit your dashboard, add a Manual card and enter the following YAML. Check your actual entity IDs in Developer tools → States.
 
@@ -22,7 +22,7 @@ name: Robby
 
 Tap the translation icon immediately to the left of the settings gear, then choose **English**. The current language is highlighted in green with a check mark. The menu closes after selection.
 
-<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/sprachen.png" width="360" alt="Sprachwahl / Language menu">
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/sprachen.png" width="360" alt="Sprachwahl / Language menu">
 
 Alternatively, use the robot settings:
 
@@ -31,6 +31,8 @@ Tap **Robby** at the top right of the map. In **Roboter → Sprache**, select **
 <img src="docs/jonr/simulation/english.png" width="360" alt="Robot tab with English selected">
 
 ## Daily use
+
+**Remote control (experimental):** Only test within sight on a clear floor. Undocking starts a real cleaning run and attempts to stop around 1.5 seconds after cleaning is detected, within a roughly six-second start window. In standby, each arrow sends one movement pulse targeting 0.8 seconds including response time. Network failures can prevent stopping. Be ready to stop the vacuum on the device.
 
 Tap room numbers in the desired order, choose a cleaning mode and press Start. The fan and water icons adjust suction and water level. Tap the dock for emptying, drying or washing.
 
