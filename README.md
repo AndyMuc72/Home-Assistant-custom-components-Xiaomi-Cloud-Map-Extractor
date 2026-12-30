@@ -65,6 +65,12 @@ Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den
 
 **Nach der Reinigung:** Wenn Home Assistant die Reinigung beobachtet hat und an der Station einen erhöhten Reinigungszähler erkennt, erscheint eine Meldung unter **Benachrichtigungen**. Bei erkanntem Wischbetrieb erinnert sie ans Leeren des Schmutzwassertanks. Grundlage ist der Betriebsmodus, keine Messung des Wasserverbrauchs. Dafür muss die Karte nicht geöffnet sein.
 
+**Einstellungen > Nicht stören > Systemmeldungen nach Reinigung** schaltet nur diese Meldungen ein oder aus. Bei aktiver Ruhezeit wartet Home Assistant bis zur ersten erfolgreichen Statusabfrage nach ihrem Ende (Ortszeit von Home Assistant). Mehrere Abschlüsse werden zusammengefasst. Das Ausschalten verwirft wartende Meldungen.
+
+**Stockwerke:** Tippe links oben auf den Kartennamen. Home Assistant merkt sich die seit der Installation erkannten Karten-IDs pro Roboter. Wähle eine davon zum Benennen, etwa „Brunnwart“. Der Name gilt nur in Home Assistant. Zum Wechseln der aktiven Etage verwende Xiaomi Home und warte auf die aktualisierte Live-Karte. Räume und Sperrzonen bearbeitest du nur auf der aktiven Karte.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/stockwerke.png" width="47%" alt="Stockwerke in der Simulation"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/ruhezeit.png" width="47%" alt="Schalter für Abschlussmeldungen">
+
 <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/fahrt.png" width="42%" alt="Simulation: aktuelle und nächste Raumnummer"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/pause.png" width="42%" alt="Simulation: pausierte Reinigung">
 
 Ein Klick oder Tipp außerhalb schließt das Pop-up. Im Sperrzonen-Editor kannst du bei ungespeicherten Änderungen das Verwerfen abbrechen und weiterarbeiten. Der rote Hinweis unter „Sperrzonen“ erinnert daran, dass du jeweils nur eine Änderung übertragen kannst.
