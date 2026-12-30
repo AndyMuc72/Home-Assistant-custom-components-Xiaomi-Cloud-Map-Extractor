@@ -749,6 +749,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     this.anchor.setAttribute("aria-expanded","false");
     this.anchor.removeAttribute("aria-pressed");
     this.anchor=null;
+    clearInterval(this.remotePoll);
     this.menu=null;
     this.$("popup").hidePopover();
     if(this.$("quickStop")){
@@ -812,9 +813,18 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     }else if(key==="review"){
       this._reviewLevels(choices);
     }else if(key==="remote"){
-      choices.innerHTML='<div id="drive"></div><div id="driveDock"><button id="undock" title="Kurzer Reinigungsstart mit automatischem Stopp"><ha-icon icon="mdi:arrow-up-bold-circle-outline"></ha-icon>Ausparken</button><button id="driveHome" title="Zur Ladestation zurückfahren"><ha-icon icon="mdi:home-import-outline"></ha-icon>Zur Station</button></div><p id="driveStatus" role="status"></p>';
+      const poll=async()=>{
+        if(document.hidden||this.pollPending||this.menu!=="remote")return;
+        this.pollPending=true;
+        try{await this.h.callService("xiaomi_cloud_map_extractor","remote_step",{entity_id:this.cfg.entity,direction:"refresh"});}
+        catch{this.$("driveTrace")?.setAttribute("title","Kartenabruf fehlgeschlagen");}
+        finally{this.pollPending=false;}
+      };
+      this.remotePoll=setInterval(poll,2000);
+      poll();
+      choices.innerHTML='<div id="drive"></div><div id="driveDock"><button id="undock" title="Kurzer Vorwärtsimpuls mit Stopp"><ha-icon icon="mdi:arrow-up-bold-circle-outline"></ha-icon>Ausparken</button><button id="driveHome" title="Zur Ladestation zurückfahren"><ha-icon icon="mdi:home-import-outline"></ha-icon>Zur Station</button></div><p id="driveStatus" role="status"></p>';
       this.$("undock").onclick=()=>{
-        if(window.confirm("Ausparken startet eine Reinigung. Stopp bei der ersten gemeldeten Positionsänderung. Die Karte kann verzögert sein. Nur auf Sicht mit freier Fahrbahn starten. Bei Bedarf am Gerät stoppen."))
+        if(window.confirm("Kurzer Vorwärtsimpuls mit Stopp. Nur auf Sicht mit freier Fahrbahn starten. Bei Bedarf am Gerät stoppen."))
           this._drive("undock");
       };
       this.$("driveHome").onclick=()=>this._drive("home");
@@ -824,6 +834,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
         ["backward","Rückwärts","arrow-down","3/2"]]){
         const b=document.createElement("button");
         b.title=label;b.setAttribute("aria-label",label);b.style.gridArea=pos;
+        b.dataset.direction=dir;
         if(dir==="stop")b.id="driveStop";
         b.innerHTML='<ha-icon icon="mdi:'+symbol+'"></ha-icon>';
         if(dir==="stop")b.onclick=()=>this.holdDrive?this.holdDrive.release():this._drive(dir);
@@ -1689,13 +1700,13 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     const a=this.vac?.attributes||{};
     const ready=this.vac?.state==="idle" && a.raw_status===1 && !a.fault && !a.station_error_raw;
     this.$("driveTrace").textContent=a.drive_trace?.join("\n")||"–";
-    for(const button of this.$("drive").children)
-      button.disabled=button.id!=="driveStop" && button!==this.holdDrive?.button &&
-        (!ready||!!this.drivePending||!!this.holdDrive||!!this.driveError);
     const docked=this.vac?.state==="docked" && [9,13].includes(a.raw_status) &&
       ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw);
-    this.$("undock").disabled=!!this.drivePending||!docked||!!this.driveError||
-      a.fault!==0||a.station_error_raw!==0||!(a.battery>=20);
+    const canExit=docked && a.fault===0 && a.station_error_raw===0 && a.battery>=20;
+    for(const button of this.$("drive").children)
+      button.disabled=button.id!=="driveStop" && button!==this.holdDrive?.button &&
+        ((!ready&&!(canExit&&button.dataset.direction==="forward"))||!!this.drivePending||!!this.holdDrive||!!this.driveError);
+    this.$("undock").disabled=!!this.drivePending||!canExit||!!this.driveError;
     this.$("driveHome").disabled=!!this.drivePending||!ready;
     this.$("driveStatus").textContent=this.driveError || (this.drivePending?"Befehl läuft …":
       docked?"Angedockt · Ausparken nur auf Sicht":
@@ -1705,7 +1716,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     if(this.drivePending && direction!=="stop")return;
     const stationStop=direction==="stop" && (this.stationMove || this.vac?.state==="returning" || this.vac?.state==="cleaning");
     const stationMove=["undock","home"].includes(direction);
-    if(stationMove)this.stationMove=true;
+    if(stationMove)this.stationMove=direction==="home";
     this.driveLabel=({undock:"Verlasse die Station",home:"Fahre zur Station",stop:"Stopp",forward:"Manuell · Vorwärts",backward:"Manuell · Rückwärts",left:"Manuell · Links",right:"Manuell · Rechts"})[direction];
     this._header();
     this.drivePending=(this.drivePending||0)+1;

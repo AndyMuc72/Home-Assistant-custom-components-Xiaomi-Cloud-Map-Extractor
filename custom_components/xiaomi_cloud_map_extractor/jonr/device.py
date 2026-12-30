@@ -744,101 +744,28 @@ class XtlVacuumDevice:
             "in": [{"did": "-", "piid": 56, "value": payload}],
         }, retry_count=0)
 
-    def xtl_undock(self, cancel, deadline, changed, log=lambda message: None):
-        if self.profile.profile_id != "xtl.xm2216":
-            raise ValueError("Ausparken für dieses Modell nicht verfügbar")
-        c = self._xtl_core()
-        # Separate short-timeout transport: never replay a lost start packet.
-        client = MiotDevice(self.host, self.token, mapping={}, timeout=1)
-
-        def read(*props):
-            rows = client.send("get_properties", [
-                {"did": f"{p.siid}-{p.piid}", "siid": p.siid, "piid": p.piid}
-                for p in props
-            ], retry_count=0)
-            values = {(r["siid"], r["piid"]): r.get("value") for r in rows if r.get("code") == 0}
-            return [values.get((p.siid, p.piid)) for p in props]
-
-        def action(cmd, args):
-            result = client.send("action", {
-                "did": f"call-{cmd.siid}-{cmd.aiid}", "siid": cmd.siid, "aiid": cmd.aiid,
-                "in": self._in_params(cmd, args)
-            }, retry_count=0)
-            if not isinstance(result, dict) or result.get("code") != 0:
-                raise RuntimeError("Aktion nicht bestätigt")
-
-        status, station, fault, error, battery = read(
-            c.status, c.robot_status, c.fault, c.station_error, c.battery
-        )
-        if (status not in (9, 13) or station not in ("Charging", "Charged", "ChargeAsleep")
-                or fault != 0 or error != 0 or (battery or 0) < 20
-                or cancel.is_set() or changed.is_set() or time.monotonic() > deadline):
-            raise RuntimeError("Ausparken nicht möglich: Station, Fehler und Akku prüfen")
-        until = time.monotonic() + 6
-        reason = "Kommunikationsfehler"
-        last = None
-        try:
-            log(f"Start angefordert · Status {status} · {station}")
-            action(c.start, list(c.start_in))
-            log("Start bestätigt")
-            # A cleaning announcement alone does not mean the wheels moved.
-            while not cancel.is_set() and time.monotonic() < until:
-                if changed.wait(min(0.35, max(0, until-time.monotonic()))):
-                    reason = "Kartensignal"
-                    break
-                if cancel.is_set() or time.monotonic() >= until:
-                    reason = "Abbruch" if cancel.is_set() else "Zeitlimit"
-                    break
-                current, fault, station = read(c.status, c.fault, c.robot_status)
-                if (current, station) != last:
-                    log(f"Status {current} · Station {station} · Fehler {fault}")
-                    last = current, station
-                if fault != 0 or current not in (9, 13, 2, 3, 17, 4, 5, 7):
-                    reason = f"Status {current} · Fehler {fault}"
-                    break
-            else:
-                reason = "Abbruch" if cancel.is_set() else "Zeitlimit"
-        finally:
-            log("Stopp angefordert: " + reason)
-            # Also stop on lost start acknowledgement, cancellation or failed polling.
-            for attempt in range(3):
-                try:
-                    action(c.stop, [])
-                    log("Stopp bestätigt")
-                    break
-                except Exception as exc:
-                    if attempt == 2:
-                        raise RuntimeError("Stopp unbestätigt! Sofort am Gerät stoppen.") from exc
-        if not cancel.is_set():
-            for _ in range(10):
-                if cancel.wait(0.5):
-                    return
-                current, fault, station = read(c.status, c.fault, c.robot_status)
-                if (current, station) != last:
-                    log(f"Nach Stopp: Status {current} · Station {station} · Fehler {fault}")
-                    last = current, station
-                if fault != 0:
-                    raise RuntimeError("Fehlerstatus nach Stopp prüfen.")
-                if current == 1:
-                    log("Standby bestätigt")
-                    return
-            if current in (9, 13):
-                log("Weiterhin angedockt")
-                raise RuntimeError("Roboter meldet weiterhin: Angedockt.")
-            raise RuntimeError("Standby nicht bestätigt. Position am Gerät prüfen.")
 
     def xtl_drive_client(self):
         return MiotDevice(self.host, self.token, mapping={}, timeout=1)
 
-    def xtl_drive_ready(self, client):
+    def xtl_drive_ready(self, client, command, log, undock=False, after=False):
         core = self._xtl_core()
-        props = (core.status, core.fault, core.station_error)
+        props = (core.status, core.fault, core.station_error, core.robot_status, core.battery)
         rows = client.send("get_properties", [
             {"did": f"{p.siid}-{p.piid}", "siid": p.siid, "piid": p.piid}
             for p in props
         ], retry_count=0)
         values = {(r["siid"], r["piid"]): r.get("value") for r in rows if r.get("code") == 0}
-        return [values.get((p.siid, p.piid)) for p in props] == [1, 0, 0]
+        status, fault, error, station, battery = [values.get((p.siid, p.piid)) for p in props]
+        log(("Nach Stopp: " if after else "") +
+            f"Status {status} · Station {station} · Fehler {fault}/{error} · Akku {battery}")
+        if fault != 0 or error != 0:
+            return False
+        if status == 1:
+            return not undock
+        return (command == 1 and self.profile.profile_id == "xtl.xm2216"
+                and status in (9, 13) and station in ("Charging", "Charged", "ChargeAsleep")
+                and (battery or 0) >= 20)
 
     def xtl_manual_control(self, command: int, client=None) -> None:
         command = int(command)

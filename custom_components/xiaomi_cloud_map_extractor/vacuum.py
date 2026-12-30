@@ -127,7 +127,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
         ("set_notifications", {vol.Required("enabled"): cv.boolean}),
         ("name_floor", {vol.Required("map_id"): cv.string, vol.Required("name"): vol.All(cv.string, vol.Length(max=40))}),
         ("remote_step", {vol.Required("direction"): vol.In(
-            ["forward", "left", "right", "backward", "stop", "undock", "keep", "release"]),
+            ["forward", "left", "right", "backward", "stop", "undock", "refresh", "keep", "release"]),
             vol.Optional("session"): vol.All(cv.string, vol.Length(min=8, max=64))}),
         ("set_room_style", {
             vol.Required("map_id"): cv.string,
@@ -202,6 +202,7 @@ class JonrVacuum(StateVacuumEntity):
         self._drive_cancel = Event()
         self._hold = None
         self._drive_trace = []
+        self._remote_refresh_at = 0
         self._cycle_count = None
         self._cycle_active = self._cycle_wet = False
         self._last_request = float("-inf")
@@ -350,11 +351,11 @@ class JonrVacuum(StateVacuumEntity):
                     zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
                     jonr_map_id=info[4])
 
-    def _drive_step(self, command, deadline, hold=None, log=lambda message: None):
+    def _drive_step(self, command, deadline, hold=None, log=lambda message: None, undock=False):
         # Stop in the same worker even if the dashboard disconnects.
         client = self._device.xtl_drive_client()
         if command:
-            if (not self._device.xtl_drive_ready(client)
+            if (not self._device.xtl_drive_ready(client, command, log, undock)
                     or self._drive_cancel.is_set() or monotonic() > deadline):
                 raise HomeAssistantError("Roboter nicht bereit oder Befehl veraltet")
         try:
@@ -366,7 +367,8 @@ class JonrVacuum(StateVacuumEntity):
                 log(f"Richtung {command} gesendet")
                 self._device.xtl_manual_control(command, client)
                 if not hold:
-                    self._drive_cancel.wait(max(0, started + 0.8 - monotonic()))
+                    aborted = self._drive_cancel.wait(max(0, started + 0.8 - monotonic()))
+                    log("Stopp: Abbruch" if aborted else "Stopp: Impulsende")
                 else:
                     log("Fahrbefehl bestätigt")
                     while not self._drive_cancel.is_set():
@@ -385,105 +387,21 @@ class JonrVacuum(StateVacuumEntity):
                     if attempt == 2:
                         raise HomeAssistantError("Stopp nicht bestätigt! Am Gerät stoppen.") from exc
 
-    @staticmethod
-    def _undock_position(coord):
-        data = getattr(coord.data, "map_data", None)
-        positions = getattr(data, "_jonr_positions", {})
-        if (not coord.last_update_success or not data or coord.data.status.name != "OK"
-                or positions.get("vacuum_position_source") != "map"):
-            return None
-        point = positions["vacuum_position"]
-        map_id = data.additional_parameters.get("jonr_map_id")
-        if not map_id or map_id == "None":
-            return None
-        return map_id, point["x"], point["y"]
-
-    async def _undock_with_position(self, log=lambda message: None):
-        coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
-        if not coord:
-            raise HomeAssistantError("Keine Live-Karte zum Ausparken")
-        async def sample():
-            # Normal refresh requests can be debounced past the entire drive window.
-            previous = getattr(coord, "_map_received", None)
-            coord.connector.force_refresh()
-            await coord.async_refresh()
-            return getattr(coord, "_map_received", None) != previous
-
-        try:
-            fresh = await asyncio.wait_for(sample(), 6)
-        except asyncio.TimeoutError:
-            fresh = False
-        origin = self._undock_position(coord)
-        if self._drive_cancel.is_set():
-            return
-        if not origin or not fresh:
-            raise HomeAssistantError("Keine aktuelle Startposition. Ausparken nicht gestartet.")
-        changed = Event()
-        done = asyncio.Event()
-        log(f"Karte {origin[0]} · Start X {origin[1]:g}, Y {origin[2]:g}")
-        gap_timer = None
-
-        def trigger(reason):
-            if not changed.is_set() and not done.is_set():
-                log(reason)
-                changed.set()
-
-        def check_position():
-            nonlocal gap_timer
-            if done.is_set() or changed.is_set():
-                return
-            data = getattr(coord.data, "map_data", None)
-            status = getattr(getattr(coord.data, "status", None), "name", "unbekannt")
-            if not coord.last_update_success or not data or status != "OK":
-                trigger(f"Kartenfehler: {status} · Update {coord.last_update_success}")
-                return
-            if data.additional_parameters.get("jonr_map_id") != origin[0]:
-                trigger("Karte gewechselt oder ID fehlt")
-                return
-            point = self._undock_position(coord)
-            if point is None:
-                # Repeated missing samples must not extend the grace period.
-                if gap_timer is None:
-                    log("Position fehlt · Karte OK · warte bis zu 1,5 s")
-                    gap_timer = asyncio.get_running_loop().call_later(
-                        1.5, trigger, "Position seit 1,5 s nicht verfügbar")
-                return
-            if gap_timer is not None:
-                gap_timer.cancel()
-                gap_timer = None
-                log("Position wieder verfügbar")
-            if point != origin:
-                trigger(f"Position X {point[1]:g}, Y {point[2]:g} · Δx {point[1]-origin[1]:g}, Δy {point[2]-origin[2]:g}")
-
-        async def watch():
-            while not done.is_set() and not changed.is_set():
-                try:
-                    await asyncio.wait_for(done.wait(), 0.6)
-                    return
-                except asyncio.TimeoutError:
-                    pass
-                try:
-                    if not await sample():
-                        trigger("Keine neue Kartenantwort")
-                        return
-                    check_position()
-                except Exception as exc:
-                    trigger("Kartenfehler: " + type(exc).__name__)
-                    return
-
-        remove = coord.async_add_listener(check_position)
-        self.hass.async_create_task(watch())
-        try:
-            await self.hass.async_add_executor_job(
-                self._device.xtl_undock, self._drive_cancel, monotonic()+6, changed, log
-            )
-        finally:
-            done.set()
-            if gap_timer is not None:
-                gap_timer.cancel()
-            remove()
+        if command:
+            try:
+                self._device.xtl_drive_ready(client, command, log, after=True)
+            except Exception:
+                log("Status nach Stopp nicht verfügbar")
 
     async def async_remote_step(self, direction, session=None):
+        if direction == "refresh":
+            coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
+            now = monotonic()
+            if coord and coord.is_auto_updating() and now >= self._remote_refresh_at:
+                self._remote_refresh_at = now + 1.8
+                coord.connector.force_refresh()
+                await coord.async_refresh()
+            return
         if direction in ("keep", "release"):
             hold = self._hold
             if hold and hold["id"] == session:
@@ -515,21 +433,11 @@ class JonrVacuum(StateVacuumEntity):
                 self.async_write_ha_state()
 
     async def _run_remote(self, direction, session, log):
-        if direction == "undock":
-            if self._lock.locked() or monotonic() - self._last_request < 15:
-                raise HomeAssistantError("Roboter beschäftigt")
-            async with self._lock:
-                self._drive_cancel.clear()
-                try:
-                    log("Ausparken · Karte prüfen")
-                    await self._undock_with_position(log)
-                except Exception as exc:
-                    raise HomeAssistantError(str(exc)) from exc
-                finally:
-                    self._refresh_station()
-                    self.async_schedule_update_ha_state(True)
-            return
-        command = {"stop": 0, "forward": 1, "left": 2, "right": 3, "backward": 4}[direction]
+        undock = direction == "undock"
+        if undock:
+            log("Ausparken · Vorwärtsimpuls")
+            session = None
+        command = {"stop": 0, "forward": 1, "undock": 1, "left": 2, "right": 3, "backward": 4}[direction]
         if not command:
             self._drive_cancel.set()
         elif self._lock.locked() or monotonic() - self._last_request < 15:
@@ -539,9 +447,13 @@ class JonrVacuum(StateVacuumEntity):
                 self._drive_cancel.clear()
             self._hold = {"id": session, "until": monotonic()+0.8} if command and session else None
             try:
-                await self.hass.async_add_executor_job(self._drive_step, command, monotonic()+3, self._hold, log)
+                await self.hass.async_add_executor_job(
+                    self._drive_step, command, monotonic()+3, self._hold, log, undock
+                )
             finally:
                 self._hold = None
+                if command:
+                    self.async_schedule_update_ha_state(True)
 
     async def _store_draft(self, map_id, revision, **values):
         # Keep a revision even after discard so a stale tab cannot recreate the draft.
