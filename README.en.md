@@ -40,4 +40,8 @@ Tap room numbers in the desired order, choose a cleaning mode and press Start. T
 
 The top-left map button opens map management. Change the active floor in Xiaomi Home. Custom labels only affect Home Assistant. For restricted areas, send one change at a time and verify it in Xiaomi Home before sending another.
 
+Green marks the active floor. Open room appearance, restricted areas or cleaning order, or compare live and robot IDs in map details. Use the robot name for direct settings. Drag the translucent remote by its header. After undocking, open Diagnostics before pressing Stop to record status and map IDs.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/kartenverwaltung.png" width="42%" alt="Maps"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/kartendetails.png" width="42%" alt="Map IDs">
+
 Under **Robot**, turn completion notifications on or off. With Do not disturb enabled, notifications wait until quiet hours end.

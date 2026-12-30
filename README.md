@@ -91,7 +91,11 @@ Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den
 
 <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/roboter.png" width="360" alt="Robotereinstellungen mit Schalter für Abschlussmeldungen">
 
-**Kartentitel:** Die eigene Überschrift der Karte ist standardmäßig ausgeblendet. Mit `show_title: true` in der Karten-YAML blendest du sie ein.
+**Kartenverwaltung:** Tippe oben links auf den Kartennamen. Grün markiert die aktive Etage. Öffne Sperrzonen, Raumgestaltung oder Reihenfolge (Räume in der gewünschten Reihenfolge wählen). Schalte Nummern und Namen ein oder aus. Kartendetails zeigen beide Karten-IDs. Kartierung und Stockwerkwechsel erfolgen in Xiaomi Home. Bei roter Kartenwarnung zuerst dort die aktive Karte prüfen.
+
+**Robby** öffnet die Robotereinstellungen direkt. Eine Überschrift oberhalb der Karte kannst du im Dashboard entfernen. Ziehe die transparente Fernsteuerung an der Kopfzeile. Nach dem Ausparken zeigt **Diagnose** Status, Station, Live-ID, Roboter-ID und Etage.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/kartenverwaltung.png" width="42%" alt="Maps"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/kartendetails.png" width="42%" alt="Map IDs">
 
 **Kartenname:** Ein eigener Name hat Vorrang vor dem Xiaomi-Namen. Um wieder den Namen aus Xiaomi Home zu sehen, leere das Namensfeld und tippe auf „Benennen“. Ohne verfügbaren Namen zeigt die Karte ihre Nummer. Die Integration liest das Xiaomi-Kartenverzeichnis bei Kartenwechsel und nach erfolgreichem Abruf etwa alle zehn Minuten.
 
