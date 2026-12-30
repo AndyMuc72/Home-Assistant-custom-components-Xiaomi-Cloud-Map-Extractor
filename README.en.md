@@ -20,6 +20,12 @@ name: Robby
 
 ## Switch to English
 
+Tap the translation icon immediately to the left of the settings gear, then choose **English**. The current language is highlighted in green with a check mark. The menu closes after selection.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/sprachen.png" width="360" alt="Sprachwahl / Language menu">
+
+Alternatively, use the robot settings:
+
 Tap **Robby** at the top right of the map. In **Roboter → Sprache**, select **English**. Your choice is saved in this browser for this vacuum. It does not change the robot voice, room names or Home Assistant notifications. Some detailed instructions, confirmations and device messages remain in German.
 
 <img src="docs/jonr/simulation/english.png" width="360" alt="Robot tab with English selected">

@@ -2,6 +2,10 @@
 
 [English installation and user guide](README.en.md)
 
+**Schnellzugriff:** Tippe links neben dem Zahnrad auf das Übersetzungssymbol. Die aktive Sprache ist grün mit Häkchen markiert. Nach der Auswahl schließt sich das Menü.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/sprachen.png" width="360" alt="Sprachwahl / Language menu">
+
 **Kartensprache:** Robby → Roboter → Sprache. Deutsch, English, Français, Українська oder 简体中文. Die Auswahl gilt pro Browser und Roboter. Einzelne Meldungen, Hilfetexte und Geräteinformationen bleiben auf Deutsch.
 
 [JONR-Wiki: Bedienung, Sperrzonen und Tastenkürzel](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/wiki) · [Kurzanleitung im Repository](docs/jonr/Wiki.md)
