@@ -174,11 +174,11 @@ Das Gamepad neben dem Zahnrad öffnet das Steuerkreuz. Nur unter Aufsicht auf fr
 
 **Fernsteuerung (Beta):** Nur auf Sicht und mit freier Fahrbahn testen. Netzwerkprobleme können den Stopp verzögern oder verhindern. Bei Bedarf sofort am Gerät stoppen.
 
-**Ausparken** startet nach Bestätigung eine echte Reinigung (freie Station, mindestens 20 % Akku). Ohne aktuelle Startposition startet der Roboter nicht. Fehlen auf derselben gültigen Karte kurz die Koordinaten, wartet Home Assistant bis zu 1,5 Sekunden und behält die Startposition zum Vergleich. Bei der ersten gemeldeten X- oder Y-Änderung, längerem Positionsverlust, Kartenwechsel oder Kartenfehler fordert es Stopp an. Das Zeitlimit von etwa sechs Sekunden läuft unabhängig weiter. Cloud-Daten können verspätet sein. Der Haltepunkt ist nicht garantiert.
+**Ausparken** sendet nach Bestätigung einen kurzen lokalen Vorwärtsbefehl (0,8 s) mit anschließendem Stopp, ohne Reinigung. Alternativ den Vorwärtspfeil gedrückt halten. Voraussetzung: freie Station, kein Fehler und mindestens 20 % Akku. Die Karte wird bei sichtbarer Fernsteuerung und aktiver automatischer Aktualisierung alle zwei Sekunden angefragt. Die Cloud kann Positionen verzögert oder gar nicht liefern.
 
-Öffne nach dem Versuch **Fernsteuerung → Diagnose**. Vergleiche Startkoordinaten, Stationsstatus, Kartenmeldungen und Stoppgrund. Ein Stationsstatus allein bestätigt keine Bewegung.
+Vergleiche unter **Fernsteuerung → Diagnose** den Roboter- und Stationsstatus vor der Fahrt und nach dem Stopp. Der Befehl allein bestätigt keine Bewegung.
 
-<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/positionsstopp.png" width="360" alt="Simulation: Standby nach der ersten Positionsänderung">
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/positionsstopp.png" width="360" alt="Simulation: Standby nach dem Vorwärtsimpuls">
 
 **Pfeiltasten:** Im Standby einen Richtungspfeil gedrückt halten. Loslassen fordert Stopp an. Home Assistant beendet die Freigabe nach 0,8 Sekunden ohne Bestätigung oder nach drei Sekunden Fahrt. Für weitere Fahrten loslassen und erneut drücken. **Zur Station** startet die normale Rückfahrt.
 

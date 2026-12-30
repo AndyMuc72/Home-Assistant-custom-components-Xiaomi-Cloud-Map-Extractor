@@ -32,9 +32,9 @@ Tap **Robby** at the top right of the map. In **Roboter → Sprache**, select **
 
 ## Daily use
 
-**Undocking diagnostics:** If coordinates briefly disappear on the same valid map, the controller keeps the starting position for comparison and allows up to 1.5 seconds for recovery. This does not extend the six-second limit. Open Remote control → Diagnostics after the attempt to see position changes, dock status, map errors and the stop reason.
+**Undocking:** Confirm a short local forward command (0.8 s) or hold the forward arrow. Requires a free dock, no faults and at least 20% battery. No cleaning is started. Diagnostics show robot and station status before and after the command.
 
-**Remote control (experimental):** Only test within sight on a clear floor. Undocking starts a real cleaning run. A stop is requested on the first reported X or Y change, invalid map data or after about six seconds. Cloud updates may lag. In standby, hold an arrow to drive. Release to request a stop. Home Assistant also requests a stop after 0.8 seconds without a heartbeat or three seconds of driving. Network failures can prevent stopping. Be ready to stop the vacuum on the device. Open Diagnostics after a command to see timing and stop reasons (German).
+**Remote control (experimental):** Only drive within sight on a clear floor. Release the arrow to request a stop. The hold expires after three seconds or 0.8 seconds without a heartbeat. Network failures can prevent stopping. Be ready to stop on the device. While visible the remote requests map updates every two seconds when auto updates are enabled. Cloud positions may lag or be missing.
 
 Tap room numbers in the desired order, choose a cleaning mode and press Start. The fan and water icons adjust suction and water level. Tap the dock for emptying, drying or washing.
 
