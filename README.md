@@ -61,6 +61,12 @@ Wähle **Zone** und ziehe ein Rechteck auf oder tippe zwei gegenüberliegende Ec
 
 Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den aktiven Tab klappt nur den Inhalt ein. Die Tab-Leiste bleibt sichtbar.
 
+**Kopfzeile:** Der grüne Kreis steht für den aktuellen Raum, Orange für den nächsten geplanten. Die Liste rückt automatisch nach und zeigt nur ganze Nummern, die in eine Zeile passen. Mit der Maus über einer Nummer siehst du den Raumnamen. Bei extern gestarteten Fahrten kennt die Karte unter Umständen nur den aktuellen Raum. Ventilator und Tropfen zeigen die passenden Stufen. „Saugen → Wischen“ bedeutet nacheinander, „Saugen & Wischen“ gleichzeitig.
+
+**Nach der Reinigung:** Wenn Home Assistant die Reinigung beobachtet hat und an der Station einen erhöhten Reinigungszähler erkennt, erscheint eine Meldung unter **Benachrichtigungen**. Bei erkanntem Wischbetrieb erinnert sie ans Leeren des Schmutzwassertanks. Grundlage ist der Betriebsmodus, keine Messung des Wasserverbrauchs. Dafür muss die Karte nicht geöffnet sein.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/fahrt.png" width="42%" alt="Simulation: aktuelle und nächste Raumnummer"> <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor/master/docs/jonr/simulation/pause.png" width="42%" alt="Simulation: pausierte Reinigung">
+
 Ein Klick oder Tipp außerhalb schließt das Pop-up. Im Sperrzonen-Editor kannst du bei ungespeicherten Änderungen das Verwerfen abbrechen und weiterarbeiten. Der rote Hinweis unter „Sperrzonen“ erinnert daran, dass du jeweils nur eine Änderung übertragen kannst.
 
 Zum Verschieben der Hauptkarte zuerst hineinzoomen und das Schloss öffnen. Halte die rechte Maustaste auf der Kartenfläche gedrückt und ziehe. Beim Loslassen erscheint kein Kontextmenü. Ein Rechtsklick auf eine Raumnummer öffnet weiterhin die Raumeinstellungen.

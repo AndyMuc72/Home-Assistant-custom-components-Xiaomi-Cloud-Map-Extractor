@@ -3,6 +3,7 @@ import asyncio
 from threading import Event
 from pathlib import Path
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.components import persistent_notification
 from functools import partial
 from time import monotonic
 from homeassistant.helpers.service import async_register_platform_entity_service
@@ -191,6 +192,8 @@ class JonrVacuum(StateVacuumEntity):
         self._draft_lock = asyncio.Lock()
         self._station_timers = []
         self._drive_cancel = Event()
+        self._cycle_count = None
+        self._cycle_active = self._cycle_wet = False
         self._last_request = float("-inf")
         self._dnd = None
 
@@ -202,6 +205,30 @@ class JonrVacuum(StateVacuumEntity):
         self.async_on_remove(self._cancel_station_refresh)
         self.async_on_remove(self._drive_cancel.set)
 
+    def _track_completion(self, status):
+        raw, count = status.raw_status, status.total_clean_count
+        if raw in (4, 5, 7):
+            if not self._cycle_active:
+                self._cycle_count = count if count is not None else self._cycle_count
+            self._cycle_active = True
+            self._cycle_wet |= raw in (4, 5) or status.mode_raw in (0, 2)
+        elif raw in (1, 8, 14, 16):
+            self._cycle_active = self._cycle_wet = False
+        elif self._cycle_active and raw in (9, 13, 18):
+            # Dock visits for mop washing or charging are not necessarily final.
+            if count is None or self._cycle_count is None or count <= self._cycle_count:
+                return
+            message = "Reinigung abgeschlossen."
+            if self._cycle_wet:
+                message += " Bitte den Schmutzwassertank leeren."
+            persistent_notification.async_create(
+                self.hass, message, title=self._attr_name,
+                notification_id=f"jonr_finished_{self.entity_id}",
+            )
+            self._cycle_active = self._cycle_wet = False
+        if not self._cycle_active and count is not None:
+            self._cycle_count = count
+
     async def async_update(self):
         async with self._lock:
             try:
@@ -210,6 +237,7 @@ class JonrVacuum(StateVacuumEntity):
                 self._attr_available = False
                 raise
             self._attr_available = True
+            self._track_completion(status)
             self._attr_fan_speed = next((name for name, value in self._device.core.fan_speeds.items()
                                          if value == status.fan_speed_raw), None)
             self._attr_activity = (
@@ -220,7 +248,7 @@ class JonrVacuum(StateVacuumEntity):
                 key: value for key, value in vars(status).items()
                 if key in ("battery", "fault", "clean_area", "clean_time",
                            "total_clean_time", "total_clean_area", "total_clean_count",
-                           "station_status_raw", "station_error_raw", "raw_status")
+                           "station_status_raw", "station_error_raw", "raw_status", "mode_raw")
                 or key.endswith("_life") or key in ("water_level_raw", "consumable_types")
             }
             info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
@@ -546,6 +574,7 @@ class JonrVacuum(StateVacuumEntity):
     async def async_stop(self, **kwargs):
         self._drive_cancel.set()
         await self._command(partial(stop_actions, self._device))
+        self._cycle_active = self._cycle_wet = False
         self._refresh_station()
 
     async def async_return_to_base(self, **kwargs):
