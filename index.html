@@ -344,7 +344,13 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
         header{padding:0 6px 0 12px;flex-wrap:nowrap;height:36px}
         header strong{font-size:14px}
         #status{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        #cardTitle{margin:0 4px 8px;font:500 16px/1.35 Roboto,Arial,sans-serif;color:var(--primary-text-color)}
+        #floorActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+        #choices #floorActions button{display:flex;align-items:center;gap:6px;background:#8882;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+        #floorActions ha-icon{color:var(--primary-color);--mdc-icon-size:18px}
+        #floorRows>div{display:flex;justify-content:space-between;gap:8px;padding:8px 0;overflow-wrap:anywhere}
+        #floorRows .active{color:#25bd87;font-weight:bold}
+        #floorRows small{flex:none}
+        #floorInfo{font-size:13px;line-height:1.55;padding:6px 0}
         #headLevels,#route{display:flex;align-items:center;flex:none;white-space:nowrap}
         #headLevels:empty,#route:empty{display:none}
         #headLevels .level{display:grid;place-items:center;width:26px;height:30px;color:var(--primary-color,#0085ad)}
@@ -537,6 +543,9 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
           border:1px solid var(--divider-color);border-radius:8px;box-shadow:0 6px 24px #0006;overscroll-behavior:contain}
         #popupHead,#tabs,.metric{display:flex;align-items:center;justify-content:space-between;gap:4px}
         #popupHead{padding-left:5px;height:36px}
+        #popup.remotePanel{background:rgba(12,21,28,.32);color:white;text-shadow:0 1px 3px #000}
+        #popup.remotePanel #popupHead{cursor:move;touch-action:none;user-select:none;background:#101922ad;border-radius:6px}
+        #popup.remotePanel #driveStatus,#popup.remotePanel details{background:#101922bf;border-radius:5px;padding:4px}
         #feedback{flex:1;min-width:0;text-align:right;font-size:12px;line-height:15px;
           max-height:30px;overflow:hidden;color:var(--secondary-text-color,#aaa)}
         #feedback[data-state=ok]{color:var(--success-color,#32ce87)}
@@ -595,7 +604,6 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
         #popup > #cycles button[aria-pressed=true]{background:#007762;color:white}
         #popup #dockStatus{text-align:center;margin:4px 0 10px}
       </style>
-      <h2 id="cardTitle">Saugroboter (Robby)</h2>
       <ha-card>
         <header><small id="status"></small><span id="headLevels"></span><span id="route"></span><small id="roomProgress"></small>
           <button id="names" title="Raumnamen" aria-label="Raumnamen" aria-pressed="false"><ha-icon icon="mdi:tag-text-outline"></ha-icon></button>
@@ -730,13 +738,11 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     icon("tools","remote","Fernsteuerung","gamepad-variant-outline",e=>this._openPopup("remote",e.currentTarget,"Fernsteuerung"));
     icon("tools","languageBtn","Sprache","translate",e=>this._openPopup("languages",e.currentTarget,"Sprache"));
     this._preferences(icon);
-    this.$("cardTitle").hidden=this.cfg.show_title!==true;
     this.$("view").insertAdjacentHTML("beforeend",'<button id="floorMenu" title="Kartenverwaltung"><ha-icon icon="mdi:map-outline"></ha-icon><span></span></button>');
-    this.$("floorMenu").onclick=e=>this._openPopup("prefs",e.currentTarget,"Kartenverwaltung");
+    this.$("floorMenu").onclick=e=>this._openPopup("floors",e.currentTarget,"Kartenverwaltung");
     this.$("view").insertAdjacentHTML("beforeend",'<button id="robotMenu"><ha-icon icon="mdi:robot-vacuum"></ha-icon><span></span></button>');
     const robotName=this.cfg.name||"Robby";
     this.$("robotMenu").querySelector("span").textContent=robotName;
-    this.$("cardTitle").textContent="Saugroboter ("+robotName+")";
     this.$("robotMenu").onclick=e=>this._openPopup("prefs",e.currentTarget,"Einstellungen");
     const language=this.$("language"),storageKey="jonr-language:"+this.cfg.entity;
     try{language.value=localStorage.getItem(storageKey)||"de";}catch{}
@@ -813,6 +819,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     this.anchor.removeAttribute("aria-pressed");
     this.anchor=null;
     clearInterval(this.remotePoll);
+    this.remotePoint=null;
     this.menu=null;
     this.$("popup").hidePopover();
     if(this.$("quickStop")){
@@ -824,14 +831,88 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     if(this.$("extra").parentElement===this.$("popup")){
       this.$("list").open=false;
       this.$("commands").before(this.$("extra"));
-      this.$("extra").hidden=!!this.ready;
+      this.$("extra").hidden=true;
     }
+  }
+  _floorOverview(){
+    const root=this.$("choices");
+    root.innerHTML='<div id="floorRows"></div><div id="floorActions"></div><div id="floorInfo" hidden></div>';
+    const action=(icon,title,fn,requiresMap=false)=>{
+      const button=document.createElement("button");
+      button.innerHTML='<ha-icon icon="mdi:'+icon+'"></ha-icon>';
+      button.append(title);
+      button.onclick=fn;
+      button.dataset.requiresMap=String(requiresMap);
+      this.$("floorActions").append(button);
+    };
+    const open=(key,title)=>{
+      this._closePopup();
+      this._openPopup(key,this.$("floorMenu"),title);
+    };
+    action("vector-square","Sperrzonen",()=>this._limitEditor(),true);
+    action("floor-plan","Räume",()=>open("prefs","Raumverwaltung"),true);
+    action("sort-numeric-ascending","Reihenfolge",()=>{
+      if(this.zoning){this.$("target").value="rooms";this.$("target").dispatchEvent(new Event("change"));}
+      open("list","Reihenfolge");
+      this.$("list").open=true;
+    },true);
+    action("palette-outline","Raumprofile",()=>{
+      open("prefs","Raumprofile");
+      this.$("editCategory").focus();
+    },true);
+    action("map-plus","Kartierung",()=>{
+      const info=this.$("floorInfo");
+      info.hidden=false;
+      info.textContent="Neue Karten in Xiaomi Home unter Kartenverwaltung anlegen. Für weitere Etagen zuerst Mehrstöckig wählen.";
+    });
+    action("information-outline","Kartendetails",()=>{
+      const info=this.$("floorInfo"),a=this.vac?.attributes||{};
+      info.hidden=false;
+      info.textContent="Live-ID: "+(this.mapId??"–")+" · Roboter-ID: "+(a.jonr_map_id??"–")+
+        " · Räume: "+Object.keys(this.rooms||{}).length+". Fahrspur im Kartenbild enthalten. Etagenwechsel in Xiaomi Home.";
+    });
+    for(const [name,checked,change] of [
+      ["Raumnummern",!this.hideNumbers,on=>{this.hideNumbers=!on;this.update();}],
+      ["Raumnamen",this.$("pins").classList.contains("all"),()=>this.$("names").click()]
+    ]){
+      const label=document.createElement("label"),box=document.createElement("input");
+      box.type="checkbox";box.checked=checked;box.onchange=()=>change(box.checked);
+      label.append(name,box);root.append(label);
+    }
+    this._floorRows();
+  }
+  _floorRows(){
+    const rows=this.$("floorRows");
+    if(this.menu!=="floors"||!rows)return;
+    const a=this.vac?.attributes||{},local=a.known_floors||{},cloud=a.xiaomi_floors||{};
+    const active=String(a.active_floor||a.jonr_map_id||"");
+    const ids=new Set([...Object.keys(cloud),...Object.keys(local)]);
+    if(active)ids.add(active);
+    rows.replaceChildren();
+    if(!ids.size)rows.textContent="Keine gespeicherte Karte gemeldet";
+    for(const id of ids){
+      const row=document.createElement("div"),status=document.createElement("small");
+      const current=id===active;
+      if(current)row.className="active";
+      status.textContent=current?"✓ Aktiv":"Xiaomi Home";
+      row.append(local[id]||cloud[id]||"Karte "+id,status);
+      rows.append(row);
+    }
+    for(const button of this.$("floorActions").querySelectorAll('[data-requires-map="true"]'))
+      button.disabled=!this.ready;
+  }
+  _placeRemote(){
+    const p=this.$("popup"),pos=this.remotePoint;
+    Object.assign(p.style,{bottom:"auto",maxHeight:Math.max(40,innerHeight-12)+"px",
+      left:Math.max(6,Math.min(pos.x,innerWidth-p.offsetWidth-6))+"px",
+      top:Math.max(6,Math.min(pos.y,innerHeight-p.offsetHeight-6))+"px"});
   }
   _placePopup(){
     if(!this.anchor)return;
+    if(this.menu==="remote"&&this.remotePoint)return this._placeRemote();
     const card=this.shadowRoot.querySelector("ha-card").getBoundingClientRect();
     const rect=this.anchor.getBoundingClientRect(),popup=this.$("popup");
-    const width=Math.min(this.menu==="languages"?210:this.menu==="prefs" || this.menu==="list"?380:292,card.width-12,innerWidth-12);
+    const width=Math.min(this.menu==="languages"?210:["prefs","list","floors"].includes(this.menu)?380:292,card.width-12,innerWidth-12);
     const left=Math.max(6,Math.min(innerWidth-width-6,card.right-width-6,
       Math.max(card.left+6,rect.left+(rect.width-width)/2)));
     if(this.anchor===this.$("floorMenu") || this.anchor===this.$("robotMenu") || this.menu==="dock" && rect.top-Math.max(card.top,0)<215){
@@ -855,6 +936,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     anchor.setAttribute("aria-expanded","true");
     if(anchor.parentElement===this.$("tools"))anchor.setAttribute("aria-pressed","true");
     const popup=this.$("popup"),choices=this.$("choices");
+    popup.classList.toggle("remotePanel",key==="remote");
     this.$("popupTitle").textContent=title;
     choices.replaceChildren();
     this.$("metrics").replaceChildren();
@@ -926,11 +1008,17 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       popup.insertAdjacentHTML("beforeend",'<button id="quickStop">Stopp</button>');
       this.$("quickStop").onclick=()=>this._preferenceAction("stop",{});
       this._syncPreferences();
+    }else if(key==="floors"){
+      this._floorOverview();
     }else if(key==="prefs"){
       this.$("prefs").hidden=this.$("tabs").hidden=false;
       this.selectStation();
-      if(anchor===this.$("floorMenu"))this.roomTab.click();
-      if(anchor===this.$("robotMenu"))this.robotTab.click();
+      if(anchor===this.$("floorMenu")){this.roomTab.click();this.$("tabs").hidden=true;}
+      if(anchor===this.$("robotMenu")){
+        this.robotTab.click();
+        this.$("tabs").hidden=true;
+        this.$("popupTitle").textContent=anchor.textContent.trim();
+      }
       this._syncPreferences();
     }else if(key==="list"){
       popup.append(this.$("extra"));
@@ -959,6 +1047,22 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     popup.scrollTop=0;
     this.popupEvents=new AbortController();
     const signal=this.popupEvents.signal;
+    if(key==="remote"){
+      const head=this.$("popupHead");
+      let drag;
+      head.addEventListener("pointerdown",e=>{
+        if(e.button!==0||drag||this.holdDrive||e.target.closest("button"))return;
+        const r=popup.getBoundingClientRect();
+        head.setPointerCapture(e.pointerId);
+        drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};
+      },{signal});
+      head.addEventListener("pointermove",e=>{
+        if(drag?.id!==e.pointerId)return;
+        this.remotePoint={x:e.clientX-drag.x,y:e.clientY-drag.y};
+        this._placeRemote();
+      },{signal});
+      head.addEventListener("lostpointercapture",()=>{drag=null;},{signal});
+    }
     document.addEventListener("pointerdown",e=>{
       const path=e.composedPath();
       if(!path.includes(popup) && !path.includes(anchor))this._closePopup();
@@ -1762,7 +1866,11 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     if(this.menu!=="remote")return;
     const a=this.vac?.attributes||{};
     const ready=this.vac?.state==="idle" && a.raw_status===1 && !a.fault && !a.station_error_raw;
-    this.$("driveTrace").textContent=a.drive_trace?.join("\n")||"–";
+    this.$("driveTrace").textContent=[
+      "Status "+(a.raw_status??"–")+" · Station "+(a.station_status_raw??"–"),
+      "Live-ID "+(this.map?.attributes?.jonr_map_id??"–")+" · Roboter-ID "+(a.jonr_map_id??"–")+" · Etage "+(a.active_floor??"–"),
+      ...(a.drive_trace||[])
+    ].join("\n");
     const docked=this.vac?.state==="docked" && [9,13].includes(a.raw_status) &&
       ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw);
     const canExit=docked && a.fault===0 && a.station_error_raw===0 && a.battery>=20;
@@ -1773,7 +1881,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     this.$("driveHome").disabled=!!this.drivePending||!ready;
     this.$("driveStatus").textContent=this.driveError || (this.drivePending?"Befehl läuft …":
       docked?"Angedockt · Ausparken nur auf Sicht":
-      ready?"Bereit · Nur auf Sicht fahren":"Nur im Standby außerhalb der Station");
+      ready?"Bereit · Nur auf Sicht fahren":`Fahrt gesperrt · Status ${a.raw_status??"?"} · ${a.station_status_raw??"–"}`);
   }
   async _drive(direction,session){
     if(this.drivePending && direction!=="stop")return;
@@ -2031,6 +2139,9 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     const messages=live?faults.map((n,i)=>Number(n)>0?
       (i?"Station: ":"")+(codes[n] || "Fehler "+n):"").filter(Boolean):[];
     if(vac?.state==="error" && !messages.length)messages.push("Roboterfehler");
+    if(this.ready===false)messages.push(this.mapMismatch?
+      "Live-Karte passt nicht. Bitte in Xiaomi Home die richtige Karte auswählen.":
+      "Warte auf passende Live-Karte. Kartenauswahl in Xiaomi Home prüfen.");
     const ok=live && faults.every(n=>n===0 || n==="0");
     const notice=this.wallNotice;
     health.setAttribute?.("data-level",messages.length?"error":notice?.level||(ok?"ok":"unknown"));
@@ -2065,7 +2176,6 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     if (vac === this.vac && map === this.map) return;
     this.vac = vac; this.map = map;
     const a = vac?.attributes || {}, b = map?.attributes || {};
-    this._alerts(vac,a);
     const speeds=a.fan_speed_list || [];
     if(speeds.length)this.$("fan").replaceChildren(...speeds.map(s=>new Option("Saugen: "+s,s)));
     this.$("fan").disabled=!speeds.length;
@@ -2103,7 +2213,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     this.mapId = b.jonr_map_id;
     const floors=a.known_floors||{},list=this.$("floorList");
     const cloud=a.xiaomi_floors||{};
-    const active=String(a.jonr_map_id===this.mapId && a.active_floor || this.mapId);
+    const active=String(a.active_floor||a.jonr_map_id||this.mapId);
     const floorKey=JSON.stringify([this.mapId,active,floors,cloud]);
     if(this.floorKey!==floorKey){
       this.floorKey=floorKey;
@@ -2118,6 +2228,9 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
     this.ready = !b.map_stale && !!url && !!this.mapId && this.mapId===a.jonr_map_id &&
       (!b.jonr_control || b.jonr_control===this.cfg.entity) &&
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
+    this.mapMismatch=!!this.mapId&&!!a.jonr_map_id&&String(this.mapId)!==String(a.jonr_map_id);
+    this._alerts(vac,a);
+    this._floorRows();
     this.styles=this.mapId===a.jonr_map_id?a.room_styles||{}:{};
     this.originalRooms = Object.fromEntries(Object.entries(a.room_ids || {}).filter(([id]) =>
       Object.hasOwn(b.rooms || {},id) && Number.isInteger(+id) && +id>=3 && +id<=63));
@@ -2273,13 +2386,13 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       for (const el of [pin,item]) el.setAttribute("aria-pressed",String(this.ids.has(id)));
     }
     this.$("count").textContent = this.ids.size+" / "+Object.keys(this.rooms).length+" Räume";
-    this.$("selection").textContent = !this.ready ? "Warte auf passende Live-Karte …" :
+    this.$("selection").textContent = !this.ready ? "" :
       [...this.ids].map(id=>this.rooms[id]).join(" → ");
     const zone=!!this.zoning;
     this.$("target").disabled=!!this.busy;
     if(this.$("target").options)this.$("target").options[2].disabled=!this.geometry;
     if(this.$("map").style)this.$("map").style.touchAction="pan-y";
-    this.$("extra").hidden=this.ready && (zone || !this.$("list").open);
+    this.$("extra").hidden=!this.ready || zone || !this.$("list").open;
     this.$("areaIcon").setAttribute?.("icon",zone?"mdi:selection":"mdi:floor-plan");
     const options=this.$("target").options;
     if(options){
@@ -2289,7 +2402,7 @@ Chinesisch|Chinese|Chinois|Китайська|中文`.split("\n").map(line=>{
       this.$("targetBtn").textContent=this.$("target").selectedOptions[0]?.textContent || "Räume";
       this.$("targetBtn").disabled=this.$("modeBtn").disabled=!!this.busy;
     }
-    for(const id of ["pins","names","all","list"])this.$(id).hidden=zone;
+    for(const id of ["pins","names","all","list"])this.$(id).hidden=zone || (id==="pins"&&!!this.hideNumbers);
     const box=this.$("box");
     box.hidden=!zone || !this.points.length;
     if(box.style)box.style.pointerEvents=this.points.length===2?"auto":"none";
