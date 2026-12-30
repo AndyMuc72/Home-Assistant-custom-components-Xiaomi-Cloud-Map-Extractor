@@ -2505,7 +2505,7 @@ async function callService(domain,action,d){
      setTimeout(()=>clearInterval(timer),3000);
    }
    if(d.direction==='undock'){
-     a.drive_trace=['Simulation · Ausparken','0.00 s  Start bestätigt','2.10 s  Position geändert','2.15 s  Stopp bestätigt','2.65 s  Standby bestätigt'];
+     a.drive_trace=['Simulation · Ausparken','0.00 s  Karte 1 · Start X 64, Y 130','0.20 s  Start bestätigt','0.60 s  Status 7 · Station ChargeAsleep · Fehler 0','1.10 s  Position fehlt · Karte OK · warte bis zu 1,5 s','2.10 s  Position wieder verfügbar','2.10 s  Position X 64, Y 165 · Δx 0, Δy 35','2.15 s  Stopp bestätigt','2.65 s  Nach Stopp: Status 1 · Station Idle · Fehler 0','2.65 s  Standby bestätigt'];
      state='idle';trail=[[64,165]];a.raw_status=1;a.station_status_raw='Idle';a.station_status_de='Bereit';
    }else if(d.direction==='left'||d.direction==='right')angle+=d.direction==='right'?-Math.PI/6:Math.PI/6;
    else if(d.direction!=='stop'){
