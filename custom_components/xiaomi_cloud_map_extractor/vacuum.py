@@ -201,6 +201,8 @@ class JonrVacuum(StateVacuumEntity):
         self._device = device
         self._attr_name = name
         self._lock = asyncio.Lock()
+        self._motion_lock = asyncio.Lock()
+        self._polling = False
         self._draft_lock = asyncio.Lock()
         self._station_timers = []
         self._drive_cancel = Event()
@@ -302,59 +304,69 @@ class JonrVacuum(StateVacuumEntity):
 
     async def async_update(self):
         async with self._lock:
+            self._polling = True
             try:
-                status = await self.hass.async_add_executor_job(self._device.status)
-            except Exception:
-                self._attr_available = False
-                raise
-            self._attr_available = True
-            self._attr_fan_speed = next((name for name, value in self._device.core.fan_speeds.items()
-                                         if value == status.fan_speed_raw), None)
-            self._attr_activity = (
-                VacuumActivity.CLEANING if status.activity == "localizing"
-                else next((a for a in VacuumActivity if a.value == status.activity), None)
-            )
-            self._attr_extra_state_attributes = {
-                key: value for key, value in vars(status).items()
-                if key in ("battery", "fault", "clean_area", "clean_time",
-                           "total_clean_time", "total_clean_area", "total_clean_count",
-                           "station_status_raw", "station_error_raw", "raw_status", "mode_raw")
-                or key.endswith("_life") or key in ("water_level_raw", "consumable_types")
-            }
-            info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
-            self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
-            self._attr_extra_state_attributes["jonr_settings"] = read_settings(status, self._device.core)
-            self._attr_extra_state_attributes["integration_version"] = VERSION
-            self._attr_extra_state_attributes["drive_trace"] = self._drive_trace
-            self._dnd = xtl_parse_dnd(status.disturb_time_raw)
-            self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
-            prefs = self.preferences
-            previous = prefs.get("pending")
-            self._track_completion(status)
-            floors = prefs["floors"]
-            live = str(info[4]) if info else ""
-            if live:
-                await self._read_floors(live)
-            names = {str(r["id"]): (r.get("name") or "") for r in self._catalog}
-            current = [str(r["id"]) for r in self._catalog if r.get("cur") == 1]
-            active = current[0] if len(current) == 1 else live
-            if not current and len(names) == 1:
-                active = next(iter(names))
-            before = len(floors)
-            for key in [*names, active]:
-                if key.isdigit() and int(key) > 0:
-                    floors.setdefault(key, "")
-            if before != len(floors) or previous != prefs.get("pending"):
-                await self.preference_store.async_save(prefs)
-            self._attr_extra_state_attributes.update(xiaomi_floors=names, active_floor=active)
-            self._attr_extra_state_attributes["known_floors"] = dict(floors)
-            self._attr_extra_state_attributes["jonr_settings"]["notify"] = "on" if prefs["enabled"] else "off"
-            if info:
-                self._attr_extra_state_attributes["limit_draft"] = self.drafts.get(info[4])
-                self._attr_extra_state_attributes["room_styles"] = self.styles.get(info[4], {})
-                self._attr_extra_state_attributes.update(
-                    zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
-                    jonr_map_id=info[4])
+                await self._poll_status()
+            finally:
+                self._polling = False
+                # Keep other commands excluded until a concurrent pulse ends.
+                async with self._motion_lock:
+                    pass
+
+    async def _poll_status(self):
+        try:
+            status = await self.hass.async_add_executor_job(self._device.status)
+        except Exception:
+            self._attr_available = False
+            raise
+        self._attr_available = True
+        self._attr_fan_speed = next((name for name, value in self._device.core.fan_speeds.items()
+                                     if value == status.fan_speed_raw), None)
+        self._attr_activity = (
+            VacuumActivity.CLEANING if status.activity == "localizing"
+            else next((a for a in VacuumActivity if a.value == status.activity), None)
+        )
+        self._attr_extra_state_attributes = {
+            key: value for key, value in vars(status).items()
+            if key in ("battery", "fault", "clean_area", "clean_time",
+                       "total_clean_time", "total_clean_area", "total_clean_count",
+                       "station_status_raw", "station_error_raw", "raw_status", "mode_raw")
+            or key.endswith("_life") or key in ("water_level_raw", "consumable_types")
+        }
+        info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
+        self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
+        self._attr_extra_state_attributes["jonr_settings"] = read_settings(status, self._device.core)
+        self._attr_extra_state_attributes["integration_version"] = VERSION
+        self._attr_extra_state_attributes["drive_trace"] = self._drive_trace
+        self._dnd = xtl_parse_dnd(status.disturb_time_raw)
+        self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
+        prefs = self.preferences
+        previous = prefs.get("pending")
+        self._track_completion(status)
+        floors = prefs["floors"]
+        live = str(info[4]) if info else ""
+        if live:
+            await self._read_floors(live)
+        names = {str(r["id"]): (r.get("name") or "") for r in self._catalog}
+        current = [str(r["id"]) for r in self._catalog if r.get("cur") == 1]
+        active = current[0] if len(current) == 1 else live
+        if not current and len(names) == 1:
+            active = next(iter(names))
+        before = len(floors)
+        for key in [*names, active]:
+            if key.isdigit() and int(key) > 0:
+                floors.setdefault(key, "")
+        if before != len(floors) or previous != prefs.get("pending"):
+            await self.preference_store.async_save(prefs)
+        self._attr_extra_state_attributes.update(xiaomi_floors=names, active_floor=active)
+        self._attr_extra_state_attributes["known_floors"] = dict(floors)
+        self._attr_extra_state_attributes["jonr_settings"]["notify"] = "on" if prefs["enabled"] else "off"
+        if info:
+            self._attr_extra_state_attributes["limit_draft"] = self.drafts.get(info[4])
+            self._attr_extra_state_attributes["room_styles"] = self.styles.get(info[4], {})
+            self._attr_extra_state_attributes.update(
+                zone_bounds=info[1], room_ids={**info[2], **{k: v for k,v in self._telemetry.names.items() if k in info[2]}},
+                jonr_map_id=info[4])
 
     def _drive_step(self, command, deadline, hold=None, log=lambda message: None, undock=False):
         # Stop in the same worker even if the dashboard disconnects.
@@ -500,9 +512,12 @@ class JonrVacuum(StateVacuumEntity):
             log("Ausparken · Vorwärtsimpuls")
             session = None
         command = {"forward": 1, "undock": 1, "left": 2, "right": 3}[direction]
-        if self._lock.locked() or monotonic() - self._last_request < 15:
+        if monotonic() - self._last_request < 15:
+            raise HomeAssistantError("Kartenschutz aktiv (15 s)")
+        if self._motion_lock.locked() or (self._lock.locked() and not self._polling):
             raise HomeAssistantError("Roboter beschäftigt")
-        async with self._lock:
+        # The drive client is independent of the status and floor-list client.
+        async with (self._motion_lock if self._polling else self._lock):
             if command:
                 self._drive_cancel.clear()
             self._hold = {"id": session, "until": monotonic()+0.8} if command and session else None

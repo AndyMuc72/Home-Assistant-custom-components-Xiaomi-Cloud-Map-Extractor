@@ -1,5 +1,7 @@
 # JONR P20 Pro für Home Assistant
 
+**Beta 19:** Die Kopfzeile zeigt „Laden“ oder „Geladen“. Eine laufende Statusabfrage blockiert die Fernsteuerung nicht mehr. Hängt die Rückfahrt fest, zuerst in Xiaomi Home stoppen. Nach manueller Fahrt kann weiterhin eine Teilkarte erscheinen. Vor der Reinigung die aktive Karte prüfen.
+
 ## Dashboard in 8 Sprachen
 
 **🇩🇪 Deutsch · 🇬🇧 English · 🇫🇷 Français · 🇺🇦 Українська · 🇨🇳 简体中文 · 🇷🇺 Русский · 🇪🇸 Español · 🇵🇹 Português**

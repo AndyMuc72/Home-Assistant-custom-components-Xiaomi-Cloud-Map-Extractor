@@ -131,6 +131,28 @@ class Drive(unittest.TestCase):
             start()
         action.assert_called_once_with()
 
+    def test_forward_during_poll(self):
+        path = Path(__file__).parents[1] / "custom_components/xiaomi_cloud_map_extractor/vacuum.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        methods = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
+                   and n.name in ("async_update", "_run_remote")]
+        env = dict(monotonic=lambda: 1, HomeAssistantError=RuntimeError)
+        exec(compile(ast.Module(methods, []), str(path), "exec"), env)
+        self._lock, self._motion_lock, self._remote_stop_lock = [asyncio.Lock() for _ in range(3)]
+        self._last_request = -100
+        self.async_schedule_update_ha_state = Mock()
+        self._drive_step = Mock()
+        self.hass = NS(async_add_executor_job=AsyncMock())
+        async def poll():
+            async with self._motion_lock:
+                with self.assertRaises(RuntimeError):
+                    await env["_run_remote"](self, "forward", None, Mock())
+            await env["_run_remote"](self, "forward", None, Mock())
+        self._poll_status = poll
+        asyncio.run(env["async_update"](self))
+        self.hass.async_add_executor_job.assert_awaited_once()
+        self.assertFalse(self._polling)
+
     def test_stop_bypasses_telemetry_lock(self):
         path = Path(__file__).parents[1] / "custom_components/xiaomi_cloud_map_extractor/vacuum.py"
         tree = ast.parse(path.read_text(encoding="utf-8"))

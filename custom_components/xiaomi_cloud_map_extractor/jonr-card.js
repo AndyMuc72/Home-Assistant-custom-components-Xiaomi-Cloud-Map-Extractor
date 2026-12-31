@@ -36,6 +36,7 @@ Entleeren|Empty|Vider|Спорожнити|集尘|Опорожнить|Vaciar|Es
 Trocknen|Dry|Sécher|Сушити|烘干|Сушить|Secar|Secar
 Waschen|Wash|Laver|Мити|清洗|Промыть|Lavar|Lavar
 Angedockt|Docked|En station|На станції|已停靠|На станции|En la estación|Na estação
+Laden|Charging|En charge|Заряджання|充电中|Заряжается|Cargando|Carregando
 Geladen|Charged|Chargé|Заряджено|已充满|Заряжен|Cargado|Carregado
 Wird geladen|Charging|En charge|Заряджання|充电中|Зарядка|Cargando|A carregar
 Mopps werden getrocknet|Drying mops|Séchage des serpillières|Сушіння мопів|正在烘干拖布|Сушка швабр|Secando mopas|A secar mopas
@@ -2251,7 +2252,12 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       HotDry:drying, WindDry:drying,
       WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
     }[a.station_status_raw] || "Station ist beschäftigt") : null;
-    this.baseStatus=Number(a.raw_status)===14?"Kartierung":station || a.status_de || vac?.state || "Nicht verfügbar";
+    const charging=vac?.state==="docked" && [9,13].includes(Number(a.raw_status)) &&
+      ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw) &&
+      !Number(a.fault) && !Number(a.station_error_raw);
+    const chargeLabel=Number(a.battery)===100 || a.station_status_raw==="Charged" ||
+      (a.station_status_raw==="ChargeAsleep" && a.battery==null) ? "Geladen" : "Laden";
+    this.baseStatus=Number(a.raw_status)===14?"Kartierung":station || (charging?chargeLabel:a.status_de) || vac?.state || "Nicht verfügbar";
     const robot=this.$("robotMenu");
     robot.style.color=!vac || ["unknown","unavailable"].includes(vac.state)?"#bac1c8":
       vac.state==="error" || Number(a.fault)>0 || Number(a.station_error_raw)>0?"#ff8383":

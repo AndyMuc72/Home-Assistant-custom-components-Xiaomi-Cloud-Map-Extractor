@@ -1,5 +1,7 @@
 # JONR P20 Pro for Home Assistant
 
+**Beta 19:** The header shows Charging or Charged. Status polling no longer blocks manual driving. If return to dock stalls, stop it in Xiaomi Home first. A partial map may still appear after manual driving. Check the active map before cleaning.
+
 ## Dashboard in 8 languages
 
 **🇩🇪 Deutsch · 🇬🇧 English · 🇫🇷 Français · 🇺🇦 Українська · 🇨🇳 简体中文 · 🇷🇺 Русский · 🇪🇸 Español · 🇵🇹 Português**
