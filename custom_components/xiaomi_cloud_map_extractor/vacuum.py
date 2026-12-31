@@ -125,6 +125,10 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             vol.Required("confirm_add"): vol.In(["ADD_ONE_WALL"]),
         }),
         ("set_notifications", {vol.Required("enabled"): cv.boolean}),
+        ("start_mapping", {
+            vol.Required("mode"): vol.In(["fast", "clean"]),
+            vol.Required("confirm"): vol.In(["START_MAPPING"]),
+        }),
         ("name_floor", {vol.Required("map_id"): cv.string, vol.Required("name"): vol.All(cv.string, vol.Length(max=40))}),
         ("remote_step", {vol.Required("direction"): vol.In(
             ["forward", "left", "right", "stop", "exit", "spot", "undock", "refresh", "keep", "release"]),
@@ -200,6 +204,7 @@ class JonrVacuum(StateVacuumEntity):
         self._draft_lock = asyncio.Lock()
         self._station_timers = []
         self._drive_cancel = Event()
+        self._remote_stop_lock = asyncio.Lock()
         self._hold = None
         self._drive_trace = []
         self._remote_refresh_at = 0
@@ -393,6 +398,28 @@ class JonrVacuum(StateVacuumEntity):
             except Exception:
                 log("Status nach Stopp nicht verfügbar")
 
+    async def async_start_mapping(self, mode, confirm):
+        if confirm != "START_MAPPING" or mode not in ("fast", "clean"):
+            raise HomeAssistantError("Kartierung nicht bestätigt")
+        if (self._lock.locked() or self._remote_stop_lock.locked() or self.wall_busy
+                or monotonic() - self._last_request < 15):
+            raise HomeAssistantError("Roboter beschäftigt")
+        async with self._lock:
+            status = await self.hass.async_add_executor_job(self._device.status)
+            if (self._device.profile.profile_id != "xtl.xm2216"
+                    or status.raw_status not in (9, 13)
+                    or status.station_status_raw not in ("Charging", "Charged", "ChargeAsleep")
+                    or status.fault != 0 or status.station_error_raw != 0
+                    or (status.battery or 0) < 20 or self._remote_stop_lock.locked()):
+                raise HomeAssistantError("Kartierung nur angedockt, fehlerfrei und mit mindestens 20 % Akku")
+            self._last_request = monotonic()
+            try:
+                await self.hass.async_add_executor_job(self._device.xtl_mapping_once, mode)
+            except Exception as exc:
+                raise HomeAssistantError("Kartierung nicht bestätigt. Xiaomi Home prüfen, nicht erneut senden.") from exc
+            finally:
+                self.async_schedule_update_ha_state(True)
+
     async def async_remote_step(self, direction, session=None):
         if direction == "refresh":
             coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
@@ -432,7 +459,21 @@ class JonrVacuum(StateVacuumEntity):
                 self.async_write_ha_state()
 
     async def _run_remote(self, direction, session, log):
-        if direction in ("exit", "stop", "spot"):
+        if direction == "stop":
+            # A dedicated local client can stop motion while telemetry holds _lock.
+            self._drive_cancel.set()
+            async with self._remote_stop_lock:
+                try:
+                    log("Bewegungsstopp angefordert")
+                    await self.hass.async_add_executor_job(self._drive_step, 0, monotonic()+3, None, log)
+                    await self.hass.async_add_executor_job(self._device.xtl_remote_action)
+                    log("Fernsteuerung beendet · bestätigt")
+                finally:
+                    self.async_schedule_update_ha_state(True)
+            return
+        if direction != "exit" and self._remote_stop_lock.locked():
+            raise HomeAssistantError("Stopp läuft")
+        if direction in ("exit", "spot"):
             spot = direction == "spot"
             if spot and self._lock.locked():
                 raise HomeAssistantError("Roboter beschäftigt")
@@ -443,8 +484,6 @@ class JonrVacuum(StateVacuumEntity):
                         self._drive_cancel.clear()
                         if not await run(self._spot_ready, log) or self._drive_cancel.is_set():
                             raise HomeAssistantError("Spot nur außerhalb der Station im Standby")
-                    elif direction == "stop":
-                        await run(self._drive_step, 0, monotonic()+3, None, log)
                     await run(self._device.xtl_remote_action)
                     log("Fernsteuerung beendet · bestätigt")
                     if spot:
@@ -461,9 +500,7 @@ class JonrVacuum(StateVacuumEntity):
             log("Ausparken · Vorwärtsimpuls")
             session = None
         command = {"forward": 1, "undock": 1, "left": 2, "right": 3}[direction]
-        if not command:
-            self._drive_cancel.set()
-        elif self._lock.locked() or monotonic() - self._last_request < 15:
+        if self._lock.locked() or monotonic() - self._last_request < 15:
             raise HomeAssistantError("Roboter beschäftigt")
         async with self._lock:
             if command:

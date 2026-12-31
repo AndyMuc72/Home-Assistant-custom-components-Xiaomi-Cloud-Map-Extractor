@@ -118,6 +118,28 @@ name_floor:
       required: true
       selector:
         text: {}
+start_mapping:
+  name: Kartierung starten
+  description: Startet eine reale Fahrt ab Station. Kann die aktive Karte ändern. Vorher Xiaomi Home prüfen.
+  target:
+    entity:
+      domain: vacuum
+      integration: xiaomi_cloud_map_extractor
+  fields:
+    mode:
+      name: Kartierungsart
+      required: true
+      selector:
+        select:
+          options:
+            - {value: fast, label: Schnellkartierung}
+            - {value: clean, label: Kartierung mit Reinigung}
+    confirm:
+      name: Zur Bestätigung START_MAPPING eingeben
+      required: true
+      selector:
+        text: {}
+
 remote_step:
   name: Fernsteuerung
   description: Fahrimpuls mit anschließendem Stopp. Die Karte nutzt eine zeitlich begrenzte Freigabe beim Gedrückthalten. Nur unter Aufsicht verwenden.

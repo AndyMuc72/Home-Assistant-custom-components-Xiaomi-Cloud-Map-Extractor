@@ -724,6 +724,17 @@ class XtlVacuumDevice:
         self._action(self._xtl_core().collect_dust_action, [False])
 
     # Mapping aids (no in-params).
+    def xtl_mapping_once(self, mode):
+        core = self._xtl_core()
+        action = {"fast": core.fast_building_action, "clean": core.clean_building_action}[mode]
+        # Never replay a mapping start after a lost reply.
+        result = self._dev.send("action", {
+            "did": f"call-{action.siid}-{action.aiid}", "siid": action.siid,
+            "aiid": action.aiid, "in": []
+        }, retry_count=0)
+        if not isinstance(result, dict) or result.get("code") != 0:
+            raise RuntimeError("Kartierung nicht bestätigt")
+
     def xtl_fast_building(self) -> None:
         self._action(self._xtl_core().fast_building_action)
 

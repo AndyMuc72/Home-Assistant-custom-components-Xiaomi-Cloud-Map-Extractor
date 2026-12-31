@@ -109,6 +109,7 @@ class Drive(unittest.TestCase):
         env = dict(asyncio=NS(sleep=sleep), HomeAssistantError=RuntimeError)
         exec(compile(ast.Module([method], []), str(path), "exec"), env)
         self._lock = asyncio.Lock()
+        self._remote_stop_lock = asyncio.Lock()
         self.async_schedule_update_ha_state = Mock()
         self.hass = NS(async_add_executor_job=AsyncMock(side_effect=lambda fn,*args:fn(*args)))
         self._spot_ready = Mock(return_value=True)
@@ -129,6 +130,61 @@ class Drive(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"exit"):
             start()
         action.assert_called_once_with()
+
+    def test_stop_bypasses_telemetry_lock(self):
+        path = Path(__file__).parents[1] / "custom_components/xiaomi_cloud_map_extractor/vacuum.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        method = next(n for n in ast.walk(tree) if getattr(n,"name","")=="_run_remote")
+        env = dict(monotonic=lambda: 1)
+        exec(compile(ast.Module([method], []), str(path), "exec"), env)
+        self._lock = asyncio.Lock()
+        self._remote_stop_lock = asyncio.Lock()
+        self.async_schedule_update_ha_state = Mock()
+        self.hass = NS(async_add_executor_job=AsyncMock(side_effect=lambda fn,*args:fn(*args)))
+        self._drive_step = Mock()
+        self._device.xtl_remote_action = Mock()
+        async def run():
+            async with self._lock:
+                await asyncio.wait_for(env["_run_remote"](self,"stop",None,Mock()),0.5)
+        asyncio.run(run())
+        self._drive_cancel.set.assert_called_once()
+        self.assertEqual(self._drive_step.call_args.args[0],0)
+        self._device.xtl_remote_action.assert_called_once_with()
+
+    def test_mapping_actions(self):
+        root = Path(__file__).parents[1] / "custom_components/xiaomi_cloud_map_extractor"
+        env = dict(monotonic=lambda: 100, HomeAssistantError=RuntimeError)
+        for path, name in [(root/"vacuum.py","async_start_mapping"),(root/"jonr/device.py","xtl_mapping_once")]:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            method = next(n for n in ast.walk(tree) if getattr(n,"name","")==name)
+            exec(compile(ast.Module([method], []), str(path), "exec"), env)
+        self._device._dev = self.client
+        self._device._xtl_core = lambda: NS(fast_building_action=NS(siid=17,aiid=10),
+                                            clean_building_action=NS(siid=17,aiid=11))
+        self._device.xtl_mapping_once = lambda mode: env["xtl_mapping_once"](self._device,mode)
+        status = NS(raw_status=13,station_status_raw="ChargeAsleep",fault=0,station_error_raw=0,battery=100)
+        self._device.status = lambda: status
+        self._lock, self._remote_stop_lock = asyncio.Lock(), asyncio.Lock()
+        self.wall_busy = False
+        self.hass = NS(async_add_executor_job=AsyncMock(side_effect=lambda fn,*args:fn(*args)))
+        self.async_schedule_update_ha_state = Mock()
+        self.client.send.return_value = {"code":0}
+        def start(mode, confirm="START_MAPPING"):
+            asyncio.run(env["async_start_mapping"](self,mode,confirm))
+        for mode,aiid in [("fast",10),("clean",11)]:
+            self._last_request = 0
+            start(mode)
+            self.client.send.assert_called_once_with("action",dict(did=f"call-17-{aiid}",siid=17,aiid=aiid,**{"in":[]}),retry_count=0)
+            self.client.reset_mock()
+            with self.assertRaises(RuntimeError):
+                start(mode)
+        self._last_request = 0
+        with self.assertRaises(RuntimeError):
+            start("fast","")
+        status.raw_status=1
+        with self.assertRaises(RuntimeError):
+            start("clean")
+        self.client.send.assert_not_called()
 
     def test_pulse(self):
         self.client.send.side_effect = [self.rows, {"code":0}, {"code":0}, self.rows]

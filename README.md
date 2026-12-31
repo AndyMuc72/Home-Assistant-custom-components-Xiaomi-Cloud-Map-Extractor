@@ -93,7 +93,11 @@ Das Zahnrad öffnet die Einstellungen mit „Station“. Erneutes Tippen auf den
 
 <img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/platzhalter.png" width="320" alt="Live map placeholder">
 
-**Kartenverwaltung:** Tippe oben links auf den Kartennamen. Grün markiert die aktive Etage. Öffne Sperrzonen, Raumgestaltung oder Reihenfolge (Räume in der gewünschten Reihenfolge wählen). Schalte Nummern und Namen ein oder aus. Kartendetails zeigen beide Karten-IDs. Kartierung und Stockwerkwechsel erfolgen in Xiaomi Home. Bei roter Kartenwarnung zuerst dort die aktive Karte prüfen.
+**Kartenverwaltung:** Tippe oben links auf den Kartennamen. Grün markiert die aktive Etage. Öffne Sperrzonen, Raumgestaltung oder Reihenfolge. Kartendetails zeigen beide Karten-IDs. Stockwerke wechselst du in Xiaomi Home.
+
+**Kartierung (experimentell):** Wähle unter Kartierung die Schnellkartierung oder Kartierung mit Reinigung. Voraussetzung: angedockt, freie Station, kein Fehler und mindestens 20 % Akku. **Die aktive Karte kann ersetzt werden.** Prüfe zuerst in Xiaomi Home Karte und Stockwerkmodus. Erst bei freier Fahrbahn bestätigen. Bei ausbleibender Bestätigung nicht erneut starten, sondern Xiaomi Home prüfen. Der rote Fernsteuerungsstopp wartet nicht auf laufende Statusabfragen. Netzwerkverzögerungen bleiben möglich.
+
+<img src="https://raw.githubusercontent.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/master/docs/jonr/simulation/kartierung.png" width="320" alt="Kartierung und Schnellkartierung">
 
 **Robby** öffnet die Robotereinstellungen direkt. Eine Überschrift oberhalb der Karte kannst du im Dashboard entfernen. Ziehe die transparente Fernsteuerung an der Kopfzeile. Nach dem Ausparken zeigt **Diagnose** Status, Station, Live-ID, Roboter-ID und Etage.
 
@@ -212,7 +216,7 @@ Am ausgewählten Objekt: oben links um 90° im Uhrzeigersinn drehen (R), oben re
 
 Öffne **Zahnrad → Karten** und wähle einen Raum auf der aktiven Karte. Alternativ die Raumnummer lange drücken oder mit der rechten Maustaste anklicken. Name, Kategorie, Symbol und Farbe lassen sich vor dem Speichern in der Vorschau prüfen. „Zurücksetzen“ stellt die Originaldarstellung des ausgewählten Raums wieder her.
 
-Home Assistant speichert die Darstellung pro Roboter, Karten-ID und Raumnummer. Alle Dashboards mit derselben JONR-Karte verwenden sie. Nach Änderungen des Grundrisses in Xiaomi Home bitte die Zuordnung prüfen, falls Raumnummern neu vergeben wurden. Kartierung und Stockwerkwechsel bleiben in Xiaomi Home.
+Home Assistant speichert die Darstellung pro Roboter, Karten-ID und Raumnummer. Alle Dashboards mit derselben JONR-Karte verwenden sie. Nach Änderungen des Grundrisses bitte die Zuordnung prüfen, falls Raumnummern neu vergeben wurden.
 
 ## Mit der Xiaomi Cloud verbinden
 

@@ -142,6 +142,8 @@ Chinesisch|Chinese|Chinois|Китайська|中文|Китайский|Chino|Ch
 Punktreinigung|Spot cleaning|Nettoyage localisé|Точкове прибирання|定点清扫|Точечная уборка|Limpieza puntual|Limpeza localizada
 Raumnummern|Room numbers|Numéros des pièces|Номери кімнат|房间编号|Номера комнат|Números de habitaciones|Números das divisões
 Kartierung|Mapping|Cartographie|Картографування|建图|Создание карты|Mapeo|Mapeamento
+Schnellkartierung|Quick mapping|Cartographie rapide|Швидке картографування|快速建图|Быстрая карта|Mapeo rápido|Mapeamento rápido
+Kartierung mit Reinigung|Map while cleaning|Cartographie avec nettoyage|Картографування з прибиранням|清扫建图|Карта с уборкой|Mapeo con limpieza|Mapeamento com limpeza
 Kartendetails|Map details|Détails de la carte|Деталі карти|地图详情|Сведения о карте|Detalles del mapa|Detalhes do mapa
 Reihenfolge|Order|Ordre|Порядок|顺序|Порядок|Orden|Ordem
 Raumprofile|Room profiles|Profils des pièces|Профілі кімнат|房间配置|Профили комнат|Perfiles|Perfis
@@ -860,7 +862,29 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     action("map-plus","Kartierung",()=>{
       const info=this.$("floorInfo");
       info.hidden=false;
-      info.textContent="Neue Karten in Xiaomi Home unter Kartenverwaltung anlegen. Für weitere Etagen zuerst Mehrstöckig wählen.";
+      info.innerHTML='<div id="mappingModes"></div><p role="status"></p>';
+      for(const [mode,label] of [["fast","Schnellkartierung"],["clean","Kartierung mit Reinigung"]]){
+        const button=document.createElement("button");
+        button.textContent=label;
+        button.onclick=async()=>{
+          if(this.mappingPending||button.disabled)return;
+          const warning="Echte Fahrt ab Station. Die aktive Karte kann verändert oder ersetzt werden. Vorher Karten und Stockwerkmodus in Xiaomi Home prüfen.";
+          if(!window.confirm(button.textContent+"?\n\n"+warning))return;
+          this.mappingPending=true;
+          this._floorRows();
+          const status=info.querySelector("p");
+          delete status.dataset.hint;
+          status.textContent="Wird gesendet …";
+          try{
+            await this.h.callService("xiaomi_cloud_map_extractor","start_mapping",
+              {entity_id:this.cfg.entity,mode,confirm:"START_MAPPING"});
+            status.textContent="Kartierung angefordert. Fortschritt in Xiaomi Home prüfen.";
+          }catch(e){status.textContent=e.message||"Nicht bestätigt. Xiaomi Home prüfen.";}
+          finally{this.mappingPending=false;this._floorRows();}
+        };
+        info.firstElementChild.append(button);
+      }
+      this._floorRows();
     });
     action("information-outline","Kartendetails",()=>{
       const info=this.$("floorInfo"),a=this.vac?.attributes||{};
@@ -882,6 +906,18 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     const rows=this.$("floorRows");
     if(this.menu!=="floors"||!rows)return;
     const a=this.vac?.attributes||{},local=a.known_floors||{},cloud=a.xiaomi_floors||{};
+    const modes=this.$("mappingModes");
+    if(modes){
+      const available=this.vac?.state==="docked" && [9,13].includes(a.raw_status) &&
+        ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw) &&
+        a.fault===0 && a.station_error_raw===0 && a.battery>=20;
+      for(const button of modes.children)button.disabled=!available||!!this.mappingPending;
+      const status=modes.nextElementSibling;
+      if(!status.textContent||status.dataset.hint==="yes"&&!this.mappingPending){
+        status.dataset.hint="yes";
+        status.textContent=available?"Aktive Karte kann ersetzt werden. Stockwerkmodus in Xiaomi Home prüfen.":"Nur an freier Station mit mindestens 20 % Akku.";
+      }
+    }
     const active=String(a.active_floor||a.jonr_map_id||"");
     const ids=new Set([...Object.keys(cloud),...Object.keys(local)]);
     if(active)ids.add(active);
@@ -983,7 +1019,11 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         b.dataset.direction=dir;
         if(dir==="stop")b.id="driveStop";
         b.innerHTML='<ha-icon icon="mdi:'+symbol+'"></ha-icon>';
-        if(dir==="stop")b.onclick=()=>{this.holdDrive?.release();this._drive(dir);};
+        if(dir==="stop"){
+          const stop=()=>{this.holdDrive?.release();this._drive(dir);};
+          b.onpointerdown=e=>{if(e.button===0)stop();};
+          b.onclick=e=>{if(e.detail===0)stop();};
+        }
         else if(dir==="spot")b.onclick=()=>{
           if(window.confirm("Punktreinigung an der aktuellen Position starten?"))this._drive("spot");
         };
@@ -1886,7 +1926,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     for(const button of this.$("drive").children)
       button.disabled=button.id!=="driveStop" && button!==this.holdDrive?.button &&
         ((!ready&&!(canExit&&button.dataset.direction==="forward"))||!!this.drivePending||!!this.holdDrive||!!this.driveError);
-    if(this.remoteMapWarning)for(const button of this.$("drive").querySelectorAll('[data-direction]:not(#driveStop)'))button.disabled=true;
+    if(!this.ready||this.remoteMapWarning)for(const button of this.$("drive").querySelectorAll('[data-direction]:not(#driveStop)'))button.disabled=true;
     const spot=this.$("drive").querySelector('[data-direction="spot"]');
     spot.disabled=spot.disabled||!this.ready||!!this.remoteMapWarning||!(a.battery>=20)||!["None","Idle"].includes(a.station_status_raw);
     this.$("driveStatus").textContent=this.driveError||this.remoteMapWarning||"";
@@ -2211,7 +2251,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       HotDry:drying, WindDry:drying,
       WashMop:"Mopps werden gewaschen", ClctDust:"Staubbehälter wird entleert"
     }[a.station_status_raw] || "Station ist beschäftigt") : null;
-    this.baseStatus=station || a.status_de || vac?.state || "Nicht verfügbar";
+    this.baseStatus=Number(a.raw_status)===14?"Kartierung":station || a.status_de || vac?.state || "Nicht verfügbar";
     const robot=this.$("robotMenu");
     robot.style.color=!vac || ["unknown","unavailable"].includes(vac.state)?"#bac1c8":
       vac.state==="error" || Number(a.fault)>0 || Number(a.station_error_raw)>0?"#ff8383":
@@ -2225,11 +2265,6 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     this.$("time").textContent = a.clean_time_label || "–";
     if(this.menu)this._metrics();
     this.mapId = b.jonr_map_id;
-    if(this.remoteMapStart!=null && this.mapId!=null){
-      this.remoteMapWarning=String(this.remoteMapStart)!==String(this.mapId)?
-        "Kartenwechsel nach Fernsteuerung: "+this.remoteMapStart+" → "+this.mapId+". Xiaomi Home prüfen.":"";
-      if(this.remoteMapWarning)this.holdDrive?.release();
-    }
     const floors=a.known_floors||{},list=this.$("floorList");
     const cloud=a.xiaomi_floors||{};
     const active=String(a.active_floor||a.jonr_map_id||this.mapId);
@@ -2281,6 +2316,16 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       }
     }
     this.ready=!!valid && this.loadedMap===this.mapId;
+    if(this.remoteMapStart!=null){
+      const changed=this.mapId!=null && String(this.remoteMapStart)!==String(this.mapId);
+      this.remoteMapWarning=changed?"Kartenwechsel nach Fernsteuerung. Xiaomi Home prüfen.":"";
+      if((!valid||changed)&&this.remoteUsed&&!this.remoteStopping){
+        this.holdDrive?.release();
+        this.remoteStopping=true;
+        this._drive("stop").finally(()=>{this.remoteStopping=false;});
+      }
+    }
+    this._syncDrive();
     this._alerts(vac,a);
     this._floorRows();
     this.styles=this.mapId===a.jonr_map_id?a.room_styles||{}:{};
