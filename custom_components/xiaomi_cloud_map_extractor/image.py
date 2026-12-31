@@ -82,6 +82,8 @@ class XiaomiCloudMapExtractorImageEntity(XiaomiCloudMapExtractorEntity, ImageEnt
         attrs["cloud_session_expires"] = expires.isoformat() if expires else None
         attrs["cloud_status"] = data.status.name.lower() if data and data.status else "unknown"
         attrs["map_stale"] = not data or data.status != XiaomiCloudMapExtractorConnectorStatus.OK
+        if self.coordinator.position_history:
+            attrs["jonr_position_history"] = dict(self.coordinator.position_history)
         if (map_data := self._map_data()) is not None:
             attrs["calibration_points"] = map_data.calibration()
             attrs["rooms"] = {k: v.as_dict() for k, v in (map_data.rooms or {}).items()}

@@ -1,5 +1,7 @@
 # JONR P20 Pro for Home Assistant
 
+**Beta 20:** Remote control > Diagnostics compares map IDs and reports robot and dock positions separately. Unknown means missing live data, not necessarily failed localization. The live image's `jonr_position_history` holds five distinct points per map with receipt times for diagnostics only. Reload clears memory; HA Recorder may retain attributes.
+
 **Beta 19:** The header shows Charging or Charged. Status polling no longer blocks manual driving. If return to dock stalls, stop it in Xiaomi Home first. A partial map may still appear after manual driving. Check the active map before cleaning.
 
 ## Dashboard in 8 languages

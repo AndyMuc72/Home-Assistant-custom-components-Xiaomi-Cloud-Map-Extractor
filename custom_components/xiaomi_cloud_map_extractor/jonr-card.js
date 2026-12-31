@@ -1,6 +1,12 @@
 class JonrRoomCard extends HTMLElement {
   static labels=new Map(`Sprache|Language|Langue|Мова|语言|Язык|Idioma|Idioma
 Diagnose|Diagnostics|Diagnostic|Діагностика|诊断|Диагностика|Diagnóstico|Diagnóstico
+Verlauf|History|Historique|Історія|历史记录|История|Historial|Histórico
+Ortung läuft|Locating|Localisation|Пошук позиції|定位中|Поиск позиции|Localizando|Localizando
+Unbekannt|Unknown|Inconnu|Невідомо|未知|Неизвестно|Desconocido|Desconhecido
+Teilkarte möglich|Possible partial map|Carte partielle possible|Можлива неповна карта|可能是局部地图|Возможна неполная карта|Posible mapa parcial|Possível mapa parcial
+Karten abweichend|Map mismatch|Cartes différentes|Карти різні|地图不匹配|Карты различаются|Mapas distintos|Mapas diferentes
+Gespeichert und aktiv|Saved and active|Enregistrée et active|Збережена й активна|已保存且启用|Сохранена и активна|Guardado y activo|Guardado e ativo
 Roboter|Robot|Robot|Робот|机器人|Робот|Robot|Robô
 Station|Dock|Station|Станція|基站|Станция|Estación|Estação
 Einstellungen|Settings|Réglages|Налаштування|设置|Настройки|Ajustes|Definições
@@ -1907,6 +1913,22 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     document.addEventListener("visibilitychange",()=>{if(document.hidden)release();},options);
     this._drive(direction,session).then(()=>{if(this.driveError)release();});
   }
+  _positionReport(a,b){
+    const index=["en","fr","uk","zh","ru","es","pt"].indexOf(this.lang);
+    const t=k=>JonrRoomCard.labels.get(k)?.[index]??k;
+    const id=String(b.jonr_map_id??"");
+    const valid=!b.map_stale && (!b.jonr_control || b.jonr_control===this.cfg.entity);
+    const rooms=Object.keys(b.room_points||{}).length;
+    let status="Unbekannt";
+    if(valid && id && a.jonr_map_id!=null && id!==String(a.jonr_map_id))status="Karten abweichend";
+    else if(valid && !rooms && b.zone_frame?.length)status="Teilkarte möglich";
+    else if(valid && rooms && id && id===String(a.active_floor) && id===String(a.jonr_map_id)
+      && Object.hasOwn(a.xiaomi_floors||{},id))status="Gespeichert und aktiv";
+    const point=k=>valid && b[k+"_source"]==="map" && b[k]?b[k].x+", "+b[k].y:t("Unbekannt");
+    const lines=[t(status),t("Roboter")+": "+point("vacuum_position"),t("Station")+": "+point("charger")];
+    if(Number(a.raw_status)===17)lines.push(t("Ortung läuft"));
+    return lines.join("\n");
+  }
   _syncDrive(){
     if(this.menu!=="remote")return;
     const a=this.vac?.attributes||{};
@@ -1915,12 +1937,16 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     const sample="Status "+(a.raw_status??"–")+" · Station "+(a.station_status_raw??"–")+
       "\nLive-ID "+(b.jonr_map_id??"–")+" · Roboter-ID "+(a.jonr_map_id??"–")+" · Etage "+(a.active_floor??"–")+
       "\nRahmen "+(b.zone_frame?.join?.(",")||"–")+" · Räume "+Object.keys(b.room_points||{}).length+
-      (b.map_stale?" · veraltet":"");
+      (b.map_stale?" · veraltet":"")+"\n"+this._positionReport(a,b);
     if(this.lastMapSample!==sample){
       this.lastMapSample=sample;
       this.remoteHistory=[new Date().toLocaleTimeString()+" "+sample,...(this.remoteHistory||[])].slice(0,10);
     }
-    this.$("driveTrace").textContent=[this.remoteHistory[0],...(a.drive_trace||[]),...this.remoteHistory.slice(1)].join("\n");
+    const history=b.jonr_position_history?.[a.jonr_map_id]||[];
+    const label=JonrRoomCard.labels.get("Verlauf")[["en","fr","uk","zh","ru","es","pt"].indexOf(this.lang)]||"Verlauf";
+    const past=history.length?[label+" · ID "+a.jonr_map_id,
+      ...history.map(p=>new Date(p.seen).toLocaleString()+" · "+p.x+", "+p.y)]:[];
+    this.$("driveTrace").textContent=[this.remoteHistory[0],...(a.drive_trace||[]),...past,...this.remoteHistory.slice(1)].join("\n");
     const docked=this.vac?.state==="docked" && [9,13].includes(a.raw_status) &&
       ["Charging","Charged","ChargeAsleep"].includes(a.station_status_raw);
     const canExit=docked && a.fault===0 && a.station_error_raw===0 && a.battery>=20;

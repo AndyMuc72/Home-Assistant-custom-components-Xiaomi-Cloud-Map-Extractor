@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime
 from .jonr.labels import annotate
-from .jonr.positions import display_positions
+from .jonr.positions import display_positions, remember_position
 from datetime import timedelta
 from time import monotonic
 from typing import Self
@@ -38,6 +38,8 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         self._source = None
         self._label_key = None
         self._position_cache = {}
+        self.position_history = {}
+        self._position_seen = None
         self._stop_tracking = None
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=DEFAULT_UPDATE_INTERVAL,
                          update_method=self.update_data)
@@ -78,6 +80,11 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         docked = bool(state and state.state == "docked")
         sleeping = bool(state and str(state.attributes.get("raw_status")) == "16")
         positions = display_positions(data, self._position_cache, self._map_received, sleeping)
+        if getattr(result.status, "name", None) == "OK" and self._position_seen != self._map_received:
+            self._position_seen = self._map_received
+            if data.additional_parameters.get("jonr_rooms"):
+                remember_position(self.position_history, data.additional_parameters.get("jonr_map_id"),
+                                  positions, datetime.now().astimezone().isoformat(timespec="seconds"))
         data._jonr_positions = positions
         styles = self.hass.data.get("xcme_room_styles", {}).get(self.connector.map_host, {}).get(
             data.additional_parameters.get("jonr_map_id"), {})

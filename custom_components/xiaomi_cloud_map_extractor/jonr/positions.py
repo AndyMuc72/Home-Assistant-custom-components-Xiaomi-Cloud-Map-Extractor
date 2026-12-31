@@ -2,6 +2,19 @@
 from math import isfinite
 
 
+def remember_position(history, map_id, positions, seen):
+    """Keep immutable snapshots separate from live navigation data."""
+    key = str(map_id)
+    if key in ("", "None", "0", "-1") or positions.get("vacuum_position_source") != "map":
+        return
+    point = positions["vacuum_position"]
+    previous = history.pop(key, [])
+    entries = [p for p in previous if (p["x"], p["y"]) != (point["x"], point["y"])]
+    history[key] = [dict(point, seen=seen), *entries[:4]]
+    if len(history) > 8:
+        del history[next(iter(history))]
+
+
 def display_positions(data, cache, now, sleeping):
     p = data.additional_parameters
     bounds = p["jonr_bounds"]
