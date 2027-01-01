@@ -1,5 +1,13 @@
 # JONR P20 Pro for Home Assistant
 
+**1.6.0-beta.1 · Schedules**: Open the calendar → New schedule. Set a name, time and weekdays. Select rooms in order, then choose a shared mode and passes or Use room presets (experimental: sends current presets or defaults to Xiaomi at start). Enable and save. Tap the name to edit. Toggle **Profiles on map** in the map menu.
+
+Home Assistant stores up to 20 schedules per robot and runs them in its local time without an open dashboard. Requires a docked robot, at least 20% battery and a matching current map. Quiet hours, active jobs and faults block starts. Missed runs are skipped. Start sent does not mean cleaning finished. Xiaomi schedules are independent.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.1/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.1/zeitplaene.mp4)
+
+<img width="220" src="docs/beta160/liste.png" alt="liste"> <img width="220" src="docs/beta160/editor.png" alt="editor"> <img width="220" src="docs/beta160/karte.png" alt="karte">
+
 **Beta 22:** Long-press or right-click a room and save its preset and route. Choose **Use room presets** at start and confirm the experimental upload. This can replace Xiaomi preferences for selected rooms. Rooms without presets use vacuum and mop, standard suction, medium water, one pass and daily route. The regular start uses shared settings. Room order stays visible during mop washing. Live map polling follows movement.
 
 **1.5.3-beta.26** · Long-press or right-click a room. Set mode, passes, suction, water and route. Choose additional rooms under **Also apply profile to** and save. Home Assistant keeps the profiles without replacing target names, colours or icons. Enable **Profiles on map** to show levels and passes. Confirm **Use room presets** at start for experimental transfer to Xiaomi.

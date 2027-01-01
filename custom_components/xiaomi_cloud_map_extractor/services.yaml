@@ -155,6 +155,29 @@ remote_step:
         select:
           options: [forward, left, right, stop, exit, spot, undock]
 
+save_schedule:
+  name: Zeitplan speichern
+  description: Wöchentliche Raumreinigung nach lokaler Home-Assistant-Zeit.
+  target:
+    entity: {domain: vacuum, integration: xiaomi_cloud_map_extractor}
+  fields:
+    schedule_id: {required: true, selector: {text: {}}}
+    name: {required: true, selector: {text: {}}}
+    enabled: {required: true, selector: {boolean: {}}}
+    time: {required: true, example: "08:30", selector: {text: {}}}
+    days: {required: true, description: "Montag = 0 bis Sonntag = 6", example: "[0, 3]", selector: {object: {}}}
+    room_ids: {required: true, example: "[7, 5]", selector: {object: {}}}
+    map_id: {required: true, selector: {text: {}}}
+    mode: {required: true, selector: {select: {options: [sweep, mop, both, sweep_then_mop, profiles]}}}
+    passes: {required: true, selector: {number: {min: 1, max: 2, step: 1}}}
+
+delete_schedule:
+  name: Zeitplan löschen
+  target:
+    entity: {domain: vacuum, integration: xiaomi_cloud_map_extractor}
+  fields:
+    schedule_id: {required: true, selector: {text: {}}}
+
 set_room_style:
   name: Raumdarstellung und Reinigungsprofil
   description: Ersetzt die Werte für diesen Raum in Home Assistant. Ohne Werte werden Anzeige und Profil zurückgesetzt.

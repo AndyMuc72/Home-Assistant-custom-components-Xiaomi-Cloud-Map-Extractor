@@ -1,5 +1,13 @@
 class JonrRoomCard extends HTMLElement {
   static labels=new Map(`Sprache|Language|Langue|Мова|语言|Язык|Idioma|Idioma
+Zeitpläne|Schedules|Plannings|Розклади|计划|Расписания|Horarios|Agendamentos
+Neuer Zeitplan|New schedule|Nouveau planning|Новий розклад|新建计划|Новое расписание|Nuevo horario|Novo agendamento
+Uhrzeit|Time|Heure|Час|时间|Время|Hora|Hora
+Nächster Start|Next run|Prochain départ|Наступний запуск|下次运行|Следующий запуск|Próximo inicio|Próximo início
+Tage und Räume auswählen|Select days and rooms|Choisir jours et pièces|Виберіть дні та кімнати|请选择日期和房间|Выберите дни и комнаты|Elige días y habitaciones|Selecione dias e divisões
+Raumprofile an Xiaomi übertragen?|Send room presets to Xiaomi?|Envoyer les profils à Xiaomi ?|Передати профілі Xiaomi?|将配置发送至小米？|Отправить профили Xiaomi?|¿Enviar perfiles a Xiaomi?|Enviar perfis para Xiaomi?
+Start gesendet|Start sent|Démarrage envoyé|Запуск надіслано|启动已发送|Запуск отправлен|Inicio enviado|Início enviado
+Start unbestätigt|Start unconfirmed|Départ non confirmé|Запуск не підтверджено|启动未确认|Запуск не подтверждён|Inicio sin confirmar|Início não confirmado
 Profile auf Karte|Profiles on map|Profils sur la carte|Профілі на карті|地图上的配置|Профили на карте|Perfiles en el mapa|Perfis no mapa
 Profil auch anwenden auf|Also apply profile to|Appliquer aussi le profil à|Також застосувати профіль до|同时应用到|Также применить профиль к|Aplicar también el perfil a|Também aplicar perfil a
 Diagnose|Diagnostics|Diagnostic|Діагностика|诊断|Диагностика|Diagnóstico|Diagnóstico
@@ -534,6 +542,22 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         #tabs button{flex:1;font-size:12px;line-height:1.2;border-radius:0;border-bottom:2px solid transparent}
         #tabs button[aria-pressed=true]{color:var(--primary-color);border-color:currentColor}
         #choices button{width:100%;text-align:left;padding:8px;min-height:40px}
+        #schedulePanel{font-size:13px;overflow-wrap:anywhere}
+        #choices #schedulePanel label{gap:8px}
+        #choices #schedulePanel label select{flex:0 1 60%}
+        #schedulePanel section{border-top:1px solid var(--divider-color,#8886);padding:9px 0;line-height:1.55}
+        #schedulePanel small{display:block;color:var(--secondary-text-color);font-size:12px}
+        #schedulePanel input:not([type=checkbox]),#schedulePanel select{width:60%;min-width:0;box-sizing:border-box;color:inherit;background:var(--secondary-background-color,#8882);border:1px solid #8886;border-radius:5px;height:36px;padding:4px}
+        .scheduleRow{display:flex;align-items:center;gap:3px;margin:6px 0}
+        #choices .scheduleRow button{border-radius:5px;flex:1;min-width:0;text-align:center;padding:3px}
+        #choices .scheduleRow .scheduleTitle{flex:6;text-align:left;font-weight:bold}
+        #choices #schedulePanel .primary{background:#007762;color:white;text-align:center;border-radius:6px;flex:4}
+        #choices .scheduleRooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:7px 0;max-height:160px;overflow:auto}
+        #choices .scheduleRooms button{border:1px solid #8885;border-radius:5px;overflow-wrap:anywhere;font-size:12px}
+        #schedulePanel [role=alert]{color:#e96155}
+        #pins.profiles.noNumbers button{background:transparent;box-shadow:none;border-color:transparent;color:transparent}
+        #pins.noNumbers button::after,#pins.noNumbers button>ha-icon{display:none}
+        #pins.noNumbers small{top:0}
         #choices #drive{display:grid;grid-template-columns:repeat(3,48px);justify-content:center;gap:5px}
         #choices #drive button{height:46px;background:#b9e8ff;color:#113347;text-align:center;border-radius:50%}
         #choices #drive #driveStop{background:#bd263e;color:white}
@@ -746,6 +770,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       btn.append(fill);
     }
     this.$("map").insertAdjacentHTML("beforeend",'<div id="robotRing" hidden></div>');
+    icon("tools","calendar","Zeitpläne","calendar-clock-outline",e=>this._openPopup("schedules",e.currentTarget,"Zeitpläne"));
     icon("tools","languageBtn","Sprache","translate",e=>this._openPopup("languages",e.currentTarget,"Sprache"));
     this._preferences(icon);
     this.$("view").insertAdjacentHTML("beforeend",'<button id="floorMenu" title="Kartenverwaltung"><ha-icon icon="mdi:map-outline"></ha-icon><span></span></button>');
@@ -943,7 +968,8 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     });
     for(const [name,checked,change] of [
       ["Raumnummern",!this.hideNumbers,on=>{this.hideNumbers=!on;this.update();}],
-      ["Raumnamen",this.$("pins").classList.contains("all"),()=>this.$("names").click()]
+      ["Raumnamen",this.$("pins").classList.contains("all"),()=>this.$("names").click()],
+      ["Profile auf Karte",this.$("showProfiles").checked,()=>this.$("showProfiles").click()]
     ]){
       const label=document.createElement("label"),box=document.createElement("input");
       box.type="checkbox";box.checked=checked;box.onchange=()=>change(box.checked);
@@ -993,7 +1019,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     if(!this.anchor)return;
     const card=this.shadowRoot.querySelector("ha-card").getBoundingClientRect();
     const rect=this.anchor.getBoundingClientRect(),popup=this.$("popup");
-    const width=Math.min(this.menu==="remote"?230:this.menu==="languages"?210:["prefs","list","floors"].includes(this.menu)?380:292,card.width-12,innerWidth-12);
+    const width=Math.min(this.menu==="remote"?230:this.menu==="languages"?210:["prefs","list","floors","schedules"].includes(this.menu)?380:292,card.width-12,innerWidth-12);
     if(this.menu==="remote"&&this.remotePoint){
       popup.style.width=width+"px";
       return this._placeRemote();
@@ -1011,6 +1037,110 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     if(bottom<48 || rect.top>innerHeight || !rect.width){this._closePopup();return;}
     Object.assign(popup.style,{left:left+"px",width:width+"px",bottom:(innerHeight-bottom)+"px",
       maxHeight:Math.max(42,bottom-Math.max(6,card.top+4))+"px"});
+  }
+  _schedules(root,edit=null){
+    const attrs=this.vac?.attributes||{},plans=attrs.schedules||[];
+    const index=["en","fr","uk","zh","ru","es","pt"].indexOf(this.lang);
+    const t=s=>JonrRoomCard.labels.get(s)?.[index]??s;
+    const day=i=>new Date(2024,0,1+i).toLocaleDateString(this.lang||"de",{weekday:"short"});
+    const node=(parent,tag,text="")=>{
+      const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+    };
+    const btn=(parent,label,action,icon)=>{
+      const b=node(parent,"button",icon?"":label);
+      if(icon){
+        node(b,"ha-icon").setAttribute("icon","mdi:"+icon);
+        b.title=t(label);b.setAttribute("aria-label",t(label));
+      }
+      b.type="button";b.onclick=action;return b;
+    };
+    root.replaceChildren();
+    const panel=node(root,"div");panel.id="schedulePanel";
+    this.$("popup").scrollTop=0;
+    const error=node(panel,"div");error.setAttribute("role","alert");
+    const save=async(plan,remove=false)=>{
+      if(panel.inert)return;
+      panel.inert=true;
+      const {last,result,next_run,...fields}=plan;
+      try{
+        await this.h.callService("xiaomi_cloud_map_extractor",remove?"delete_schedule":"save_schedule",
+          {entity_id:this.cfg.entity,...(remove?{schedule_id:plan.schedule_id}:fields)});
+        if(panel.isConnected)this._closePopup();
+      }catch(e){error.textContent=e.message;error.scrollIntoView({block:"nearest"});}
+      finally{panel.inert=false;}
+    };
+    const modes=[...this.$("mode").options].map(o=>[o.value,o.textContent]);
+    modes.push(["profiles",t("Raumprofile verwenden")]);
+    if(!edit){
+      const create=btn(panel,"Neuer Zeitplan",()=>this._schedules(root,{}));
+      create.className="primary";create.disabled=!this.ready;
+      if(!this.ready)node(panel,"p","Warte auf Live-Karte …");
+      for(const plan of [...plans].sort((a,b)=>a.time.localeCompare(b.time))){
+        const row=node(panel,"section"),head=node(row,"div");
+        head.className="scheduleRow";
+        const title=btn(head,plan.time+" · "+plan.name,()=>this._schedules(root,plan));
+        title.className="scheduleTitle";title.disabled=!this.ready||this.mapId!==plan.map_id;
+        const toggle=node(head,"input");toggle.type="checkbox";toggle.checked=plan.enabled;
+        toggle.setAttribute("aria-label",plan.name);
+        toggle.onchange=()=>{const enabled=toggle.checked;toggle.checked=plan.enabled;save({...plan,enabled});};
+        btn(head,"Löschen",()=>{if(confirm(t("Löschen")+" · "+plan.name+"?"))save(plan,true);},"delete-outline");
+        node(row,"div",plan.days.map(day).join(" ")+" · "+(attrs.xiaomi_floors?.[plan.map_id]||plan.map_id));
+        node(row,"div",plan.room_ids.map(id=>this.mapId===plan.map_id?this.rooms[id]||id:id).join(" → "));
+        node(row,"div",modes.find(([v])=>v===plan.mode)?.[1]+(plan.mode==="profiles"?"":" · "+plan.passes+"×"));
+        if(plan.next_run)node(row,"small",t("Nächster Start")+": "+plan.next_run);
+        if(plan.last)node(row,"small",plan.last+" · "+t(plan.result));
+      }
+      return;
+    }
+    const map=edit.map_id||this.mapId;
+    const field=(title,type,value)=>{
+      const label=node(panel,"label",title),input=node(label,"input");
+      input.type=type;input.value=value;return input;
+    };
+    const name=field("Name","text",edit.name||"");name.maxLength=48;name.required=true;
+    const time=field("Uhrzeit","time",edit.time||"09:00");time.required=true;
+    const days=new Set(edit.days||[0,1,2,3,4]);
+    const weekdays=node(panel,"div");weekdays.className="scheduleRow";
+    for(let i=0;i<7;i++){
+      const b=btn(weekdays,day(i),()=>{
+        if(days.has(i))days.delete(i);else days.add(i);
+        b.setAttribute("aria-pressed",days.has(i));
+      });
+      b.setAttribute("aria-pressed",days.has(i));
+    }
+    const mode=node(node(panel,"label","Reinigung"),"select");
+    for(const [key,label] of modes)mode.add(new Option(label,key));
+    mode.value=edit.mode||"both";
+    const passes=node(node(panel,"label","Durchgänge"),"select");
+    for(const n of [1,2])passes.add(new Option(n+"×",n));
+    passes.value=edit.passes||1;
+    mode.onchange=()=>passes.disabled=mode.value==="profiles";mode.onchange();
+    const ids=(edit.room_ids||[...this.ids]).map(String);
+    const summary=node(panel,"div");
+    const rooms=node(panel,"div");rooms.className="scheduleRooms";
+    const redraw=()=>{
+      summary.textContent=ids.join(" → ")||t("Räume");
+      for(const b of rooms.children)b.setAttribute("aria-pressed",ids.includes(b.value));
+    };
+    for(const id of new Set([...Object.keys(this.rooms),...ids])){
+      const b=btn(rooms,id+" · "+(this.rooms[id]||"–"),()=>{
+        if(ids.includes(id))ids.splice(ids.indexOf(id),1);else ids.push(id);
+        redraw();
+      });b.value=id;
+    }
+    redraw();
+    const enabled=field("Aktiv","checkbox","");enabled.checked=edit.enabled??true;
+    const actions=node(panel,"div");actions.className="scheduleRow";
+    btn(actions,"Zurück",()=>this._schedules(root),"arrow-left");
+    btn(actions,"Speichern",()=>{
+      name.value=name.value.trim();
+      if(!name.reportValidity()||!time.reportValidity())return;
+      if(!days.size||!ids.length){error.textContent=t("Tage und Räume auswählen");return;}
+      if(mode.value==="profiles"&&!confirm(t("Raumprofile an Xiaomi übertragen?")))return;
+      save({schedule_id:edit.schedule_id||Date.now().toString(36),name:name.value,time:time.value,
+        enabled:enabled.checked,days:[...days].sort(),room_ids:ids.map(Number),map_id:map,
+        mode:mode.value,passes:Number(passes.value)});
+    }).className="primary";
   }
   _openPopup(key,anchor,title){
     const same=this.anchor===anchor && this.menu===key;
@@ -1041,6 +1171,8 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         };
         choices.append(button);
       }
+    }else if(key==="schedules"){
+      this._schedules(choices);
     }else if(key==="review"){
       this._reviewLevels(choices);
     }else if(key==="remote"){
@@ -1341,7 +1473,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       <div class="line"><input type="text" id="floorName" maxlength="40" placeholder="Name in Home Assistant" aria-label="Kartenname in Home Assistant"><button id="saveFloor">Benennen</button></div>
       <p>Etagenwechsel in Xiaomi Home. Bearbeitung der aktiven Karte:</p>
       <label>Raum<select id="editRoom"></select></label>
-      <label>Profile auf Karte<input id="showProfiles" type="checkbox"></label>
+      <input id="showProfiles" type="checkbox" hidden>
       <label>Name<input id="editName" type="text" maxlength="40"></label>
       <label>Kategorie<select id="editCategory"></select></label>
       <label>Symbol<select id="editIcon"></select></label>
@@ -1373,6 +1505,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     this.$("pins").classList.toggle("profiles",show.checked);
     show.onchange=()=>{
       this.$("pins").classList.toggle("profiles",show.checked);
+      this.update();
       try{localStorage.setItem(profileKey,show.checked?"1":"0");}catch{}
     };
     this.$("editCategory").onchange=e=>{
@@ -2699,7 +2832,8 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       this.$("targetBtn").textContent=this.$("target").selectedOptions[0]?.textContent || "Räume";
       this.$("targetBtn").disabled=this.$("modeBtn").disabled=!!this.busy;
     }
-    for(const id of ["pins","names","all","list"])this.$(id).hidden=zone || (id==="pins"&&!!this.hideNumbers);
+    this.$("pins").classList.toggle("noNumbers",!!this.hideNumbers);
+    for(const id of ["pins","names","all","list"])this.$(id).hidden=zone || (id==="pins"&&!!this.hideNumbers&&!this.$("showProfiles").checked);
     const box=this.$("box");
     box.hidden=!zone || !this.points.length;
     if(box.style)box.style.pointerEvents=this.points.length===2?"auto":"none";

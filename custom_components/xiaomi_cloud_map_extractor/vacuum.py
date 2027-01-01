@@ -10,6 +10,8 @@ from functools import partial
 from time import monotonic
 from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.event import async_track_time_change
+from .jonr.schedules import due, next_run, blocked
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from hashlib import sha256
@@ -155,6 +157,18 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
                              for k in ("start", "end")}),
         ("configure_robot", {vol.Required("setting"): vol.In(list(SETTINGS)),
                              vol.Required("value"): vol.Coerce(str)}),
+        ("save_schedule", {
+            vol.Required("schedule_id"): vol.Match(r"^[A-Za-z0-9_-]{1,48}$"),
+            vol.Required("name"): vol.All(str, str.strip, vol.Length(min=1, max=48)),
+            vol.Required("enabled"): bool,
+            vol.Required("time"): vol.Match(r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"),
+            vol.Required("days"): vol.All([vol.All(int, vol.Range(min=0, max=6))], vol.Length(min=1, max=7), vol.Unique()),
+            vol.Required("room_ids"): vol.All([vol.All(int, vol.Range(min=3, max=63))], vol.Length(min=1, max=61), vol.Unique()),
+            vol.Required("map_id"): cv.string,
+            vol.Required("mode"): vol.In(["sweep", "mop", "both", "sweep_then_mop", "profiles"]),
+            vol.Required("passes"): vol.In([1, 2]),
+        }),
+        ("delete_schedule", {vol.Required("schedule_id"): cv.string}),
         ("clean_rooms", {
             vol.Optional("use_profiles"): bool,
             vol.Optional("fan"): vol.In(list(device.core.fan_speeds)),
@@ -186,6 +200,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     entity.style_store = Store(hass, 1, f"{DOMAIN}.rooms.{key}")
     entity.preference_store = Store(hass, 1, f"{DOMAIN}.preferences.{key}")
     entity.preferences = await entity.preference_store.async_load() or {"enabled": True, "floors": {}}
+    entity.schedule_store = Store(hass, 1, f"{DOMAIN}.schedules.{key}")
+    entity.schedules = await entity.schedule_store.async_load() or {}
     entity.wall_store = Store(hass, 1, f"{DOMAIN}.wall_backup.{key}")
     entity.draft_store = Store(hass, 1, f"{DOMAIN}.limit_drafts.{key}")
     entity.drafts = await entity.draft_store.async_load() or {}
@@ -236,6 +252,66 @@ class JonrVacuum(StateVacuumEntity):
         self.async_on_remove(lambda: local.pop(self._host, None))
         self.async_on_remove(self._cancel_station_refresh)
         self.async_on_remove(self._drive_cancel.set)
+        self.async_on_remove(async_track_time_change(self.hass, self._schedule_tick, second=0))
+
+    def _schedule_attrs(self):
+        now = dt_util.now()
+        return [dict(plan, schedule_id=key, next_run=next_run(plan, now))
+                for key, plan in self.schedules.items()]
+
+    async def _store_schedules(self, plans):
+        await self.schedule_store.async_save(plans)
+        self.schedules = plans
+        self._attr_extra_state_attributes = {**(self._attr_extra_state_attributes or {}),
+                                             "schedules": self._schedule_attrs()}
+        self.async_write_ha_state()
+
+    async def async_save_schedule(self, schedule_id, **plan):
+        async with self._lock:
+            old = self.schedules.get(schedule_id, {})
+            if not old and len(self.schedules) >= 20:
+                raise HomeAssistantError("Maximal 20 Zeitpläne")
+            if plan["enabled"] or not old:
+                info = self._map()
+                if plan["map_id"] != info[4] or any(str(i) not in info[2] for i in plan["room_ids"]):
+                    raise HomeAssistantError("Karte oder Raumauswahl nicht mehr gültig")
+                if plan["mode"] == "profiles":
+                    self._room_payloads(plan["map_id"], plan["room_ids"])
+            if plan["enabled"] and any(k != schedule_id and p["enabled"] and p["time"] == plan["time"]
+                                       and set(p["days"]).intersection(plan["days"]) for k, p in self.schedules.items()):
+                raise HomeAssistantError("Zeitpunkt bereits belegt")
+            await self._store_schedules({**self.schedules, schedule_id: {**old, **plan}})
+
+    async def async_delete_schedule(self, schedule_id):
+        async with self._lock:
+            await self._store_schedules({k: p for k, p in self.schedules.items() if k != schedule_id})
+
+    async def _schedule_tick(self, _now):
+        now = dt_util.now()
+        generation = self._stop_generation
+        for key, plan in self.schedules.items():
+            if not due(plan, now):
+                continue
+            async with self._lock:
+                if self.schedules.get(key) is not plan or generation != self._stop_generation:
+                    return
+                # Claim before any robot command, including across restart or a repeated DST hour.
+                claimed = dict(plan, last=now.strftime("%Y-%m-%d %H:%M"), result="Start unbestätigt")
+                await self._store_schedules({**self.schedules, key: claimed})
+            profiles = plan["mode"] == "profiles"
+            try:
+                await self._start_selection(plan["room_ids"], "both" if profiles else plan["mode"],
+                                            plan["map_id"], plan["passes"], use_profiles=profiles,
+                                            scheduled=(key, claimed, generation))
+                result = "Start gesendet"
+            except HomeAssistantError as exc:
+                result = str(exc)[:160]
+            except Exception:
+                result = "Start unbestätigt"
+            async with self._lock:
+                if self.schedules.get(key) is claimed:
+                    await self._store_schedules({**self.schedules, key: dict(claimed, result=result)})
+            return
 
     async def async_name_floor(self, map_id, name):
         async with self._lock:
@@ -350,6 +426,7 @@ class JonrVacuum(StateVacuumEntity):
         self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
         self._attr_extra_state_attributes["jonr_settings"] = read_settings(status, self._device.core)
         self._attr_extra_state_attributes["integration_version"] = VERSION
+        self._attr_extra_state_attributes["schedules"] = self._schedule_attrs()
         self._attr_extra_state_attributes["drive_trace"] = self._drive_trace
         self._dnd = xtl_parse_dnd(status.disturb_time_raw)
         self._attr_extra_state_attributes["quiet_hours"] = xtl_dnd_label(self._dnd)
@@ -742,9 +819,24 @@ class JonrVacuum(StateVacuumEntity):
                                C=profile.get("passes", 1), D=core.routes[profile.get("route", "daily")]))
         return xtl_preference_payloads(int(map_id), params)
 
-    async def _start_selection(self, room_ids, mode, map_id, passes, zone=None, fan=None, water=None, use_profiles=False):
+    async def _start_selection(self, room_ids, mode, map_id, passes, zone=None, fan=None, water=None, use_profiles=False, scheduled=None):
         generation = self._stop_generation
         async with self._lock:
+            if scheduled:
+                key, claim, expected = scheduled
+                if (self._attr_extra_state_attributes or {}).get("active_floor") != map_id:
+                    raise HomeAssistantError("Andere Karte aktiv")
+                if (self.schedules.get(key) is not claim or generation != expected or self._cycle_active
+                        or self._room_job or monotonic() - self._last_request < 15):
+                    raise HomeAssistantError("Roboter beschäftigt")
+                status = await self.hass.async_add_executor_job(self._device.status)
+                now = dt_util.now()
+                if claim["last"] != now.strftime("%Y-%m-%d %H:%M"):
+                    raise HomeAssistantError("Termin verpasst")
+                reason = blocked(status, read_settings(status, self._device.core).get("disturb"),
+                                 xtl_dnd_label(xtl_parse_dnd(status.disturb_time_raw)), now)
+                if reason:
+                    raise HomeAssistantError(reason)
             info = self._map()
             if zone:
                 l, t, r, b = info[1]
@@ -761,7 +853,8 @@ class JonrVacuum(StateVacuumEntity):
                 raise HomeAssistantError("Bitte auf die Rückmeldung des Roboters warten")
             self._last_request = monotonic()
             try:
-                await self.hass.async_add_executor_job(prepare_job, self._device)
+                if not scheduled:
+                    await self.hass.async_add_executor_job(prepare_job, self._device)
                 self._room_job = None
                 if payloads:
                     fan = water = None

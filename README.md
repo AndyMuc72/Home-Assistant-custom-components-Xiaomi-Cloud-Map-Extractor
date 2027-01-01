@@ -1,5 +1,13 @@
 # JONR P20 Pro für Home Assistant
 
+**1.6.0-beta.1 · Zeitpläne**: Kalender unten → Neuer Zeitplan. Name, Uhrzeit und Wochentage festlegen. Räume in Fahrreihenfolge antippen. Gemeinsamen Modus und Durchgänge oder „Raumprofile verwenden“ wählen (experimentell: überträgt beim Start die aktuellen Profile an Xiaomi, bei fehlendem Profil die Standardwerte). Aktivieren und speichern. Zum Bearbeiten den Namen antippen. Unter **Brunnwart → Profile auf Karte** die Profilanzeige umschalten.
+
+Home Assistant speichert bis zu 20 Pläne je Roboter und startet sie nach seiner lokalen Uhrzeit, auch bei geschlossenem Dashboard. Nur angedockt mit mindestens 20 % Akku und aktueller passender Karte. Ruhezeit, laufende Aufträge und Fehler verhindern den Start. Ausgefallene Termine werden nicht nachgeholt. „Start gesendet“ bestätigt nicht den Abschluss. Xiaomi-Zeitpläne laufen unabhängig.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.1/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.1/zeitplaene.mp4)
+
+<img width="220" src="docs/beta160/liste.png" alt="liste"> <img width="220" src="docs/beta160/editor.png" alt="editor"> <img width="220" src="docs/beta160/karte.png" alt="karte">
+
 **Beta 22:** Raum lange drücken oder rechts anklicken, Profil und Route speichern. Beim Start **Raumprofile verwenden** wählen und die Übertragung an Xiaomi bestätigen. Diese experimentelle Funktion kann dort gespeicherte Einstellungen der ausgewählten Räume ersetzen. Ohne Profil gilt Saugen & Wischen, Standard, Mittel, 1×, Täglich. „Reinigung starten“ nutzt gemeinsame Werte. Die Reihenfolge bleibt bei der Moppwäsche sichtbar. Bei Bewegung wird die Live-Karte häufiger abgefragt.
 
 **1.5.3-beta.26** · Raum lange drücken oder rechts anklicken. Modus, Durchgänge, Saugstufe, Wasser und Route einstellen. Unter **Profil auch anwenden auf** weitere Räume auswählen und speichern. Die Profile liegen in Home Assistant. Namen, Farben und Symbole der Zielräume bleiben erhalten. **Profile auf Karte** zeigt die Stufen und Durchgänge. Beim Start **Raumprofile verwenden** ausdrücklich bestätigen (experimentelle Übertragung an Xiaomi).
