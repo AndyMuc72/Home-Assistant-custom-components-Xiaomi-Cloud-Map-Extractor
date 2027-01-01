@@ -1,5 +1,11 @@
 # JONR P20 Pro für Home Assistant
 
+**1.6.0-beta.3**: Im Kartenmenü „Profile auf Karte“ einschalten. Tippe auf die Profilzeile unter der Raumnummer, um diesen Raum zu bearbeiten. Die Nummer selbst wählt den Raum zur Reinigung aus. Neben Saugstufe und Wasser zeigt das Linienmuster die Route (Schnell, Täglich oder Gründlich). ×1 oder ×2 gibt die Durchgänge an.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.3/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.3/raumprofile.mp4)
+
+<img width="240" src="docs/beta163/compact.png" alt="compact"> <img width="240" src="docs/beta163/editor.png" alt="editor">
+
 **1.6.0-beta.2**: Im Kalender startet das Play-Symbol nach Bestätigung eine echte Reinigung, auch bei deaktiviertem Plan. Der nächste Termin bleibt unverändert. Ruhezeit, Kartenprüfung, freie Station und mindestens 20 % Akku gelten weiterhin. Das Kopiersymbol öffnet eine deaktivierte Kopie mit derselben Raumfolge. Uhrzeit anpassen, bei Bedarf aktivieren und speichern. Flaggen stehen jetzt auch in den Auswahllisten für Sprache und Stimme.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.2/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.2/zeitplaene.mp4)

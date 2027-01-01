@@ -1,5 +1,11 @@
 # JONR P20 Pro for Home Assistant
 
+**1.6.0-beta.3**: Enable Profiles on map in the map menu. Tap the compact preset below a room number to edit it. Tap the number itself to select the room for cleaning. The line pattern shows the route (fast, daily or thorough) beside suction and water levels. ×1 or ×2 indicates passes.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.3/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.3/raumprofile.mp4)
+
+<img width="240" src="docs/beta163/compact.png" alt="compact"> <img width="240" src="docs/beta163/editor.png" alt="editor">
+
 **1.6.0-beta.2**: In the calendar, press Play and confirm to run a real cleaning job, even for a disabled schedule. The next run stays unchanged. Quiet hours, map checks, docking and the 20% battery minimum still apply. Duplicate opens a disabled copy with the same room order. Adjust the time, enable if needed and save. Both language and voice menus now show flags.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.2/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.2/zeitplaene.mp4)

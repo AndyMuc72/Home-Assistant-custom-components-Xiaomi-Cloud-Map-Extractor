@@ -616,9 +616,12 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         }
         @keyframes roomPulse{0%,100%{opacity:1}50%{opacity:.42}}
         #robotRing{position:absolute;width:26px;height:26px;border:2px solid #65ffcc;transform:translate(-50%,-50%) scale(var(--inverse,1));border-radius:50%;pointer-events:none;z-index:4;box-shadow:0 0 3px #102535}
-        #pins small{display:none;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);color:white;background:#102535e6;border-radius:6px;padding:2px 4px;white-space:nowrap;pointer-events:none;font-size:10px}
-        #pins.profiles small{display:flex;align-items:center;gap:2px}
-        #pins button small ha-icon{position:static;background:none;--mdc-icon-size:12px}
+        #pins small{display:none;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);color:white;background:#102535e6;border-radius:6px;padding:3px 4px;white-space:nowrap;pointer-events:auto;cursor:pointer;font:600 10px/12px system-ui}
+        #pins.profiles small{display:flex;align-items:center;gap:3px}
+        #pins small:hover{background:#007762}
+        #pins small b{display:inline-flex;align-items:center;gap:0;font-weight:inherit}
+        #pins button small ha-icon{position:static;background:none;padding:0;width:11px;height:11px;font-size:11px!important;--mdc-icon-size:11px}
+        #pins small strong{margin-left:3px;font-weight:inherit}
         #pins .edgeL small{left:0;transform:none}
         #pins .edgeR small{left:auto;right:0;transform:none}
         #copyRooms{max-height:150px;overflow:auto}
@@ -2158,7 +2161,10 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       cancel();
       if(!pin.isConnected||pin.hidden)return;
       if(this.menu!=="prefs")this._openPopup("prefs",this.$("gear"),"Einstellungen");
-      this.editId=id;this.roomTab.click();
+      this.editId=id;
+      if(this.roomTab.getAttribute("aria-pressed")==="true")this._editRoom(id);
+      else this.roomTab.click();
+      this.$("editRoom").scrollIntoView({block:"start"});
     };
     pin.oncontextmenu=e=>{e.preventDefault();open();};
     pin.onpointerdown=e=>{
@@ -2168,7 +2174,13 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       timer=setTimeout(()=>{held=true;open();},550);
     };
     pin.onpointercancel=pin.onpointerleave=pin.onpointerup=cancel;
-    pin.addEventListener("click",e=>{if(held){held=false;e.stopImmediatePropagation();}},true);
+    pin.addEventListener("click",e=>{
+      if(held){held=false;e.stopImmediatePropagation();return;}
+      if(e.target.closest("small")){
+        e.stopImmediatePropagation();
+        open();
+      }
+    },true);
   }
   _area(){
     const area=this.vac?.attributes?.clean_area;
@@ -2741,11 +2753,24 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         const badge=document.createElement("small");
         const add=(icon,level)=>{
           const el=document.createElement("ha-icon");
-          el.setAttribute("icon","mdi:"+icon);badge.append(el,String(level));
+          const pair=document.createElement("b");
+          el.setAttribute("icon","mdi:"+icon);pair.append(el,String(level));badge.append(pair);
         };
         if(s.mode!=="mop")add("fan",["quiet","standard","strong","turbo"].indexOf(s.fan||"standard")+1);
         if(s.mode!=="sweep")add("water",["low","mid","high"].indexOf(s.water||"mid")+1);
-        badge.append(" ×"+(s.passes||1));pin.append(badge);
+        const route=s.route||"daily";
+        const path={fast:"M3 4H7V12H17V20H21",daily:"M3 20V4H9V20H15V4H21",fine:"M2 20V4H7V20H12V4H17V20H22V4"}[route];
+        const mark=document.createElementNS("http://www.w3.org/2000/svg","svg");
+        mark.setAttribute("viewBox","0 0 24 24");
+        mark.setAttribute("width","12");mark.setAttribute("height","12");
+        const line=document.createElementNS(mark.namespaceURI,"path");
+        line.setAttribute("d",path);line.setAttribute("fill","none");line.setAttribute("stroke","currentColor");
+        line.setAttribute("stroke-width","2.5");line.setAttribute("stroke-linejoin","round");
+        mark.append(line);
+        const passes=document.createElement("strong");
+        passes.textContent="×"+(s.passes||1);
+        badge.title=[...this.$("editRoute").options].find(o=>o.value===route)?.textContent||route;
+        badge.append(mark,passes);pin.append(badge);
         if(s.icon){
           const icon=document.createElement("ha-icon");
           icon.setAttribute("icon","mdi:"+s.icon);pin.append(icon);
