@@ -564,6 +564,11 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
           border-radius:50%;pointer-events:none}
         #pins button[data-order]{opacity:1}
         #pins button[data-next]{background:#52f5df;color:#092933;box-shadow:0 0 0 2px #12354a}
+        #pins.cleaning button[data-cleaning]{opacity:1;background:#007762;color:white;box-shadow:0 0 0 2px #65ffcc}
+        @media(prefers-reduced-motion:no-preference){
+          #pins button[data-cleaning]:not(:hover,:focus-visible){animation:roomPulse 1.6s ease-in-out infinite}
+        }
+        @keyframes roomPulse{0%,100%{opacity:1}50%{opacity:.42}}
         #dock{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse,1));border:none;
           padding:0;background:transparent;width:34px;height:34px;min-height:0;border-radius:50%;z-index:3}
         #dock[data-color]::before{content:"";position:absolute;inset:5px;border-radius:50%;
@@ -2502,7 +2507,8 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     }
     for (const {id,pin} of this.buttons) {
       const pos = b.room_points?.[id];
-      pin.hidden = !pos || id===cleaningRoom;
+      pin.hidden = !pos;
+      pin.toggleAttribute("data-cleaning",id===cleaningRoom);
       if (pin.hidden) continue;
       const [x,y] = pos;
       pin.style.left = x+"%"; pin.style.top = y+"%";

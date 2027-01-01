@@ -2,6 +2,8 @@
 
 **Beta 22:** Long-press or right-click a room and save its preset and route. Choose **Use room presets** at start and confirm the experimental upload. This can replace Xiaomi preferences for selected rooms. Rooms without presets use vacuum and mop, standard suction, medium water, one pass and daily route. The regular start uses shared settings. Room order stays visible during mop washing. Live map polling follows movement.
 
+**Beta.23:** The current room number pulses green during cleaning. With reduced motion enabled it stays green without pulsing.
+
 <img src="docs/beta22/moppwaesche.png" width="300" alt="Order during mop washing"> <img src="docs/beta22/profile.png" width="300" alt="Preset launch">
 
 **Beta 21:** Rooms > Last job restores the last submitted selection, order and settings without starting a run. Check Not visited yet before starting: passing through a room counts as a visit. Long-press or right-click a room number to save its preset. Mixed presets need shared settings per job. Replacement cleaning waits for readiness; resume continues a confirmed pause.
