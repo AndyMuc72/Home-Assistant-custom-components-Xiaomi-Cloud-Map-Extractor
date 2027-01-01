@@ -100,6 +100,10 @@ def annotate(data, options, names, cleaning, docked=False):
         pen.polygon([(u+r*x,v+r*y) for x,y in
                      [(0.2,-.75),(-.48,.08),(-.05,.08),(-.2,.75),(.48,-.1),(.05,-.1)]], fill="white")
     at_station = docked and dock
+    data._jonr_robot_point = (
+        [50 + 100 * robot[0] / image.width, 50 + 100 * robot[1] / image.height]
+        if not at_station and robot and fallback.get("vacuum_position_source") == "map" else None
+    )
     if not at_station and robot:
         import math
         dx, dy, r, angle = robot

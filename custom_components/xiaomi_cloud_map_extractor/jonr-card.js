@@ -1,5 +1,7 @@
 class JonrRoomCard extends HTMLElement {
   static labels=new Map(`Sprache|Language|Langue|Мова|语言|Язык|Idioma|Idioma
+Profile auf Karte|Profiles on map|Profils sur la carte|Профілі на карті|地图上的配置|Профили на карте|Perfiles en el mapa|Perfis no mapa
+Profil auch anwenden auf|Also apply profile to|Appliquer aussi le profil à|Також застосувати профіль до|同时应用到|Также применить профиль к|Aplicar también el perfil a|Também aplicar perfil a
 Diagnose|Diagnostics|Diagnostic|Діагностика|诊断|Диагностика|Diagnóstico|Diagnóstico
 Verlauf|History|Historique|Історія|历史记录|История|Historial|Histórico
 Ortung läuft|Locating|Localisation|Пошук позиції|定位中|Поиск позиции|Localizando|Localizando
@@ -564,11 +566,22 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
           border-radius:50%;pointer-events:none}
         #pins button[data-order]{opacity:1}
         #pins button[data-next]{background:#52f5df;color:#092933;box-shadow:0 0 0 2px #12354a}
-        #pins.cleaning button[data-cleaning]{opacity:1;background:#007762;color:white;box-shadow:0 0 0 2px #65ffcc}
         @media(prefers-reduced-motion:no-preference){
-          #pins button[data-cleaning]:not(:hover,:focus-visible){animation:roomPulse 1.6s ease-in-out infinite}
+          #route .now[data-cleaning]{animation:roomPulse 1.6s ease-in-out infinite}
         }
         @keyframes roomPulse{0%,100%{opacity:1}50%{opacity:.42}}
+        #robotRing{position:absolute;width:26px;height:26px;border:2px solid #65ffcc;transform:translate(-50%,-50%) scale(var(--inverse,1));border-radius:50%;pointer-events:none;z-index:4;box-shadow:0 0 3px #102535}
+        #pins small{display:none;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);color:white;background:#102535e6;border-radius:6px;padding:2px 4px;white-space:nowrap;pointer-events:none;font-size:10px}
+        #pins.profiles small{display:flex;align-items:center;gap:2px}
+        #pins button small ha-icon{position:static;background:none;--mdc-icon-size:12px}
+        #pins .edgeL small{left:0;transform:none}
+        #pins .edgeR small{left:auto;right:0;transform:none}
+        #copyRooms{max-height:150px;overflow:auto}
+        #roomEditor #copyRooms label{justify-content:flex-start;gap:8px;min-height:36px}
+        #roomEditor label[hidden],#roomEditor select[hidden]{display:none}
+        #roomEditor .steps{display:flex;gap:3px;flex-basis:58%}
+        #roomEditor .steps button{flex:1;min-width:0;padding:2px;height:36px}
+        #roomEditor .steps button[aria-pressed=true]{background:#007762;color:white}
         #dock{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse,1));border:none;
           padding:0;background:transparent;width:34px;height:34px;min-height:0;border-radius:50%;z-index:3}
         #dock[data-color]::before{content:"";position:absolute;inset:5px;border-radius:50%;
@@ -732,7 +745,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       if(key==="water")fill.setAttribute("icon","mdi:water");
       btn.append(fill);
     }
-    icon("tools","remote","Fernsteuerung","gamepad-variant-outline",e=>this._openPopup("remote",e.currentTarget,"Fernsteuerung"));
+    this.$("map").insertAdjacentHTML("beforeend",'<div id="robotRing" hidden></div>');
     icon("tools","languageBtn","Sprache","translate",e=>this._openPopup("languages",e.currentTarget,"Sprache"));
     this._preferences(icon);
     this.$("view").insertAdjacentHTML("beforeend",'<button id="floorMenu" title="Kartenverwaltung"><ha-icon icon="mdi:map-outline"></ha-icon><span></span></button>');
@@ -1328,6 +1341,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       <div class="line"><input type="text" id="floorName" maxlength="40" placeholder="Name in Home Assistant" aria-label="Kartenname in Home Assistant"><button id="saveFloor">Benennen</button></div>
       <p>Etagenwechsel in Xiaomi Home. Bearbeitung der aktiven Karte:</p>
       <label>Raum<select id="editRoom"></select></label>
+      <label>Profile auf Karte<input id="showProfiles" type="checkbox"></label>
       <label>Name<input id="editName" type="text" maxlength="40"></label>
       <label>Kategorie<select id="editCategory"></select></label>
       <label>Symbol<select id="editIcon"></select></label>
@@ -1338,6 +1352,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       <label>Routenpräferenz<select id="editRoute"><option value="fast">Schnell</option><option value="daily">Täglich</option><option value="fine">Gründlich</option></select></label>
       <div class="line" id="swatches" role="group" aria-label="Raumfarbe"></div>
       <div id="roomPreview"></div>
+      <details id="copyPanel"><summary>Profil auch anwenden auf</summary><div id="copyRooms"></div></details>
       <div class="line"><button id="roomReset">Zurücksetzen</button><button id="roomSave">Speichern</button></div>`;
     const categories={"":"Keine",Wohnzimmer:"sofa",Schlafzimmer:"bed",Küche:"stove",
       Badezimmer:"shower",Flur:"door",Kinderzimmer:"teddy-bear",Büro:"desk",Esszimmer:"table-chair",
@@ -1353,6 +1368,13 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     list.onchange=()=>{name.value=this.vac?.attributes?.known_floors?.[list.value]||"";};
     this.$("saveFloor").onclick=()=>this._preferenceAction("name_floor",{map_id:list.value,name:name.value.trim()});
     this.$("editRoom").onchange=e=>this._editRoom(e.target.value);
+    const show=this.$("showProfiles"),profileKey="jonr-profiles:"+this.cfg.entity;
+    try{show.checked=localStorage.getItem(profileKey)==="1";}catch{}
+    this.$("pins").classList.toggle("profiles",show.checked);
+    show.onchange=()=>{
+      this.$("pins").classList.toggle("profiles",show.checked);
+      try{localStorage.setItem(profileKey,show.checked?"1":"0");}catch{}
+    };
     this.$("editCategory").onchange=e=>{
       this.$("editIcon").value=e.target.value?categories[e.target.value]:"";
       this._roomPreview();
@@ -1371,12 +1393,37 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     for(const [key,levels] of [["Fan",["quiet","standard","strong","turbo"]],["Water",["low","mid","high"]]]){
       for(const level of levels)this.$("edit"+key).add(new Option(this._levelName(level),level));
     }
+    const syncSteps=[];
+    for(const [field,icon] of [["editFan","fan"],["editWater","water"],["editPasses",""]]){
+      const select=this.$(field),group=document.createElement("div");
+      group.className="steps";
+      select.hidden=true;
+      select.after(group);
+      for(const [index,opt] of [...select.options].entries()){
+        const button=document.createElement("button");
+        button.type="button";button.title=opt.textContent;button.setAttribute("aria-label",button.title);
+        if(icon){
+          const symbol=document.createElement("ha-icon");
+          symbol.setAttribute("icon","mdi:"+icon);button.append(symbol,String(index+1));
+        }else button.textContent=opt.textContent;
+        button.onclick=e=>{e.preventDefault();select.value=opt.value;syncSteps.forEach(sync=>sync());};
+        group.append(button);
+        syncSteps.push(()=>{
+          button.disabled=select.disabled;
+          button.setAttribute("aria-pressed",String(select.value===opt.value));
+        });
+      }
+    }
     this.$("editMode").onchange=()=>{
       const mode=this.$("editMode").value;
       this.$("editPasses").disabled=!mode;
       this.$("editRoute").disabled=!mode||mode==="sweep_then_mop";
       this.$("editWater").disabled=!mode||mode==="sweep";
       this.$("editFan").disabled=!mode||mode==="mop";
+      this.$("copyPanel").hidden=!mode;
+      this.$("editFan").parentElement.hidden=mode==="mop";
+      this.$("editWater").parentElement.hidden=mode==="sweep";
+      syncSteps.forEach(sync=>sync());
     };
     this.$("roomSave").onclick=()=>this._saveRoom(false);
     this.$("roomReset").onclick=()=>this._saveRoom(true);
@@ -1838,6 +1885,15 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     for(const [key,name] of Object.entries(this.rooms||{}))select.add(new Option(key+" · "+name,key));
     if(Object.hasOwn(this.rooms||{},id))select.value=id;
     this.editId=select.value;
+    const targets=this.$("copyRooms");
+    targets.replaceChildren();
+    this.$("copyPanel").open=false;
+    for(const [key,name] of Object.entries(this.rooms||{})){
+      if(key===this.editId)continue;
+      const label=document.createElement("label"),box=document.createElement("input");
+      box.type="checkbox";box.value=key;
+      label.append(box,key+" · "+name);targets.append(label);
+    }
     this.editMap=this.mapId;
     this.$("roomHeading").textContent="Kartenverwaltung · Karte "+(this.mapId||"–");
     const s=style||this.styles?.[this.editId]||{};
@@ -1877,6 +1933,10 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       icon:this.$("editIcon").value,color:this.editColor,mode:this.$("editMode").value,
       passes:Number(this.$("editPasses").value),fan:this.$("editFan").value,water:this.$("editWater").value,
       route:this.$("editRoute").value};
+    if(style.mode){
+      const ids=[...this.$("copyRooms").querySelectorAll(":checked")].map(b=>Number(b.value));
+      if(ids.length)style.copy_to=ids;
+    }
     this.roomSaving=true;this._roomPreview();this._feedback("pending");
     try{
       await this.h.callService("xiaomi_cloud_map_extractor","set_room_style",
@@ -2368,7 +2428,14 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       (!b.jonr_control || b.jonr_control===this.cfg.entity) &&
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
     this.mapMismatch=!!this.mapId&&!!a.jonr_map_id&&String(this.mapId)!==String(a.jonr_map_id);
-    const revision=JSON.stringify([map?.state,b.vacuum_position_source,b.vacuum_position?.x,b.vacuum_position?.y]);
+    const pointLive=b.robot_point,ring=this.$("robotRing");
+    ring.hidden=!valid || !["cleaning","returning"].includes(vac?.state) ||
+      b.vacuum_position_source!=="map" || !Array.isArray(pointLive) || pointLive.length!==2 ||
+      !pointLive.every(n=>Number.isFinite(n)&&n>=0&&n<=100);
+    if(!ring.hidden){
+      ring.style.left=pointLive[0]+"%";ring.style.top=pointLive[1]+"%";
+    }
+    const revision=JSON.stringify([map?.state,b.vacuum_position_source,b.vacuum_position?.x,b.vacuum_position?.y,pointLive]);
     const frameKey=valid ? JSON.stringify([this.mapId,url,revision]) : null;
     if(this.frame!==frameKey){
       this.frame=frameKey;
@@ -2462,7 +2529,16 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         pin.firstElementChild.textContent=name;
         pin.setAttribute("aria-label",id+" "+name);
         item.textContent=id+" · "+name+(s.category?" · "+s.category:"");
+        pin.querySelector("small")?.remove();
         pin.querySelector("ha-icon")?.remove();
+        const badge=document.createElement("small");
+        const add=(icon,level)=>{
+          const el=document.createElement("ha-icon");
+          el.setAttribute("icon","mdi:"+icon);badge.append(el,String(level));
+        };
+        if(s.mode!=="mop")add("fan",["quiet","standard","strong","turbo"].indexOf(s.fan||"standard")+1);
+        if(s.mode!=="sweep")add("water",["low","mid","high"].indexOf(s.water||"mid")+1);
+        badge.append(" ×"+(s.passes||1));pin.append(badge);
         if(s.icon){
           const icon=document.createElement("ha-icon");
           icon.setAttribute("icon","mdi:"+s.icon);pin.append(icon);
@@ -2483,12 +2559,13 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       dock.toggleAttribute("data-color",!!color);
       dock.style.setProperty("--pulse",color||"transparent");
     }else if(this.menu==="dock")this._closePopup();
-    const cleaningRoom = vac?.state==="cleaning" ? String(b.jonr_room??a.current_room_id) : null;
+    const room=(valid?b.jonr_room:null)??a.current_room_id;
+    const cleaningRoom = vac?.state==="cleaning" && room!=null && !this._washing() ? String(room) : null;
     this.cleaningRoom=cleaningRoom;
     const job=a.room_job;
     const washing=this._washing();
     if(job && (job.map===(this.mapId||a.jonr_map_id)) && (washing||["cleaning","paused"].includes(vac?.state))){
-      const prior=this.plan?.map===job.map && String(this.plan.ids)===String(job.ids)?this.plan:null;
+      const prior=this.plan?.map===job.map && this.plan.job_id===job.job_id && String(this.plan.ids)===String(job.ids)?this.plan:null;
       this.plan={...job,seen:new Set([...job.seen,...(prior?.seen||[])]),last:prior?.last,started:true};
     }
     const last=a.last_room_job;
@@ -2497,8 +2574,9 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       this._applyProfile(last);
     }
     if(this.plan && !washing){
-      if(this.plan.map!==this.mapId || ["returning","error"].includes(vac?.state) ||
-        (["idle","docked"].includes(vac?.state) && (this.plan.started || Date.now()>this.plan.until))){
+      const ended=vac?.state==="returning" ||
+        (["idle","docked"].includes(vac?.state) && (this.plan.started || Date.now()>this.plan.until));
+      if((this.mapId && this.plan.map!==this.mapId) || vac?.state==="error" || (!job && ended)){
         this.plan=null;
       }else if(cleaningRoom){
         this.plan.started=true;
@@ -2507,8 +2585,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     }
     for (const {id,pin} of this.buttons) {
       const pos = b.room_points?.[id];
-      pin.hidden = !pos;
-      pin.toggleAttribute("data-cleaning",id===cleaningRoom);
+      pin.hidden = !pos || id===cleaningRoom;
       if (pin.hidden) continue;
       const [x,y] = pos;
       pin.style.left = x+"%"; pin.style.top = y+"%";
@@ -2533,7 +2610,9 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     const state=this.vac?.state,a=this.vac?.attributes||{},status=this.$("status");
     const levels=this.$("headLevels"),row=this.$("route"),paused=state==="paused";
     const active=state==="cleaning"||paused;
-    levels.replaceChildren();row.replaceChildren();
+    levels.replaceChildren();
+    const previous=row.querySelector(".now")?.parentElement;
+    const routeItems=[];
     const progress=this.$("roomProgress");
     progress.textContent="";
     progress.removeAttribute("title");
@@ -2568,12 +2647,19 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       }
       if(current && (this.rooms?.[current]||washing))ids.unshift(current);
       for(const id of ids){
-        const item=document.createElement("span"),number=document.createElement("b");
+        const reuse=id===current && previous?.firstChild?.textContent===id;
+        const item=reuse?previous:document.createElement("span"),number=reuse?item.firstChild:document.createElement("b");
         number.textContent=id;number.className=id===current?"now":id===next?"next":"";
+        number.toggleAttribute("data-cleaning",id===current && !washing && !paused);
         item.title=this.rooms?.[id]||"Raum "+id;
-        item.append(number);row.append(item);
+        if(!reuse)item.append(number);
+        routeItems.push(item);
       }
     }
+    if(previous && routeItems[0]===previous){
+      while(row.lastChild!==previous)row.lastChild.remove();
+      row.append(...routeItems.slice(1));
+    }else row.replaceChildren(...routeItems);
     status.textContent=(this.map?.attributes?.map_stale?"Karte veraltet · ":"")+(text||"");
     status.title=status.textContent;
     this._fitRoute();

@@ -2,7 +2,13 @@
 
 **Beta 22:** Raum lange drücken oder rechts anklicken, Profil und Route speichern. Beim Start **Raumprofile verwenden** wählen und die Übertragung an Xiaomi bestätigen. Diese experimentelle Funktion kann dort gespeicherte Einstellungen der ausgewählten Räume ersetzen. Ohne Profil gilt Saugen & Wischen, Standard, Mittel, 1×, Täglich. „Reinigung starten“ nutzt gemeinsame Werte. Die Reihenfolge bleibt bei der Moppwäsche sichtbar. Bei Bewegung wird die Live-Karte häufiger abgefragt.
 
-**Beta.23:** Die aktuelle Raumnummer pulsiert beim Reinigen grün. Bei reduzierter Bewegung bleibt sie dauerhaft grün.
+**1.5.3-beta.26** · Raum lange drücken oder rechts anklicken. Modus, Durchgänge, Saugstufe, Wasser und Route einstellen. Unter **Profil auch anwenden auf** weitere Räume auswählen und speichern. Die Profile liegen in Home Assistant. Namen, Farben und Symbole der Zielräume bleiben erhalten. **Profile auf Karte** zeigt die Stufen und Durchgänge. Beim Start **Raumprofile verwenden** ausdrücklich bestätigen (experimentelle Übertragung an Xiaomi).
+
+Nur die aktuelle Nummer in der Kopfzeile pulsiert. Auf der Karte bleibt sie ausgeblendet. Der grüne Ring kennzeichnet eine gemeldete Live-Position. Die Fernbedienung ist vorerst ausgeblendet, da beim Fahren eine neue Karte entstehen kann.
+
+[Offline demo](docs/beta26/demo.html) · [Video](docs/beta26/profile.mp4)
+
+<img src="docs/beta26/live.png" width="270" alt="Live"> <img src="docs/beta26/editor.png" width="270" alt="Editor">
 
 <img src="docs/beta22/moppwaesche.png" width="300" alt="Moppwäsche mit Reihenfolge"> <img src="docs/beta22/profile.png" width="300" alt="Profilstart">
 

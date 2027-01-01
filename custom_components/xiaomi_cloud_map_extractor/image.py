@@ -93,6 +93,7 @@ class XiaomiCloudMapExtractorImageEntity(XiaomiCloudMapExtractorEntity, ImageEnt
                 attrs["trace_points"] = map_data.path.point_length if map_data.path else 0
                 attrs["room_points"] = map_data._jonr_points
                 attrs["dock_point"] = getattr(map_data, "_jonr_dock_point", None)
+                attrs["robot_point"] = getattr(map_data, "_jonr_robot_point", None)
                 attrs.update({k:v for k,v in getattr(map_data, "_jonr_positions", {}).items()
                               if not k.startswith("_")})
                 attrs["zone_frame"] = getattr(map_data, "_jonr_zone_frame", None)

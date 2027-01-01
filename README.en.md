@@ -2,7 +2,13 @@
 
 **Beta 22:** Long-press or right-click a room and save its preset and route. Choose **Use room presets** at start and confirm the experimental upload. This can replace Xiaomi preferences for selected rooms. Rooms without presets use vacuum and mop, standard suction, medium water, one pass and daily route. The regular start uses shared settings. Room order stays visible during mop washing. Live map polling follows movement.
 
-**Beta.23:** The current room number pulses green during cleaning. With reduced motion enabled it stays green without pulsing.
+**1.5.3-beta.26** · Long-press or right-click a room. Set mode, passes, suction, water and route. Choose additional rooms under **Also apply profile to** and save. Home Assistant keeps the profiles without replacing target names, colours or icons. Enable **Profiles on map** to show levels and passes. Confirm **Use room presets** at start for experimental transfer to Xiaomi.
+
+Only the current number in the header pulses. Its map pin is hidden. A green ring indicates a reported live position. Remote control is temporarily hidden because driving may create a new map.
+
+[Offline demo](docs/beta26/demo.html) · [Video](docs/beta26/profile.mp4)
+
+<img src="docs/beta26/live.png" width="270" alt="Live"> <img src="docs/beta26/editor.png" width="270" alt="Editor">
 
 <img src="docs/beta22/moppwaesche.png" width="300" alt="Order during mop washing"> <img src="docs/beta22/profile.png" width="300" alt="Preset launch">
 

@@ -134,6 +134,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             ["forward", "left", "right", "stop", "exit", "spot", "undock", "refresh", "keep", "release"]),
             vol.Optional("session"): vol.All(cv.string, vol.Length(min=8, max=64))}),
         ("set_room_style", {
+            vol.Optional("copy_to"): vol.All([vol.All(int, vol.Range(min=3, max=63))], vol.Length(max=60)),
             vol.Optional("route"): vol.In(["fast", "daily", "fine"]),
             vol.Optional("mode"): vol.In(["", "sweep", "mop", "both", "sweep_then_mop"]),
             vol.Optional("passes"): vol.In([1, 2]),
@@ -260,6 +261,8 @@ class JonrVacuum(StateVacuumEntity):
                 self._cycle_count = count if count is not None else self._cycle_count
             self._cycle_active = True
             self._cycle_wet |= raw in (4, 5) or status.mode_raw in (0, 2)
+        elif getattr(status, "station_status_raw", None) == "WashMop" or raw in (12, 21):
+            return
         elif raw in (1, 8, 14, 16):
             self._cycle_active = self._cycle_wet = False
         elif self._cycle_active and raw in (9, 13, 18):
@@ -698,9 +701,15 @@ class JonrVacuum(StateVacuumEntity):
             if not info or map_id in ("", "None", "0") or info[4] != map_id or rid not in info[2]:
                 raise HomeAssistantError("Karte oder Raum nicht mehr verfügbar")
             rooms = dict(self.styles.get(map_id, {}))
+            targets = {str(n) for n in fields.get("copy_to", [])} - {rid}
+            if targets and (not fields.get("mode") or not targets.issubset(info[2])):
+                raise HomeAssistantError("Ungültiges Profil oder Zielraum nicht mehr verfügbar")
             style = {k: fields[k] for k in ("name", "category", "icon", "color") if fields.get(k)}
             if fields.get("mode"):
-                style.update({k: fields[k] for k in ("mode", "passes", "fan", "water", "route") if fields.get(k)})
+                profile = {k: fields[k] for k in ("mode", "passes", "fan", "water", "route") if fields.get(k)}
+                style.update(profile)
+                for target in targets:
+                    rooms[target] = {**rooms.get(target, {}), **profile}
             if style:
                 rooms[rid] = style
             else:
@@ -777,7 +786,7 @@ class JonrVacuum(StateVacuumEntity):
                 settings = dict(ids=list(map(str, room_ids)), mode=mode, map=map_id, passes=passes or 1,
                                 use_profiles=bool(payloads), fan=fan or self._attr_fan_speed,
                                 water=water or {0:"low", 1:"mid", 2:"high"}.get(attrs.get("water_level_raw")))
-                self._room_job = dict(settings, seen=[], started=False)
+                self._room_job = dict(settings, seen=[], started=False, job_id=str(monotonic()))
                 self.preferences.setdefault("last_jobs", {})[str(map_id)] = settings
                 self._attr_extra_state_attributes = {**attrs, "room_job": self._room_job, "last_room_job": settings}
                 self.async_write_ha_state()

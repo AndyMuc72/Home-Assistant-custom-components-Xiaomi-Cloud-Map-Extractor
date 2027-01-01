@@ -183,6 +183,12 @@ set_room_style:
       required: true
       selector:
         text:
+    copy_to:
+      name: Additional room IDs
+      description: Copy only the cleaning profile to these rooms on the same map.
+      example: "[7, 8]"
+      selector:
+        object:
     room_id:
       name: Raumnummer
       required: true
