@@ -1,5 +1,11 @@
 # JONR P20 Pro für Home Assistant
 
+**1.6.0-beta.2**: Im Kalender startet das Play-Symbol nach Bestätigung eine echte Reinigung, auch bei deaktiviertem Plan. Der nächste Termin bleibt unverändert. Ruhezeit, Kartenprüfung, freie Station und mindestens 20 % Akku gelten weiterhin. Das Kopiersymbol öffnet eine deaktivierte Kopie mit derselben Raumfolge. Uhrzeit anpassen, bei Bedarf aktivieren und speichern. Flaggen stehen jetzt auch in den Auswahllisten für Sprache und Stimme.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.2/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.2/zeitplaene.mp4)
+
+<img width="220" src="docs/beta162/liste.png" alt="liste"> <img width="220" src="docs/beta162/kopie.png" alt="kopie"> <img width="220" src="docs/beta162/voice.png" alt="voice">
+
 **1.6.0-beta.1 · Zeitpläne**: Kalender unten → Neuer Zeitplan. Name, Uhrzeit und Wochentage festlegen. Räume in Fahrreihenfolge antippen. Gemeinsamen Modus und Durchgänge oder „Raumprofile verwenden“ wählen (experimentell: überträgt beim Start die aktuellen Profile an Xiaomi, bei fehlendem Profil die Standardwerte). Aktivieren und speichern. Zum Bearbeiten den Namen antippen. Unter **Brunnwart → Profile auf Karte** die Profilanzeige umschalten.
 
 Home Assistant speichert bis zu 20 Pläne je Roboter und startet sie nach seiner lokalen Uhrzeit, auch bei geschlossenem Dashboard. Nur angedockt mit mindestens 20 % Akku und aktueller passender Karte. Ruhezeit, laufende Aufträge und Fehler verhindern den Start. Ausgefallene Termine werden nicht nachgeholt. „Start gesendet“ bestätigt nicht den Abschluss. Xiaomi-Zeitpläne laufen unabhängig.

@@ -1,5 +1,8 @@
 class JonrRoomCard extends HTMLElement {
   static labels=new Map(`Sprache|Language|Langue|Мова|语言|Язык|Idioma|Idioma
+Jetzt starten|Run now|Démarrer maintenant|Запустити зараз|立即运行|Запустить сейчас|Iniciar ahora|Iniciar agora
+Duplizieren|Duplicate|Dupliquer|Дублювати|复制|Дублировать|Duplicar|Duplicar
+Kopie|Copy|Copie|Копія|副本|Копия|Copia|Cópia
 Zeitpläne|Schedules|Plannings|Розклади|计划|Расписания|Horarios|Agendamentos
 Neuer Zeitplan|New schedule|Nouveau planning|Новий розклад|新建计划|Новое расписание|Nuevo horario|Novo agendamento
 Uhrzeit|Time|Heure|Час|时间|Время|Hora|Hora
@@ -164,6 +167,11 @@ Deutsch|German|Allemand|Німецька|德语|Немецкий|Alemán|Alemão
 Englisch|English|Anglais|Англійська|英语|Английский|Inglés|Inglês
 Französisch|French|Français|Французька|法语|Французский|Francés|Francês
 Chinesisch|Chinese|Chinois|Китайська|中文|Китайский|Chino|Chinês
+Chinesisch (TW)|Chinese (TW)|Chinois (TW)|Китайська (TW)|中文（台湾）|Китайский (TW)|Chino (TW)|Chinês (TW)
+Italienisch|Italian|Italien|Італійська|意大利语|Итальянский|Italiano|Italiano
+Polnisch|Polish|Polonais|Польська|波兰语|Польский|Polaco|Polaco
+Vietnamesisch|Vietnamese|Vietnamien|В’єтнамська|越南语|Вьетнамский|Vietnamita|Vietnamita
+Koreanisch|Korean|Coréen|Корейська|韩语|Корейский|Coreano|Coreano
 Punktreinigung|Spot cleaning|Nettoyage localisé|Точкове прибирання|定点清扫|Точечная уборка|Limpieza puntual|Limpeza localizada
 Raumnummern|Room numbers|Numéros des pièces|Номери кімнат|房间编号|Номера комнат|Números de habitaciones|Números das divisões
 Kartierung|Mapping|Cartographie|Картографування|建图|Создание карты|Mapeo|Mapeamento
@@ -392,6 +400,17 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         #prefs h3{margin:10px 0 4px;font-size:15px}
         #prefs label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:13px}
         #prefs select{flex:0 0 47%;font-size:13px;padding:4px;min-height:34px}
+        #prefs .flagRow{display:flex;align-items:flex-start;justify-content:space-between;font-size:13px;padding:5px 0;gap:6px}
+        #prefs .flagRow>span{padding-top:10px}
+        #prefs .flagRow select,#languageFlag{display:none}
+        #prefs .flagRow details{width:60%;min-width:0;border:1px solid #8886;border-radius:6px}
+        #prefs .flagRow summary,#prefs .flagRow button{display:flex;align-items:center;gap:7px;cursor:pointer;min-height:36px;padding:4px 7px;box-sizing:border-box;overflow-wrap:anywhere}
+        #prefs .flagRow summary:after{content:"▾";margin-left:auto}
+        #prefs .flagRow svg{width:22px;height:15px;flex:none;border-radius:2px}
+        #prefs .flagRow button{width:100%;border:0;background:transparent;text-align:left;font-size:13px}
+        #prefs .flagRow button:hover{background:#8883}
+        #prefs .flagRow button[aria-pressed=true]{background:#007762;color:white}
+        #prefs .flagRow details>div{max-height:190px;overflow:auto}
         #prefs input[type=checkbox]{appearance:none;flex:none;width:38px;height:22px;border-radius:12px;background:#80878e;cursor:pointer}
         #prefs input[type=checkbox]:before{content:"";display:block;width:16px;height:16px;background:white;border-radius:50%;margin:3px}
         #prefs input:checked{background:#0085ad}
@@ -551,6 +570,8 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         .scheduleRow{display:flex;align-items:center;gap:3px;margin:6px 0}
         #choices .scheduleRow button{border-radius:5px;flex:1;min-width:0;text-align:center;padding:3px}
         #choices .scheduleRow .scheduleTitle{flex:6;text-align:left;font-weight:bold}
+        #choices .scheduleRow button[title]{flex:0 0 38px;min-height:40px}
+        #choices .scheduleRow .runNow:not(:disabled){color:#38cda0}
         #choices #schedulePanel .primary{background:#007762;color:white;text-align:center;border-radius:6px;flex:4}
         #choices .scheduleRooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:7px 0;max-height:160px;overflow:auto}
         #choices .scheduleRooms button{border:1px solid #8885;border-radius:5px;overflow-wrap:anywhere;font-size:12px}
@@ -782,9 +803,10 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     const language=this.$("language"),storageKey="jonr-language:"+this.cfg.entity;
     try{language.value=localStorage.getItem(storageKey)||"de";}catch{}
     if(!language.value)language.value="de";
-    this.$("languageFlag").innerHTML=this._flag(language.value);
+    this._flagPicker(language);
+    this._flagPicker(this.$("pref-voice_language"));
     language.onchange=()=>{
-      this.$("languageFlag").innerHTML=this._flag(language.value);
+      language.syncFlag();
       try{localStorage.setItem(storageKey,language.value);}catch{}
       this._language(language.value);
     };
@@ -894,8 +916,51 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       this.$("extra").hidden=true;
     }
   }
+  _flagPicker(select){
+    const codes={german:"de",english:"en",chinese:"zh",chinese_tw:"tw",russian:"ru",italian:"it",
+      french:"fr",polish:"pl",spanish:"es",korean:"kr",vietnamese:"vn"};
+    const old=select.parentElement,row=document.createElement("div");
+    row.className="flagRow";
+    const title=document.createElement("span");title.textContent=old.firstChild.textContent;
+    old.replaceWith(row);
+    const picker=document.createElement("details"),summary=document.createElement("summary"),list=document.createElement("div");
+    row.append(title,select,picker);picker.append(summary,list);
+    const paint=(el,opt)=>{
+      el.innerHTML=opt?.value?this._flag(codes[opt.value]||opt.value):"";
+      el.append(opt?.textContent||"–");
+      if(select.id==="language")el.dataset.language=opt?.value||"";
+    };
+    for(const opt of select.options){
+      const b=document.createElement("button");b.type="button";b.value=opt.value;paint(b,opt);
+      b.onclick=()=>{
+        if(select.disabled)return;
+        picker.open=false;summary.focus({preventScroll:true});
+        if(select.value===b.value)return;
+        select.value=b.value;select.syncFlag();
+        select.dispatchEvent(new Event("change"));
+      };
+      list.append(b);
+    }
+    summary.onclick=e=>{if(select.disabled)e.preventDefault();};
+    picker.onkeydown=e=>{if(e.key==="Escape"&&picker.open){e.stopPropagation();picker.open=false;summary.focus();}};
+    picker.onfocusout=e=>{if(!picker.contains(e.relatedTarget))picker.open=false;};
+    select.syncFlag=()=>{
+      if(summary.dataset.value!==select.value){
+        summary.dataset.value=select.value;paint(summary,select.selectedOptions[0]);
+        for(const b of list.children)b.setAttribute("aria-pressed",String(b.value===select.value));
+      }
+      summary.setAttribute("aria-disabled",String(select.disabled));
+      if(select.disabled)picker.open=false;
+    };
+    select.syncFlag();
+  }
   _flag(code){
     const art={
+      it:'<path fill="#009246" d="M0 0h12v24H0z"/><path fill="#ce2b37" d="M24 0h12v24H24z"/>',
+      pl:'<path fill="#dc143c" d="M0 12h36v12H0z"/>',
+      vn:'<path fill="#da251d" d="M0 0h36v24H0z"/><path fill="#ff0" d="M18 4l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6z"/>',
+      tw:'<path fill="#fe0000" d="M0 0h36v24H0z"/><path fill="#000095" d="M0 0h18v12H0z"/><circle cx="9" cy="6" r="3" fill="white" stroke="white" stroke-width="2" stroke-dasharray="0.8 0.8"/>',
+      kr:'<g transform="rotate(32 18 12)"><circle cx="18" cy="12" r="6" fill="#cd2e3a"/><path fill="#0047a0" d="M12 12a6 6 0 0 0 12 0a3 3 0 0 0-6 0a3 3 0 0 1-6 0"/></g><path stroke="#111" d="M3 8l4-6M5 9l4-6M7 10l4-6M25 20l4-6M27 21l4-6M29 22l4-6M3 16l4 6M5 15l4 6M7 14l4 6M25 4l4 6M27 3l4 6M29 2l4 6"/>',
       de:'<path fill="#111" d="M0 0h36v8H0z"/><path fill="#d00" d="M0 8h36v8H0z"/><path fill="#ffce00" d="M0 16h36v8H0z"/>',
       en:'<rect width="36" height="24" fill="#012169"/><path stroke="white" stroke-width="5" d="M0 0l36 24M36 0L0 24"/><path stroke="#c8102e" stroke-width="2" d="M0 0l36 24M36 0L0 24"/><path stroke="white" stroke-width="8" d="M18 0v24M0 12h36"/><path stroke="#c8102e" stroke-width="5" d="M18 0v24M0 12h36"/>',
       fr:'<path fill="#002395" d="M0 0h12v24H0z"/><path fill="#ed2939" d="M24 0h12v24H24z"/>',
@@ -1058,13 +1123,13 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     const panel=node(root,"div");panel.id="schedulePanel";
     this.$("popup").scrollTop=0;
     const error=node(panel,"div");error.setAttribute("role","alert");
-    const save=async(plan,remove=false)=>{
+    const save=async(plan,action="save_schedule")=>{
       if(panel.inert)return;
       panel.inert=true;
       const {last,result,next_run,...fields}=plan;
       try{
-        await this.h.callService("xiaomi_cloud_map_extractor",remove?"delete_schedule":"save_schedule",
-          {entity_id:this.cfg.entity,...(remove?{schedule_id:plan.schedule_id}:fields)});
+        await this.h.callService("xiaomi_cloud_map_extractor",action,
+          {entity_id:this.cfg.entity,...(action==="save_schedule"?fields:{schedule_id:plan.schedule_id})});
         if(panel.isConnected)this._closePopup();
       }catch(e){error.textContent=e.message;error.scrollIntoView({block:"nearest"});}
       finally{panel.inert=false;}
@@ -1083,7 +1148,14 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         const toggle=node(head,"input");toggle.type="checkbox";toggle.checked=plan.enabled;
         toggle.setAttribute("aria-label",plan.name);
         toggle.onchange=()=>{const enabled=toggle.checked;toggle.checked=plan.enabled;save({...plan,enabled});};
-        btn(head,"Löschen",()=>{if(confirm(t("Löschen")+" · "+plan.name+"?"))save(plan,true);},"delete-outline");
+        const run=btn(head,"Jetzt starten",()=>{
+          const warning=plan.mode==="profiles"?"\n"+t("Raumprofile an Xiaomi übertragen?"):"";
+          if(confirm(t("Jetzt starten")+" · "+plan.name+"?"+warning))save(plan,"run_schedule");
+        },"play-circle-outline");
+        run.className="runNow";run.disabled=title.disabled;
+        btn(head,"Duplizieren",()=>this._schedules(root,{...plan,schedule_id:null,enabled:false,
+          name:plan.name.slice(0,36)+" · "+t("Kopie")}),"content-copy").disabled=title.disabled;
+        btn(head,"Löschen",()=>{if(confirm(t("Löschen")+" · "+plan.name+"?"))save(plan,"delete_schedule");},"delete-outline");
         node(row,"div",plan.days.map(day).join(" ")+" · "+(attrs.xiaomi_floors?.[plan.map_id]||plan.map_id));
         node(row,"div",plan.room_ids.map(id=>this.mapId===plan.map_id?this.rooms[id]||id:id).join(" → "));
         node(row,"div",modes.find(([v])=>v===plan.mode)?.[1]+(plan.mode==="profiles"?"":" · "+plan.passes+"×"));
@@ -2272,6 +2344,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         ["unknown","unavailable"].includes(this.vac?.state);
       input.title=value==null?"Nicht verfügbar":"";
       input.parentElement.dataset.missing=String(value==null && input.type==="checkbox");
+      if(this.saving)input.syncFlag?.();
         if(this.saving)continue;
       if(input.type==="checkbox"){
         input.indeterminate=value==null;input.checked=value==="on";
@@ -2283,6 +2356,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         const missing=input.querySelector('option[value=""]');
         if(missing)missing.disabled=true;
         input.value=value??"";
+        input.syncFlag?.();
       }
     }
   }

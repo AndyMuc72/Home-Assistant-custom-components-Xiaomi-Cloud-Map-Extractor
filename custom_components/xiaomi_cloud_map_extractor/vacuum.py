@@ -169,6 +169,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             vol.Required("passes"): vol.In([1, 2]),
         }),
         ("delete_schedule", {vol.Required("schedule_id"): cv.string}),
+        ("run_schedule", {vol.Required("schedule_id"): cv.string}),
         ("clean_rooms", {
             vol.Optional("use_profiles"): bool,
             vol.Optional("fan"): vol.In(list(device.core.fan_speeds)),
@@ -285,6 +286,15 @@ class JonrVacuum(StateVacuumEntity):
     async def async_delete_schedule(self, schedule_id):
         async with self._lock:
             await self._store_schedules({k: p for k, p in self.schedules.items() if k != schedule_id})
+
+    async def async_run_schedule(self, schedule_id):
+        plan = self.schedules.get(schedule_id)
+        if not plan:
+            raise HomeAssistantError("Zeitplan nicht mehr verfügbar")
+        profiles = plan["mode"] == "profiles"
+        await self._start_selection(plan["room_ids"], "both" if profiles else plan["mode"],
+                                    plan["map_id"], plan["passes"], use_profiles=profiles,
+                                    scheduled=(schedule_id, plan, self._stop_generation), manual=True)
 
     async def _schedule_tick(self, _now):
         now = dt_util.now()
@@ -819,7 +829,7 @@ class JonrVacuum(StateVacuumEntity):
                                C=profile.get("passes", 1), D=core.routes[profile.get("route", "daily")]))
         return xtl_preference_payloads(int(map_id), params)
 
-    async def _start_selection(self, room_ids, mode, map_id, passes, zone=None, fan=None, water=None, use_profiles=False, scheduled=None):
+    async def _start_selection(self, room_ids, mode, map_id, passes, zone=None, fan=None, water=None, use_profiles=False, scheduled=None, manual=False):
         generation = self._stop_generation
         async with self._lock:
             if scheduled:
@@ -831,7 +841,7 @@ class JonrVacuum(StateVacuumEntity):
                     raise HomeAssistantError("Roboter beschäftigt")
                 status = await self.hass.async_add_executor_job(self._device.status)
                 now = dt_util.now()
-                if claim["last"] != now.strftime("%Y-%m-%d %H:%M"):
+                if not manual and claim["last"] != now.strftime("%Y-%m-%d %H:%M"):
                     raise HomeAssistantError("Termin verpasst")
                 reason = blocked(status, read_settings(status, self._device.core).get("disturb"),
                                  xtl_dnd_label(xtl_parse_dnd(status.disturb_time_raw)), now)

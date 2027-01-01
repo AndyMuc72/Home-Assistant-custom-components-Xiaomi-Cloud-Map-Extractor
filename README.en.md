@@ -1,5 +1,11 @@
 # JONR P20 Pro for Home Assistant
 
+**1.6.0-beta.2**: In the calendar, press Play and confirm to run a real cleaning job, even for a disabled schedule. The next run stays unchanged. Quiet hours, map checks, docking and the 20% battery minimum still apply. Duplicate opens a disabled copy with the same room order. Adjust the time, enable if needed and save. Both language and voice menus now show flags.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.2/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.2/zeitplaene.mp4)
+
+<img width="220" src="docs/beta162/liste.png" alt="liste"> <img width="220" src="docs/beta162/kopie.png" alt="kopie"> <img width="220" src="docs/beta162/voice.png" alt="voice">
+
 **1.6.0-beta.1 · Schedules**: Open the calendar → New schedule. Set a name, time and weekdays. Select rooms in order, then choose a shared mode and passes or Use room presets (experimental: sends current presets or defaults to Xiaomi at start). Enable and save. Tap the name to edit. Toggle **Profiles on map** in the map menu.
 
 Home Assistant stores up to 20 schedules per robot and runs them in its local time without an open dashboard. Requires a docked robot, at least 20% battery and a matching current map. Quiet hours, active jobs and faults block starts. Missed runs are skipped. Start sent does not mean cleaning finished. Xiaomi schedules are independent.

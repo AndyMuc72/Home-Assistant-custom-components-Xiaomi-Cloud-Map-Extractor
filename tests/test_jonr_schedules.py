@@ -45,7 +45,7 @@ class Schedules(unittest.TestCase):
 class Execution(unittest.IsolatedAsyncioTestCase):
     async def test_dispatch(self):
         source = Path(__file__).parents[1] / "custom_components/xiaomi_cloud_map_extractor/vacuum.py"
-        methods = {"_schedule_tick", "_start_selection", "_store_schedules", "_schedule_attrs"}
+        methods = {"_schedule_tick", "_start_selection", "_store_schedules", "_schedule_attrs", "async_run_schedule"}
         nodes = [n for n in ast.walk(ast.parse(source.read_text(encoding="utf8")))
                  if isinstance(n, (ast.AsyncFunctionDef, ast.FunctionDef)) and n.name in methods]
         ns = dict(s, partial=partial, HomeAssistantError=ValueError, monotonic=lambda: 500,
@@ -78,3 +78,16 @@ class Execution(unittest.IsolatedAsyncioTestCase):
                 robot._device.start_rooms.assert_not_called()
         robot._device.stop.assert_not_called()
         robot._device.start_rooms.assert_called_once_with([7, 3], "both", 2, zone=None)
+        robot._device.start_rooms.reset_mock()
+        robot._room_job = None
+        robot._last_request = 0
+        disabled = dict(plan, enabled=False, time="17:00")
+        robot.schedules = {"test": disabled.copy()}
+        status.raw_status = 7
+        with self.assertRaises(ValueError):
+            await robot.async_run_schedule("test")
+        robot._device.start_rooms.assert_not_called()
+        status.raw_status = 13
+        await robot.async_run_schedule("test")
+        robot._device.start_rooms.assert_called_once_with([7, 3], "both", 2, zone=None)
+        self.assertEqual(robot.schedules["test"], disabled)
