@@ -891,7 +891,8 @@ class XtlVacuumDevice:
             raise RuntimeError("Robot rejected consumable reset")
 
     def start_rooms(self, room_ids, mode, passes=None, *, zone=None):
-        if bool(room_ids) == bool(zone) or mode not in ("sweep", "mop", "both", "sweep_then_mop"):
+        if (bool(room_ids) == bool(zone) or (zone and mode == "custom")
+                or mode not in ("sweep", "mop", "both", "sweep_then_mop", "custom")):
             raise ValueError("Ungültige Auswahl")
         core = self.core
         def read_mode():

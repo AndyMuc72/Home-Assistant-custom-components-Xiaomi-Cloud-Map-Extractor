@@ -36,6 +36,7 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
     ) -> None:
         self.connector = connector
         self._source = None
+        self._sources = ()
         self._label_key = None
         self._position_cache = {}
         self.position_history = {}
@@ -46,6 +47,8 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
 
     async def update_data(self: Self) -> XiaomiCloudMapExtractorData:
         try:
+            if self._moving() and self.is_auto_updating():
+                self.connector.force_refresh()
             result = await self.connector.get_data()
             if result.map_data and "jonr_bounds" in result.map_data.additional_parameters:
                 self._jonr_update(result.map_data.additional_parameters)
@@ -76,6 +79,9 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         if not state or state.state in ("unknown", "unavailable", "idle"):
             local = self.hass.data.get("xcme_jonr_local", {}).get(self.connector.map_host)
             state = (self.hass.states.get(local) if local else None) or state
+        if self._moving():
+            state = next(s for s in (self.hass.states.get(key) for key in self._sources)
+                         if s and s.state in ("cleaning", "returning"))
         cleaning = bool(state and state.state == "cleaning")
         docked = bool(state and state.state == "docked")
         sleeping = bool(state and str(state.attributes.get("raw_status")) == "16")
@@ -107,6 +113,10 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
         self.connector.force_refresh()
         await self.async_request_refresh()
 
+    def _moving(self):
+        return any(state and state.state in ("cleaning", "returning")
+                   for state in (self.hass.states.get(key) for key in self._sources))
+
     def _jonr_update(self, params):
         host = self.connector.map_host
         if not host:
@@ -127,17 +137,22 @@ class XiaomiCloudMapExtractorDataUpdateCoordinator(DataUpdateCoordinator[XiaomiC
             source = self.hass.data.get("xcme_jonr_local", {}).get(host)
         if not source and len(mac) == 12:
             source = f"vacuum.xtl_xm2216_{mac[-4:]}_robot_cleaner"
-        if source != self._source:
+        local = self.hass.data.get("xcme_jonr_local", {}).get(host)
+        sources = tuple(dict.fromkeys(key for key in (source, local) if key))
+        if sources != self._sources:
             if self._stop_tracking:
                 self._stop_tracking()
             self._source = source
+            self._sources = sources
             self._stop_tracking = async_track_state_change_event(
-                self.hass, [source], self._activity_changed
-            ) if source else None
+                self.hass, list(sources), self._activity_changed
+            ) if sources else None
         state = self.hass.states.get(source) if source else None
         seconds = {"cleaning": 3, "returning": 3, "paused": 10, "docked": 60, "idle": 60}
         self.update_interval = (timedelta(seconds=seconds[state.state])
                                 if state and state.state in seconds else self._normal_interval)
+        if self._moving():
+            self.update_interval = timedelta(seconds=3)
 
     async def set_auto_updating(self, updating: bool) -> None:
         self.connector.set_auto_updating(updating)

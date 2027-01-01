@@ -1,4 +1,5 @@
 import ast
+import json
 import runpy
 from types import SimpleNamespace
 import unittest
@@ -39,6 +40,28 @@ class Replacement(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare(self.device)
         self.device.stop.assert_not_called()
+
+
+class Profiles(unittest.TestCase):
+    def test_room_defaults_and_chunks(self):
+        root = Path(__file__).parents[1] / "custom_components/xiaomi_cloud_map_extractor"
+        env = dict(json=json, HomeAssistantError=ValueError)
+        for path, name in [(root / "jonr/spec/profiles/xtl.py", "xtl_preference_payloads"),
+                           (root / "vacuum.py", "_room_payloads")]:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            fn = next(n for n in ast.walk(tree) if getattr(n, "name", "") == name)
+            exec(compile(ast.Module([fn], []), str(path), "exec"), env)
+        self._device = Mock()
+        core = self._device.core
+        core.modes = {"both": 0, "mop": 2}
+        core.fan_speeds = {"standard": 1}
+        core.water_levels = {"mid": 1, "high": 2}
+        core.routes = {"daily": 1, "fine": 2}
+        self.styles = {"1": {"3": dict(mode="mop", passes=2, water="high", route="fine")}}
+        first, second = map(json.loads, env["_room_payloads"](self, "1", range(3, 9)))
+        self.assertEqual(first["customdata"]["data"][0], dict(I=1, R=3, K=2, F=1, W=2, C=2, D=2))
+        self.assertEqual(second["customdata"]["data"], [dict(I=1, R=8, K=0, F=1, W=1, C=1, D=1)])
+        self.assertRaises(ValueError, env["_room_payloads"], self, "0", [3])
 
 
 class Resume(unittest.IsolatedAsyncioTestCase):

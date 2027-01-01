@@ -156,13 +156,28 @@ remote_step:
           options: [forward, left, right, stop, exit, spot, undock]
 
 set_room_style:
-  name: Raumdarstellung ändern
-  description: Ohne Darstellungswerte wird die Originalanzeige wiederhergestellt.
+  name: Raumdarstellung und Reinigungsprofil
+  description: Ersetzt die Werte für diesen Raum in Home Assistant. Ohne Werte werden Anzeige und Profil zurückgesetzt.
   target:
     entity:
       domain: vacuum
       integration: xiaomi_cloud_map_extractor
   fields:
+    mode:
+      selector:
+        select: {options: [sweep, mop, both, sweep_then_mop]}
+    passes:
+      selector:
+        number: {min: 1, max: 2, step: 1}
+    fan:
+      selector:
+        select: {options: [quiet, standard, strong, turbo]}
+    water:
+      selector:
+        select: {options: [low, mid, high]}
+    route:
+      selector:
+        select: {options: [fast, daily, fine]}
     map_id:
       name: Karten-ID
       required: true
@@ -223,9 +238,14 @@ configure_robot:
         text: {}
 clean_rooms:
   name: JONR Räume reinigen
-  description: Ausgewählte Räume mit einem gemeinsamen Modus reinigen.
+  description: Gemeinsamer Modus oder Übertragung der gespeicherten Raumprofile an Xiaomi.
   target: *target
   fields:
+    use_profiles:
+      name: Raumprofile an Xiaomi übertragen und verwenden
+      default: false
+      selector:
+        boolean: {}
     room_ids:
       required: true
       selector:

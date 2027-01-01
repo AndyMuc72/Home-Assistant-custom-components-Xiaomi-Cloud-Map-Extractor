@@ -1,7 +1,7 @@
 """Optional local JONR P20 Pro control for YAML installations."""
 import asyncio
 import logging
-from .jonr.spec.profiles.xtl import xtl_parse_map_infos_catalog
+from .jonr.spec.profiles.xtl import xtl_parse_map_infos_catalog, xtl_preference_payloads
 from threading import Event
 from pathlib import Path
 from homeassistant.components.http import StaticPathConfig
@@ -134,6 +134,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             ["forward", "left", "right", "stop", "exit", "spot", "undock", "refresh", "keep", "release"]),
             vol.Optional("session"): vol.All(cv.string, vol.Length(min=8, max=64))}),
         ("set_room_style", {
+            vol.Optional("route"): vol.In(["fast", "daily", "fine"]),
             vol.Optional("mode"): vol.In(["", "sweep", "mop", "both", "sweep_then_mop"]),
             vol.Optional("passes"): vol.In([1, 2]),
             vol.Optional("fan"): vol.In(["", *device.core.fan_speeds]),
@@ -154,6 +155,7 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
         ("configure_robot", {vol.Required("setting"): vol.In(list(SETTINGS)),
                              vol.Required("value"): vol.Coerce(str)}),
         ("clean_rooms", {
+            vol.Optional("use_profiles"): bool,
             vol.Optional("fan"): vol.In(list(device.core.fan_speeds)),
             vol.Optional("water"): vol.In(list(device.core.water_levels)),
             vol.Required("room_ids"): vol.All([vol.All(int, vol.Range(min=3, max=63))],
@@ -698,7 +700,7 @@ class JonrVacuum(StateVacuumEntity):
             rooms = dict(self.styles.get(map_id, {}))
             style = {k: fields[k] for k in ("name", "category", "icon", "color") if fields.get(k)}
             if fields.get("mode"):
-                style.update({k: fields[k] for k in ("mode", "passes", "fan", "water") if fields.get(k)})
+                style.update({k: fields[k] for k in ("mode", "passes", "fan", "water", "route") if fields.get(k)})
             if style:
                 rooms[rid] = style
             else:
@@ -711,10 +713,27 @@ class JonrVacuum(StateVacuumEntity):
             self.async_write_ha_state()
             async_dispatcher_send(self.hass, f"xcme_styles_{self._host}")
 
-    async def async_clean_rooms(self, room_ids, mode, map_id, passes=None, fan=None, water=None):
-        await self._start_selection(room_ids, mode, map_id, passes, fan=fan, water=water)
+    async def async_clean_rooms(self, room_ids, mode, map_id, passes=None, fan=None, water=None, use_profiles=False):
+        await self._start_selection(room_ids, mode, map_id, passes, fan=fan, water=water, use_profiles=use_profiles)
 
-    async def _start_selection(self, room_ids, mode, map_id, passes, zone=None, fan=None, water=None):
+    def _room_payloads(self, map_id, room_ids):
+        core = self._device.core
+        if not str(map_id).isdigit() or int(map_id) <= 0 or not core.customization_rooms:
+            raise HomeAssistantError("Raumprofile für diese Karte nicht verfügbar")
+        profiles = self.styles.get(map_id, {})
+        params = []
+        for rid in room_ids:
+            profile = profiles.get(str(rid), {})
+            mode = profile.get("mode", "both")
+            if mode not in ("both", "sweep", "mop"):
+                raise HomeAssistantError("Erst saugen, dann wischen nur als gemeinsamer Auftrag möglich")
+            params.append(dict(R=int(rid), K=core.modes[mode],
+                               F=core.fan_speeds[profile.get("fan", "standard")],
+                               W=core.water_levels[profile.get("water", "mid")],
+                               C=profile.get("passes", 1), D=core.routes[profile.get("route", "daily")]))
+        return xtl_preference_payloads(int(map_id), params)
+
+    async def _start_selection(self, room_ids, mode, map_id, passes, zone=None, fan=None, water=None, use_profiles=False):
         generation = self._stop_generation
         async with self._lock:
             info = self._map()
@@ -726,6 +745,7 @@ class JonrVacuum(StateVacuumEntity):
             elif (not room_ids or len(set(room_ids)) != len(room_ids) or map_id != info[4]
                   or any(str(i) not in info[2] for i in room_ids)):
                 raise HomeAssistantError("Karte oder Raumauswahl nicht mehr gültig")
+            payloads = self._room_payloads(map_id, room_ids) if use_profiles else []
             if generation != self._stop_generation or self._remote_stop_lock.locked() or self.wall_busy:
                 raise HomeAssistantError("Auftrag abgebrochen oder Kartenabgleich läuft")
             if monotonic() - self._last_request < 15 and (not self._room_job or not self._room_job["started"]):
@@ -734,19 +754,28 @@ class JonrVacuum(StateVacuumEntity):
             try:
                 await self.hass.async_add_executor_job(prepare_job, self._device)
                 self._room_job = None
+                if payloads:
+                    fan = water = None
+                    for index, payload in enumerate(payloads):
+                        if index:
+                            await asyncio.sleep(0.5)
+                        if generation != self._stop_generation or self._map()[4] != map_id:
+                            raise ValueError("Profilübertragung abgebrochen")
+                        await self.hass.async_add_executor_job(self._device.xtl_send_customization, [payload])
                 for setter, level in ((self._device.set_fan_speed, fan), (self._device.set_water_level, water)):
                     if level and generation == self._stop_generation:
                         await self.hass.async_add_executor_job(setter, level)
                 if generation != self._stop_generation or self._map()[4] != map_id:
                     raise ValueError("Start abgebrochen")
                 await self.hass.async_add_executor_job(
-                    partial(self._device.start_rooms, room_ids, mode, passes, zone=zone))
+                    partial(self._device.start_rooms, room_ids, "custom" if payloads else mode,
+                            None if payloads else passes, zone=zone))
             except Exception as exc:
                 raise HomeAssistantError(f"JONR: {exc}") from exc
             if room_ids:
                 attrs = self._attr_extra_state_attributes
                 settings = dict(ids=list(map(str, room_ids)), mode=mode, map=map_id, passes=passes or 1,
-                                fan=fan or self._attr_fan_speed,
+                                use_profiles=bool(payloads), fan=fan or self._attr_fan_speed,
                                 water=water or {0:"low", 1:"mid", 2:"high"}.get(attrs.get("water_level_raw")))
                 self._room_job = dict(settings, seen=[], started=False)
                 self.preferences.setdefault("last_jobs", {})[str(map_id)] = settings

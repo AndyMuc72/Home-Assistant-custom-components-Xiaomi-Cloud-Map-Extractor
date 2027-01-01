@@ -1,5 +1,9 @@
 # JONR P20 Pro für Home Assistant
 
+**Beta 22:** Raum lange drücken oder rechts anklicken, Profil und Route speichern. Beim Start **Raumprofile verwenden** wählen und die Übertragung an Xiaomi bestätigen. Diese experimentelle Funktion kann dort gespeicherte Einstellungen der ausgewählten Räume ersetzen. Ohne Profil gilt Saugen & Wischen, Standard, Mittel, 1×, Täglich. „Reinigung starten“ nutzt gemeinsame Werte. Die Reihenfolge bleibt bei der Moppwäsche sichtbar. Bei Bewegung wird die Live-Karte häufiger abgefragt.
+
+<img src="docs/beta22/moppwaesche.png" width="300" alt="Moppwäsche mit Reihenfolge"> <img src="docs/beta22/profile.png" width="300" alt="Profilstart">
+
 **Beta 21:** Unter Räume > Letzter Auftrag lädt die Karte die letzte gesendete Raumauswahl samt Reihenfolge und Einstellungen. „Noch nicht besucht“ lässt beobachtete Räume aus, auch bei bloßer Durchfahrt. Vor dem Start prüfen. Die Auswahl allein löst keine Fahrt aus.
 
 Raumnummer lange drücken oder rechts anklicken, Raumprofil einstellen und speichern. Unterschiedliche Profile erfordern gemeinsame Werte je Auftrag. Beim Wechsel wartet die neue Reinigung auf den Bereitschaftsstatus. „Fortsetzen“ führt eine bestätigte Pause weiter.
