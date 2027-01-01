@@ -1,5 +1,11 @@
 # JONR P20 Pro für Home Assistant
 
+**Beta 21:** Unter Räume > Letzter Auftrag lädt die Karte die letzte gesendete Raumauswahl samt Reihenfolge und Einstellungen. „Noch nicht besucht“ lässt beobachtete Räume aus, auch bei bloßer Durchfahrt. Vor dem Start prüfen. Die Auswahl allein löst keine Fahrt aus.
+
+Raumnummer lange drücken oder rechts anklicken, Raumprofil einstellen und speichern. Unterschiedliche Profile erfordern gemeinsame Werte je Auftrag. Beim Wechsel wartet die neue Reinigung auf den Bereitschaftsstatus. „Fortsetzen“ führt eine bestätigte Pause weiter.
+
+<img src="docs/beta21/auftrag.png" width="300" alt="Auftrag auswählen"> <img src="docs/beta21/profil.png" width="300" alt="Raumprofil">
+
 **Beta 20:** Fernsteuerung > Diagnose zeigt Kartenabgleich, Roboter und Station. „Unbekannt“ bedeutet fehlende aktuelle Daten, nicht zwingend einen Ortungsfehler. `jonr_position_history` der Live-Karte enthält bis zu fünf unterschiedliche Positionen pro Karten-ID mit Empfangszeit. Nur Diagnose, keine Navigation. Der Speicher wird beim Neuladen geleert; der HA-Recorder kann ältere Attribute aufbewahren.
 
 **Beta 19:** Die Kopfzeile zeigt „Laden“ oder „Geladen“. Eine laufende Statusabfrage blockiert die Fernsteuerung nicht mehr. Hängt die Rückfahrt fest, zuerst in Xiaomi Home stoppen. Nach manueller Fahrt kann weiterhin eine Teilkarte erscheinen. Vor der Reinigung die aktive Karte prüfen.

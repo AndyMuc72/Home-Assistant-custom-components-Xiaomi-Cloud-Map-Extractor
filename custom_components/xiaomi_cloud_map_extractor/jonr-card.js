@@ -7,6 +7,9 @@ Unbekannt|Unknown|Inconnu|Невідомо|未知|Неизвестно|Desconoci
 Teilkarte möglich|Possible partial map|Carte partielle possible|Можлива неповна карта|可能是局部地图|Возможна неполная карта|Posible mapa parcial|Possível mapa parcial
 Karten abweichend|Map mismatch|Cartes différentes|Карти різні|地图不匹配|Карты различаются|Mapas distintos|Mapas diferentes
 Gespeichert und aktiv|Saved and active|Enregistrée et active|Збережена й активна|已保存且启用|Сохранена и активна|Guardado y activo|Guardado e ativo
+Letzter Auftrag|Last job|Dernière tâche|Останнє завдання|上次任务|Последнее задание|Última tarea|Última tarefa
+Noch nicht besucht|Not visited yet|Pas encore visités|Ще не відвідано|尚未到达|Ещё не посещены|Sin visitar|Por visitar
+Raumprofil|Room preset|Profil de pièce|Профіль кімнати|房间预设|Профиль комнаты|Perfil de habitación|Perfil de divisão
 Roboter|Robot|Robot|Робот|机器人|Робот|Robot|Robô
 Station|Dock|Station|Станція|基站|Станция|Estación|Estação
 Einstellungen|Settings|Réglages|Налаштування|设置|Настройки|Ajustes|Definições
@@ -605,6 +608,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         <footer id="commands"><label><ha-icon id="areaIcon" icon="mdi:floor-plan"></ha-icon><select id="target" aria-label="Bereich">
           <option value="rooms">Räume</option><option value="all">Alle Räume</option><option value="zone">Zone</option>
           <option value="list">Raumliste</option><option value="clear">Auswahl löschen</option>
+          <option value="last">Letzter Auftrag</option><option value="remaining">Noch nicht besucht</option>
         </select></label><label><ha-icon id="modeIcon" icon="mdi:fan"></ha-icon><select id="mode" aria-label="Reinigungsmodus">
           <option value="sweep">Saugen</option><option value="mop">Wischen</option>
           <option value="both">Saugen &amp; Wischen</option>
@@ -704,6 +708,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       icon("tools",id,title,symbol,()=>this._send("vacuum",id==="resume"?"start":id));
     }
     for(const key of ["fan","water"])this.$(key).onchange=e=>{
+      if(this.profile)this.profile={...this.profile,[key]:e.target.value};
       this.$("msg").textContent="";
       this._setLevel(key,e.target.value).catch(err=>{
         this.$("msg").textContent=err.message || "Befehl fehlgeschlagen";
@@ -746,6 +751,18 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       "mdi:"+["fan","water-outline","water-plus-outline","order-bool-ascending"][e.target.selectedIndex]);
     this.$("target").onchange=()=>{
       const target=this.$("target").value;
+      if(target==="last"||target==="remaining"){
+        const job=this.vac.attributes.last_room_job;
+        this.$("target").value="rooms";
+        this.zoning=false;
+        this.points=[];
+        this.ids=new Set(job.ids.filter(id=>Object.hasOwn(this.rooms,id) &&
+          (target==="last"||!job.seen?.includes(id))));
+        this.mixed=false;
+        this._applyProfile(job);
+        this.update();
+        return;
+      }
       this.$("list").open=target==="list";
       if(target==="list"){
         this.zoning=false;
@@ -766,9 +783,11 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       if(on) this._positionRoomLabels();
       else for(const tip of root.querySelectorAll("#pins span")) tip.removeAttribute("style");
     };
-    this.$("all").onclick = () => {this.points=[];this.ids = new Set(Object.keys(this.rooms)); this.update();};
+    this.$("all").onclick = () => {this.points=[];this.ids = new Set(Object.keys(this.rooms)); this._selectionProfile();this.update();};
     this.$("clear").onclick = () => {
       if(!this.zoning)this.$("target").value="rooms";
+      this.profile=null;
+      this.mixed=false;
       this.ids.clear(); this.points=[]; this.update();
     };
     this.$("start").onclick = () => this.start();
@@ -1302,6 +1321,10 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       <label>Name<input id="editName" type="text" maxlength="40"></label>
       <label>Kategorie<select id="editCategory"></select></label>
       <label>Symbol<select id="editIcon"></select></label>
+      <label>Raumprofil<select id="editMode"><option value="">Standard</option></select></label>
+      <label>Durchgänge<select id="editPasses"><option value="1">1×</option><option value="2">2×</option></select></label>
+      <label>Saugleistung<select id="editFan"><option value="">Standardwert</option></select></label>
+      <label>Wasser<select id="editWater"><option value="">Standardwert</option></select></label>
       <div class="line" id="swatches" role="group" aria-label="Raumfarbe"></div>
       <div id="roomPreview"></div>
       <div class="line"><button id="roomReset">Zurücksetzen</button><button id="roomSave">Speichern</button></div>`;
@@ -1333,6 +1356,16 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       this.$("swatches").append(b);
     }
     this.$("editName").oninput=this.$("editIcon").onchange=()=>this._roomPreview();
+    for(const opt of this.$("mode").options)this.$("editMode").add(new Option(opt.textContent,opt.value));
+    for(const [key,levels] of [["Fan",["quiet","standard","strong","turbo"]],["Water",["low","mid","high"]]]){
+      for(const level of levels)this.$("edit"+key).add(new Option(this._levelName(level),level));
+    }
+    this.$("editMode").onchange=()=>{
+      const mode=this.$("editMode").value;
+      this.$("editPasses").disabled=!mode;
+      this.$("editWater").disabled=!mode||mode==="sweep";
+      this.$("editFan").disabled=!mode||mode==="mop";
+    };
     this.$("roomSave").onclick=()=>this._saveRoom(false);
     this.$("roomReset").onclick=()=>this._saveRoom(true);
     try{this.unit=localStorage.getItem("jonr-unit:"+this.cfg.entity);}catch{}
@@ -1800,6 +1833,11 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     this.$("editName").placeholder=this.originalRooms?.[this.editId]||"";
     this.$("editCategory").value=s.category||"";
     this.$("editIcon").value=s.icon||"";
+    this.$("editMode").value=s.mode||"";
+    this.$("editPasses").value=s.passes||1;
+    this.$("editFan").value=s.fan||"";
+    this.$("editWater").value=s.water||"";
+    this.$("editMode").onchange();
     this.editColor=s.color||"";
     this._roomPreview();
   }
@@ -1820,10 +1858,11 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
   }
   async _saveRoom(reset){
     if(this.roomSaving || this.editMap!==this.mapId || !this.editId)return;
-    if(reset&&!window.confirm("Raum "+this.editId+" auf Originaldarstellung zurücksetzen?"))return;
+    if(reset&&!window.confirm("Raum "+this.editId+": Darstellung und Reinigungsprofil zurücksetzen?"))return;
     const id=this.editId,map=this.editMap;
     const style=reset?{}:{name:this.$("editName").value.trim(),category:this.$("editCategory").value,
-      icon:this.$("editIcon").value,color:this.editColor};
+      icon:this.$("editIcon").value,color:this.editColor,mode:this.$("editMode").value,
+      passes:Number(this.$("editPasses").value),fan:this.$("editFan").value,water:this.$("editWater").value};
     this.roomSaving=true;this._roomPreview();this._feedback("pending");
     try{
       await this.h.callService("xiaomi_cloud_map_extractor","set_room_style",
@@ -2003,7 +2042,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       const running=button.id==="cycle-"+active && !["unknown","unavailable"].includes(this.vac?.state);
       button.setAttribute("aria-pressed",String(running));
       button.title=running?this.$("stop").title:button.getAttribute("aria-label")+" starten";
-      button.disabled=busy || (!running && !docked);
+      button.disabled=busy || (!running && !docked && !(active && this.vac?.state==="docked"));
     }
     if(this.menu==="dock"){
       this.$("dockStatus").textContent=a.station_status_de || this.$("status").textContent;
@@ -2367,6 +2406,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     const signature = JSON.stringify([this.cfg.entity,this.mapId,Object.keys(this.rooms),this.geometry]);
     if (signature !== this.signature) {
       this.signature = signature;
+      this.profile=null;
       this._transform?.(1);
       this.drag=null;
       if(!this.zoning)this.$("target").value="rooms";
@@ -2389,6 +2429,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
           if (this.busy) return;
           this.$("target").value="rooms";
           if (!this.ids.delete(id)) this.ids.add(id);
+          this._selectionProfile();
           this.$("msg").textContent = "";
           this.update();
         };
@@ -2428,6 +2469,16 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     }else if(this.menu==="dock")this._closePopup();
     const cleaningRoom = vac?.state==="cleaning" ? String(b.jonr_room??a.current_room_id) : null;
     this.cleaningRoom=cleaningRoom;
+    const job=a.room_job;
+    if(job && job.map===this.mapId && ["cleaning","paused"].includes(vac?.state)){
+      const prior=this.plan?.map===job.map && String(this.plan.ids)===String(job.ids)?this.plan:null;
+      this.plan={...job,seen:new Set([...job.seen,...(prior?.seen||[])]),last:prior?.last,started:true};
+    }
+    const last=a.last_room_job;
+    if(last && last.map===this.mapId && this.defaultsMap!==this.mapId && !this.ids.size){
+      this.defaultsMap=this.mapId;
+      this._applyProfile(last);
+    }
     if(this.plan){
       if(this.plan.map!==this.mapId || ["returning","error"].includes(vac?.state) ||
         (["idle","docked"].includes(vac?.state) && (this.plan.started || Date.now()>this.plan.until))){
@@ -2527,6 +2578,11 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     if(options){
       options[0].textContent=this.ids.size?"Räume ("+this.ids.size+")":"Räume";
       options[4].disabled=!this.ids.size && !this.points.length;
+      const last=this.vac?.attributes?.last_room_job;
+      if(options[5]){
+        options[5].disabled=!last || last.map!==this.mapId || !last.ids.every(id=>Object.hasOwn(this.rooms,id));
+        options[6].disabled=options[5].disabled || !last.seen?.length || last.ids.every(id=>last.seen.includes(id));
+      }
       this.$("target").title=this.$("selection").textContent;
       this.$("targetBtn").textContent=this.$("target").selectedOptions[0]?.textContent || "Räume";
       this.$("targetBtn").disabled=this.$("modeBtn").disabled=!!this.busy;
@@ -2556,7 +2612,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     this.$("return_to_base").disabled=!["cleaning","idle","paused"].includes(state);
     for (const id of ["clear","all","mode","passes"]) this.$(id).disabled = !!this.busy;
     this.$("start").disabled = !!this.busy || !!this.drag || !this.ready || !(zone?this._zone():this.ids.size) ||
-      !["idle","docked"].includes(this.vac?.state);
+      !["idle","docked","cleaning","paused","returning"].includes(this.vac?.state);
   }
   _syncLevel(key){
     const a=this.vac?.attributes || {};
@@ -2612,6 +2668,25 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     const now=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit",timeZone:this.h.config?.time_zone});
     return from<=to?now>=from && now<to:now>=from || now<to;
   }
+  _applyProfile(profile){
+    this.profile=profile;
+    if(!profile?.mode)return;
+    const mode=this.$("mode"),passes=this.$("passes");
+    mode.value=profile.mode;
+    mode.dispatchEvent(new Event("change"));
+    this.$("modeBtn").textContent=mode.selectedOptions[0].textContent;
+    passes.value=String(profile.passes||1);
+    passes.textContent=passes.value+"×";
+  }
+  _selectionProfile(){
+    const profiles=[...this.ids].map(id=>this.styles?.[id]);
+    const first=profiles[0];
+    this.mixed=profiles.some(p=>["mode","passes","fan","water"].some(k=>p?.[k]!==first?.[k]));
+    const last=this.vac.attributes.last_room_job;
+    if(this.mixed)this._applyProfile(last?.map===this.mapId?last:null);
+    else if(first?.mode)this._applyProfile(first);
+    else if(this.profile?.mode && this.profile!==last)this._applyProfile(last?.map===this.mapId?last:null);
+  }
   _lowLevels(){
     const keys=[];
     if(this.$("mode").value!=="mop" && this.$("fan").value==="quiet" && !this._quietNow())keys.push("fan");
@@ -2620,11 +2695,13 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
   }
   _reviewLevels(choices){
     const fields=[];
-    for(const key of this._lowLevels()){
+    if(this.mixed)choices.textContent="Unterschiedliche Profile: gemeinsame Einstellungen für alle ausgewählten Räume.";
+    for(const key of ["fan","water"]){
+      if(this.$("mode").value===(key==="fan"?"mop":"sweep"))continue;
       const source=this.$(key),select=document.createElement("select"),label=document.createElement("label");
-      label.textContent=key==="fan"?"Saugen: Leise":"Wasser: Niedrig";
+      label.textContent=key==="fan"?"Saugleistung":"Wasser";
       for(const opt of source.options)select.add(new Option(this._levelName(opt.value),opt.value));
-      select.value=source.value;
+      select.value=this.profile?.[key]||source.value;
       fields.push({key,select,original:source.value});
       label.append(select);
       choices.append(label);
@@ -2640,22 +2717,28 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
   }
   async start(fields){
     if (this.$("start").disabled) return;
-    if(!fields && this._lowLevels().length)return this._openPopup("review",this.$("start"),"Stufen prüfen");
+    if(!fields && (this.mixed||this.profile?.fan||this.profile?.water||this._lowLevels().length))return this._openPopup("review",this.$("start"),"Stufen prüfen");
+    if((this._activeCycle()||["cleaning","returning","paused"].includes(this.vac?.state)) &&
+      !window.confirm("Laufende Aktionen stoppen und neue Reinigung starten?"))return;
     clearTimeout(this.noticeTimer);
     this.busy=true; this.update();
     this.$("msg").textContent="Auftrag wird übermittelt …";
     const plan=this.zoning?null:{ids:[...this.ids],mode:this.$("mode").value,map:this.mapId,seen:new Set(),until:Date.now()+90000};
     try {
+      const levels={};
       for(const {key,select,original} of fields || []){
+        if(!this.zoning){if(select.value)levels[key]=select.value;continue;}
         if(select.value===original)continue;
         await this._setLevel(key,select.value);
       }
       await this.h.callService("xiaomi_cloud_map_extractor",this.zoning?"clean_zone":"clean_rooms",{
         entity_id:this.cfg.entity, map_id:this.mapId, passes:Number(this.$("passes").value),
-        ...(this.zoning?this._zone():{room_ids:[...this.ids].map(Number)}),
+        ...(this.zoning?this._zone():{room_ids:plan.ids.map(Number),...levels}),
         mode:this.$("mode").value
       });
       this.plan=plan;
+      this.mixed=false;
+      this.profile=null;
       this.ids.clear();
       this.points=[];
       this.$("msg").textContent="Auftrag übermittelt";

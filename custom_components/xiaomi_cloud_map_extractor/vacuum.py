@@ -27,7 +27,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .jonr.device import XtlVacuumDevice
 from .jonr.telemetry import Telemetry
-from .jonr.stop import stop_actions, start_cycle, stop_cycle
+from .jonr.stop import stop_actions, start_cycle, stop_cycle, prepare_job
 from .jonr.spec.profiles.xtl import xtl_dnd_label, xtl_dnd_merged, xtl_parse_dnd
 from .jonr.settings import SETTINGS, read_settings, setting_command
 from .jonr.resource import schedule_resource, VERSION
@@ -134,6 +134,10 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             ["forward", "left", "right", "stop", "exit", "spot", "undock", "refresh", "keep", "release"]),
             vol.Optional("session"): vol.All(cv.string, vol.Length(min=8, max=64))}),
         ("set_room_style", {
+            vol.Optional("mode"): vol.In(["", "sweep", "mop", "both", "sweep_then_mop"]),
+            vol.Optional("passes"): vol.In([1, 2]),
+            vol.Optional("fan"): vol.In(["", *device.core.fan_speeds]),
+            vol.Optional("water"): vol.In(["", *device.core.water_levels]),
             vol.Required("map_id"): cv.string,
             vol.Required("room_id"): vol.All(int, vol.Range(min=3, max=63)),
             vol.Optional("name", default=""): vol.All(str, str.strip, vol.Length(max=40)),
@@ -150,6 +154,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
         ("configure_robot", {vol.Required("setting"): vol.In(list(SETTINGS)),
                              vol.Required("value"): vol.Coerce(str)}),
         ("clean_rooms", {
+            vol.Optional("fan"): vol.In(list(device.core.fan_speeds)),
+            vol.Optional("water"): vol.In(list(device.core.water_levels)),
             vol.Required("room_ids"): vol.All([vol.All(int, vol.Range(min=3, max=63))],
                                                vol.Length(min=1, max=61), vol.Unique()),
             vol.Required("mode"): vol.In(["sweep", "mop", "both", "sweep_then_mop"]),
@@ -213,6 +219,8 @@ class JonrVacuum(StateVacuumEntity):
         self._cycle_count = None
         self._cycle_active = self._cycle_wet = False
         self._last_request = float("-inf")
+        self._room_job = None
+        self._stop_generation = 0
         self._dnd = None
         self._catalog = []
         self._catalog_map = None
@@ -343,6 +351,24 @@ class JonrVacuum(StateVacuumEntity):
         prefs = self.preferences
         previous = prefs.get("pending")
         self._track_completion(status)
+        progress_changed = False
+        if info:
+            attrs = self._attr_extra_state_attributes
+            attrs["last_room_job"] = prefs.get("last_jobs", {}).get(str(info[4]))
+            job = self._room_job
+            if job and job["map"] == info[4]:
+                if status.raw_status in (4, 5, 7):
+                    rid = str(attrs.get("current_room_id"))
+                    seen = job["seen"]
+                    self._room_job = {**job, "started": True,
+                                      "seen": seen + [rid] if rid in job["ids"] and rid not in seen else seen}
+                    if seen != self._room_job["seen"]:
+                        progress_changed = True
+                        saved = {**attrs["last_room_job"], "seen": self._room_job["seen"]}
+                        prefs["last_jobs"][str(info[4])] = attrs["last_room_job"] = saved
+                elif job["started"] and status.raw_status in (1, 8, 14, 16, 9, 13) and not self._cycle_active:
+                    self._room_job = None
+                attrs["room_job"] = self._room_job
         floors = prefs["floors"]
         live = str(info[4]) if info else ""
         if live:
@@ -356,7 +382,7 @@ class JonrVacuum(StateVacuumEntity):
         for key in [*names, active]:
             if key.isdigit() and int(key) > 0:
                 floors.setdefault(key, "")
-        if before != len(floors) or previous != prefs.get("pending"):
+        if progress_changed or before != len(floors) or previous != prefs.get("pending"):
             await self.preference_store.async_save(prefs)
         self._attr_extra_state_attributes.update(xiaomi_floors=names, active_floor=active)
         self._attr_extra_state_attributes["known_floors"] = dict(floors)
@@ -671,6 +697,8 @@ class JonrVacuum(StateVacuumEntity):
                 raise HomeAssistantError("Karte oder Raum nicht mehr verfügbar")
             rooms = dict(self.styles.get(map_id, {}))
             style = {k: fields[k] for k in ("name", "category", "icon", "color") if fields.get(k)}
+            if fields.get("mode"):
+                style.update({k: fields[k] for k in ("mode", "passes", "fan", "water") if fields.get(k)})
             if style:
                 rooms[rid] = style
             else:
@@ -683,10 +711,11 @@ class JonrVacuum(StateVacuumEntity):
             self.async_write_ha_state()
             async_dispatcher_send(self.hass, f"xcme_styles_{self._host}")
 
-    async def async_clean_rooms(self, room_ids, mode, map_id, passes=None):
-        await self._start_selection(room_ids, mode, map_id, passes)
+    async def async_clean_rooms(self, room_ids, mode, map_id, passes=None, fan=None, water=None):
+        await self._start_selection(room_ids, mode, map_id, passes, fan=fan, water=water)
 
-    async def _start_selection(self, room_ids, mode, map_id, passes, zone=None):
+    async def _start_selection(self, room_ids, mode, map_id, passes, zone=None, fan=None, water=None):
+        generation = self._stop_generation
         async with self._lock:
             info = self._map()
             if zone:
@@ -697,14 +726,36 @@ class JonrVacuum(StateVacuumEntity):
             elif (not room_ids or len(set(room_ids)) != len(room_ids) or map_id != info[4]
                   or any(str(i) not in info[2] for i in room_ids)):
                 raise HomeAssistantError("Karte oder Raumauswahl nicht mehr gültig")
-            if monotonic() - self._last_request < 15:
+            if generation != self._stop_generation or self._remote_stop_lock.locked() or self.wall_busy:
+                raise HomeAssistantError("Auftrag abgebrochen oder Kartenabgleich läuft")
+            if monotonic() - self._last_request < 15 and (not self._room_job or not self._room_job["started"]):
                 raise HomeAssistantError("Bitte auf die Rückmeldung des Roboters warten")
             self._last_request = monotonic()
             try:
+                await self.hass.async_add_executor_job(prepare_job, self._device)
+                self._room_job = None
+                for setter, level in ((self._device.set_fan_speed, fan), (self._device.set_water_level, water)):
+                    if level and generation == self._stop_generation:
+                        await self.hass.async_add_executor_job(setter, level)
+                if generation != self._stop_generation or self._map()[4] != map_id:
+                    raise ValueError("Start abgebrochen")
                 await self.hass.async_add_executor_job(
                     partial(self._device.start_rooms, room_ids, mode, passes, zone=zone))
             except Exception as exc:
                 raise HomeAssistantError(f"JONR: {exc}") from exc
+            if room_ids:
+                attrs = self._attr_extra_state_attributes
+                settings = dict(ids=list(map(str, room_ids)), mode=mode, map=map_id, passes=passes or 1,
+                                fan=fan or self._attr_fan_speed,
+                                water=water or {0:"low", 1:"mid", 2:"high"}.get(attrs.get("water_level_raw")))
+                self._room_job = dict(settings, seen=[], started=False)
+                self.preferences.setdefault("last_jobs", {})[str(map_id)] = settings
+                self._attr_extra_state_attributes = {**attrs, "room_job": self._room_job, "last_room_job": settings}
+                self.async_write_ha_state()
+                try:
+                    await self.preference_store.async_save(self.preferences)
+                except OSError as exc:
+                    raise HomeAssistantError("Auftrag gesendet, Verlauf nicht gespeichert") from exc
         self.async_schedule_update_ha_state(True)
 
     def _map(self):
@@ -729,7 +780,12 @@ class JonrVacuum(StateVacuumEntity):
         await self._command(partial(self._device.start_zone_clean, [(x1,y1,x2,y2)]))
 
     async def async_start_station(self, cycle):
-        await self._command(partial(start_cycle, self._device, cycle))
+        generation = self._stop_generation
+        def replace_cycle():
+            prepare_job(self._device, station=True)
+            if generation == self._stop_generation:
+                start_cycle(self._device, cycle)
+        await self._command(replace_cycle)
         self._refresh_station()
 
     async def async_stop_station(self, cycle):
@@ -789,19 +845,42 @@ class JonrVacuum(StateVacuumEntity):
         self.async_schedule_update_ha_state(True)
 
     async def async_start(self):
-        await self._command(self._device.start)
+        generation = self._stop_generation
+
+        def start_or_resume():
+            core = self._device.core
+            raw = self._device._batch_get([core.status]).get(core.status)
+            if raw == 6:
+                if generation == self._stop_generation:
+                    self._device.start(activity="paused")
+                return
+            if raw is None or self._attr_activity == VacuumActivity.PAUSED:
+                raise ValueError("Pause nicht bestätigt")
+            prepare_job(self._device)
+            if generation == self._stop_generation:
+                self._device.start()
+
+        await self._command(start_or_resume)
 
     async def async_pause(self):
         await self._command(self._device.pause)
 
     async def async_stop(self, **kwargs):
+        self._stop_generation += 1
         self._drive_cancel.set()
         await self._command(partial(stop_actions, self._device))
+        self._room_job = None
         self._cycle_active = self._cycle_wet = False
         self._refresh_station()
 
     async def async_return_to_base(self, **kwargs):
-        await self._command(self._device.return_home)
+        generation = self._stop_generation
+        def return_after_stop():
+            prepare_job(self._device)
+            if generation == self._stop_generation:
+                self._device.return_home()
+        await self._command(return_after_stop)
+        self._room_job = None
 
     async def async_locate(self, **kwargs):
         await self._command(self._device.locate)

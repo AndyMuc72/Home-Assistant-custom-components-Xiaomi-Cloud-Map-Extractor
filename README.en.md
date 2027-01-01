@@ -1,5 +1,9 @@
 # JONR P20 Pro for Home Assistant
 
+**Beta 21:** Rooms > Last job restores the last submitted selection, order and settings without starting a run. Check Not visited yet before starting: passing through a room counts as a visit. Long-press or right-click a room number to save its preset. Mixed presets need shared settings per job. Replacement cleaning waits for readiness; resume continues a confirmed pause.
+
+<img src="docs/beta21/auftrag.png" width="300" alt="Job selection"> <img src="docs/beta21/profil.png" width="300" alt="Room preset">
+
 **Beta 20:** Remote control > Diagnostics compares map IDs and reports robot and dock positions separately. Unknown means missing live data, not necessarily failed localization. The live image's `jonr_position_history` holds five distinct points per map with receipt times for diagnostics only. Reload clears memory; HA Recorder may retain attributes.
 
 **Beta 19:** The header shows Charging or Charged. Status polling no longer blocks manual driving. If return to dock stalls, stop it in Xiaomi Home first. A partial map may still appear after manual driving. Check the active map before cleaning.
