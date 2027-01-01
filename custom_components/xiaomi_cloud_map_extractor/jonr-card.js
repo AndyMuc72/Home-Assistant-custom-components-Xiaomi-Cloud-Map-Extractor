@@ -617,7 +617,9 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         @keyframes roomPulse{0%,100%{opacity:1}50%{opacity:.42}}
         #robotRing{position:absolute;width:26px;height:26px;border:2px solid #65ffcc;transform:translate(-50%,-50%) scale(var(--inverse,1));border-radius:50%;pointer-events:none;z-index:4;box-shadow:0 0 3px #102535}
         #pins small{display:none;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);color:white;background:#102535e6;border-radius:6px;padding:3px 4px;white-space:nowrap;pointer-events:auto;cursor:pointer;font:600 10px/12px system-ui}
-        #pins.profiles small{display:flex;align-items:center;gap:3px}
+        #pins.profiles small,#pins button:is(:hover,:focus-visible) small{display:flex;align-items:center;gap:3px}
+        #pins small::before{content:"";position:absolute;inset:-4px 0 100%}
+        #pins .below:is(:hover,:focus-visible) span,#pins.profiles .below span{top:48px}
         #pins small:hover{background:#007762}
         #pins small b{display:inline-flex;align-items:center;gap:0;font-weight:inherit}
         #pins button small ha-icon{position:static;background:none;padding:0;width:11px;height:11px;font-size:11px!important;--mdc-icon-size:11px}

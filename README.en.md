@@ -1,5 +1,11 @@
 # JONR P20 Pro for Home Assistant
 
+**1.6.0-beta.4**: Hover over a room number to see its name and preset, even with Profiles on map turned off. Click the preset to edit that room or click the number to select it for cleaning.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.4/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.4/raumprofile.mp4)
+
+<img width="240" src="docs/beta164/hover.png" alt="hover"> <img width="240" src="docs/beta164/editor.png" alt="editor">
+
 **1.6.0-beta.3**: Enable Profiles on map in the map menu. Tap the compact preset below a room number to edit it. Tap the number itself to select the room for cleaning. The line pattern shows the route (fast, daily or thorough) beside suction and water levels. ×1 or ×2 indicates passes.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.3/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.3/raumprofile.mp4)

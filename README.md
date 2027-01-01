@@ -1,5 +1,11 @@
 # JONR P20 Pro für Home Assistant
 
+**1.6.0-beta.4**: Mit der Maus über eine Raumnummer fahren, um Name und Reinigungsprofil einzublenden. Das funktioniert auch bei ausgeschaltetem „Profile auf Karte“. Ein Klick auf das Profil öffnet den Editor für diesen Raum. Ein Klick auf die Nummer wählt den Raum zur Reinigung aus.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.4/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.4/raumprofile.mp4)
+
+<img width="240" src="docs/beta164/hover.png" alt="hover"> <img width="240" src="docs/beta164/editor.png" alt="editor">
+
 **1.6.0-beta.3**: Im Kartenmenü „Profile auf Karte“ einschalten. Tippe auf die Profilzeile unter der Raumnummer, um diesen Raum zu bearbeiten. Die Nummer selbst wählt den Raum zur Reinigung aus. Neben Saugstufe und Wasser zeigt das Linienmuster die Route (Schnell, Täglich oder Gründlich). ×1 oder ×2 gibt die Durchgänge an.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.3/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.3/raumprofile.mp4)
