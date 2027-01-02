@@ -1,5 +1,11 @@
 # JONR P20 Pro für Home Assistant
 
+### Vorschau 1.7.0-beta.1: Kartenverwaltung
+
+Über den Kartennamen links oben: Karten abrufen, Kartenbild herunterladen und HA-Raumprofile pro Karte sichern oder zurückspielen. **Karte laden** wechselt am Dock zur gespeicherten Xiaomi-Karte. Ungespeicherte Karten können dabei verloren gehen. Kein vollständiges Kartenbackup. [Demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.1/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.1/maps.mp4) · [Wiki](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/wiki/Kartenverwaltung)
+
+<img width="220" src="docs/beta170/maps.png" alt="Kartenverwaltung">
+
 **1.6.0 · Stabile Version**: Funktionsstand der 1.6.0-beta.5. Im Kalender wiederkehrende Reinigungen verwalten, kopieren und sofort starten. Der Sofortstart löst nach Bestätigung eine echte Reinigung aus. Raumprofile über die Raumnummer einblenden und per Klick auf das Profil bearbeiten. Die aktive Zone bleibt auch in Pausen sichtbar. Beim Reinigen entfällt der grüne Ring. Die Profilübertragung an Xiaomi bleibt experimentell, die Fernbedienung ausgeblendet. Nach dem Update Home Assistant neu starten und das Dashboard neu laden.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0/jonr.mp4)

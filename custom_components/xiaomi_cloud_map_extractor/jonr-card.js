@@ -1,5 +1,14 @@
 class JonrRoomCard extends HTMLElement {
   static labels=new Map(`Sprache|Language|Langue|Мова|语言|Язык|Idioma|Idioma
+Karten abrufen|Refresh maps|Actualiser les cartes|Оновити карти|刷新地图|Обновить карты|Actualizar mapas|Atualizar mapas
+Karte laden|Load map|Charger la carte|Завантажити карту|加载地图|Загрузить карту|Cargar mapa|Carregar mapa
+Kartenbild|Map image|Image de carte|Зображення карти|地图图片|Изображение карты|Imagen del mapa|Imagem do mapa
+Profile sichern|Back up presets|Sauvegarder les profils|Зберегти профілі|备份配置|Сохранить профили|Guardar perfiles|Guardar perfis
+Profile wiederherstellen|Restore presets|Restaurer les profils|Відновити профілі|恢复配置|Восстановить профили|Restaurar perfiles|Restaurar perfis
+Ungespeicherte Änderungen können verloren gehen.|Unsaved changes may be lost.|Les modifications non enregistrées peuvent être perdues.|Незбережені зміни може бути втрачено.|未保存的更改可能会丢失。|Несохранённые изменения могут быть потеряны.|Se pueden perder cambios sin guardar.|Alterações não guardadas podem perder-se.
+Raumprofile in Home Assistant ersetzen?|Replace room presets in Home Assistant?|Remplacer les profils dans Home Assistant ?|Замінити профілі в Home Assistant?|替换 Home Assistant 中的配置？|Заменить профили в Home Assistant?|¿Reemplazar perfiles en Home Assistant?|Substituir perfis no Home Assistant?
+Sicherung ersetzen?|Replace backup?|Remplacer la sauvegarde ?|Замінити копію?|替换备份？|Заменить копию?|¿Reemplazar copia?|Substituir cópia?
+Bestätigt|Confirmed|Confirmé|Підтверджено|已确认|Подтверждено|Confirmado|Confirmado
 Jetzt starten|Run now|Démarrer maintenant|Запустити зараз|立即运行|Запустить сейчас|Iniciar ahora|Iniciar agora
 Duplizieren|Duplicate|Dupliquer|Дублювати|复制|Дублировать|Duplicar|Duplicar
 Kopie|Copy|Copie|Копія|副本|Копия|Copia|Cópia
@@ -336,6 +345,11 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         #floorRows>div{display:flex;justify-content:space-between;gap:8px;padding:8px 0;overflow-wrap:anywhere}
         #floorRows .active{color:#25bd87;font-weight:bold}
         #floorRows small{flex:none}
+        #choices #floorRows button{width:auto;min-width:94px;min-height:36px;border-radius:6px;background:#007762;color:white;text-align:center}
+        #floorRows>div{align-items:center}
+        #floorResult{font-size:13px;color:var(--primary-color);overflow-wrap:anywhere}
+        #floorResult.error{color:#ef6659}
+        #floorBackup{font-size:12px;color:var(--secondary-text-color);display:block;margin:4px 0}
         #floorInfo{font-size:13px;line-height:1.55;padding:6px 0}
         #headLevels,#route{display:flex;align-items:center;flex:none;white-space:nowrap}
         #headLevels:empty,#route:empty{display:none}
@@ -978,9 +992,41 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     };
     return '<svg aria-hidden="true" viewBox="0 0 36 24"><rect width="36" height="24" fill="white"/>'+art[code]+'</svg>';
   }
+  async _manageMap(operation,map_id="",stamp=""){
+    if(this.mapPending)return;
+    const attrs=this.vac?.attributes||{},result=this.$("floorResult");
+    const index=["en","fr","uk","zh","ru","es","pt"].indexOf(this.lang);
+    const t=s=>JonrRoomCard.labels.get(s)?.[index]??s;
+    const name=attrs.xiaomi_floors?.[map_id]||map_id;
+    if(operation==="switch"&&!confirm(t("Karte laden")+" · "+name+" (ID "+map_id+")?\n"+t("Ungespeicherte Änderungen können verloren gehen.")))return;
+    if(operation==="restore_profiles"&&!confirm(name+" · "+t("Raumprofile in Home Assistant ersetzen?")))return;
+    if(operation==="backup"&&stamp&&!confirm(name+" · "+t("Sicherung ersetzen?")))return;
+    result.className="";result.textContent="…";
+    this.mapPending=true;this._floorRows();
+    try{
+      if(operation==="export"){
+        const img=this.$("map").querySelector("img");
+        const response=await fetch(img.src);
+        if(!response.ok)throw Error(response.statusText);
+        const blob=await response.blob();
+        if(!blob.type.startsWith("image/"))throw Error("Kein Kartenbild");
+        const link=document.createElement("a");
+        link.download="JONR-"+map_id+"-"+Date.now()+".png";
+        link.href=URL.createObjectURL(blob);link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      }else{
+        await this.h.callService("xiaomi_cloud_map_extractor","manage_map",{
+          entity_id:this.cfg.entity,operation,map_id,
+          confirm:operation==="switch"?"SWITCH:"+map_id:stamp
+        });
+      }
+      result.textContent=t("Bestätigt");
+    }catch(e){result.className="error";result.textContent=e.message;}
+    finally{this.mapPending=false;this._floorRows();}
+  }
   _floorOverview(){
     const root=this.$("choices");
-    root.innerHTML='<div id="floorRows"></div><div id="floorActions"></div><div id="floorInfo" hidden></div>';
+    root.innerHTML='<div id="floorRows"></div><div id="floorActions"></div><small id="floorBackup"></small><div role="status" id="floorResult"></div><div id="floorInfo" hidden></div>';
     const action=(icon,title,fn,requiresMap=false)=>{
       const button=document.createElement("button");
       button.innerHTML='<ha-icon icon="mdi:'+icon+'"></ha-icon>';
@@ -1035,8 +1081,14 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       const info=this.$("floorInfo"),a=this.vac?.attributes||{};
       info.hidden=false;
       info.textContent="Live-ID: "+(this.mapId??"–")+" · Roboter-ID: "+(a.jonr_map_id??"–")+
-        " · Räume: "+Object.keys(this.rooms||{}).length+". Fahrspur im Kartenbild enthalten. Etagenwechsel in Xiaomi Home.";
+        " · Räume: "+Object.keys(this.rooms||{}).length+" · Xiaomi: "+(a.saved_map_ids||[]).join(", ");
     });
+    action("refresh","Karten abrufen",()=>this._manageMap("refresh"));
+    action("image-outline","Kartenbild",()=>this._manageMap("export",this.mapId),true);
+    for(const [op,title,icon] of [["backup","Profile sichern","content-save-outline"],["restore_profiles","Profile wiederherstellen","restore"]]){
+      action(icon,title,()=>this._manageMap(op,this.mapId,this.vac.attributes.profile_backups?.[this.mapId]),true);
+      this.$("floorActions").lastChild.dataset.operation=op;
+    }
     for(const [name,checked,change] of [
       ["Raumnummern",!this.hideNumbers,on=>{this.hideNumbers=!on;this.update();}],
       ["Raumnamen",this.$("pins").classList.contains("all"),()=>this.$("names").click()],
@@ -1071,14 +1123,27 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     if(!ids.size)rows.textContent="Keine gespeicherte Karte gemeldet";
     for(const id of ids){
       const row=document.createElement("div"),status=document.createElement("small");
-      const current=id===active;
+      const current=id===active && id===String(this.mapId) && this.ready;
       if(current)row.className="active";
       status.textContent=current?"✓ Aktiv":"Xiaomi Home";
       row.append(local[id]||cloud[id]||"Karte "+id,status);
+      if(!current && a.saved_map_ids?.includes(id)){
+        const load=document.createElement("button");
+        load.textContent="Karte laden";
+        load.disabled=!!this.mapPending||!!this.mappingPending||this.vac.state!=="docked"||!(a.battery>=20);
+        load.onclick=()=>this._manageMap("switch",id);
+        status.replaceWith(load);
+      }
       rows.append(row);
     }
-    for(const button of this.$("floorActions").querySelectorAll('[data-requires-map="true"]'))
-      button.disabled=!this.ready;
+    const stamp=a.profile_backups?.[this.mapId];
+    this.$("floorBackup").textContent=stamp?"Home Assistant · "+new Date(stamp).toLocaleString():"";
+    for(const button of this.$("floorActions").children){
+      const op=button.dataset.operation;
+      button.disabled=!!this.mapPending || (button.dataset.requiresMap==="true"&&!this.ready) ||
+        (!!op && (!a.saved_map_ids?.includes(this.mapId)||active!==this.mapId)) ||
+        (op==="restore_profiles"&&!stamp);
+    }
   }
   _placeRemote(){
     const p=this.$("popup"),pos=this.remotePoint;
@@ -1549,7 +1614,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       <strong id="roomHeading">Kartenverwaltung</strong>
       <label>Stockwerke<select id="floorList"></select></label>
       <div class="line"><input type="text" id="floorName" maxlength="40" placeholder="Name in Home Assistant" aria-label="Kartenname in Home Assistant"><button id="saveFloor">Benennen</button></div>
-      <p>Etagenwechsel in Xiaomi Home. Bearbeitung der aktiven Karte:</p>
+      <p>Bearbeitung der aktiven Karte:</p>
       <label>Raum<select id="editRoom"></select></label>
       <input id="showProfiles" type="checkbox" hidden>
       <label>Name<input id="editName" type="text" maxlength="40"></label>

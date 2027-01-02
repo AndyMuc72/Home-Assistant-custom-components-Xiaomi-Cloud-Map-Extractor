@@ -396,7 +396,7 @@ def xtl_parse_map_infos_file(raw) -> dict[int, str]:
     return out
 
 
-def xtl_parse_map_infos_catalog(raw) -> list[dict]:
+def xtl_parse_map_infos_catalog(raw, *, strict=False) -> list[dict]:
     """map-infos KS3 file -> the switchable [{name,id,cur}...] catalogue.
 
     The Active Map select bug (2026-09-26, "only the current map shows"):
@@ -434,6 +434,8 @@ def xtl_parse_map_infos_catalog(raw) -> list[dict]:
         if mid == 0:
             continue  # the plugin's unsaved live map (curMapInfo.mapId != 0)
         saved = m.get("saved")
+        if strict and (str(saved) != "1" or str(m.get("mapId")) != str(mid) or mid < 1):
+            continue
         if saved is not None:
             try:
                 if int(saved) != 1:

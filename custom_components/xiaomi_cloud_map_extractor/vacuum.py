@@ -169,6 +169,11 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
             vol.Required("passes"): vol.In([1, 2]),
         }),
         ("delete_schedule", {vol.Required("schedule_id"): cv.string}),
+        ("manage_map", {
+            vol.Required("operation"): vol.In(["refresh", "backup", "restore_profiles", "switch"]),
+            vol.Optional("map_id", default=""): cv.string,
+            vol.Optional("confirm", default=""): cv.string,
+        }),
         ("run_schedule", {vol.Required("schedule_id"): cv.string}),
         ("clean_rooms", {
             vol.Optional("use_profiles"): bool,
@@ -208,6 +213,8 @@ async def _setup(hass, config, async_add_entities, entry_id=None):
     entity.drafts = await entity.draft_store.async_load() or {}
     entity.wall_busy = False
     entity.styles = await entity.style_store.async_load() or {}
+    entity.profile_backup_store = Store(hass, 1, f"{DOMAIN}.profile_backups.{key}")
+    entity.profile_backups = await entity.profile_backup_store.async_load() or {}
     hass.data.setdefault("xcme_room_styles", {})[config["host"]] = entity.styles
     async_dispatcher_send(hass, f"xcme_styles_{config['host']}")
     async_add_entities([entity], True)
@@ -244,6 +251,7 @@ class JonrVacuum(StateVacuumEntity):
         self._stop_generation = 0
         self._dnd = None
         self._catalog = []
+        self._saved_maps = []
         self._catalog_map = None
         self._refresh_at = 0
 
@@ -379,11 +387,14 @@ class JonrVacuum(StateVacuumEntity):
                                              notification_id=f"jonr_finished_{self.entity_id}")
         del self.preferences["pending"]
 
-    async def _read_floors(self, live):
+    async def _read_floors(self, live, force=False):
         if live != self._catalog_map:
             self._catalog_map, self._catalog, self._refresh_at = live, [], 0
-        if monotonic() < self._refresh_at:
+        if not force and monotonic() < self._refresh_at:
             return
+        if force:
+            self._catalog = []
+        self._saved_maps = []
         coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
         if not coord:
             return
@@ -396,11 +407,89 @@ class JonrVacuum(StateVacuumEntity):
                 # The driver's placeholder ID is the account ID, never a floor.
                 data = await asyncio.wait_for(coord.connector.jonr_catalog(path), 6)
                 rows = xtl_parse_map_infos_catalog(data)
+                self._saved_maps = xtl_parse_map_infos_catalog(data, strict=True)
             self._catalog = [r for r in rows if str(r.get("id", "")).isdigit() and int(r["id"]) > 0]
             if self._catalog:
                 self._refresh_at = monotonic() + 600
         except Exception as exc:
             logging.getLogger(__name__).debug("JONR map list unavailable: %s", type(exc).__name__)
+
+    def _map_management_attrs(self):
+        return {
+            "saved_map_ids": [str(row["id"]) for row in self._saved_maps],
+            "profile_backups": {key: value["date"] for key, value in self.profile_backups.items()},
+        }
+
+    async def async_manage_map(self, operation, map_id="", confirm=""):
+        async with self._lock:
+            live = (self._attr_extra_state_attributes or {}).get("jonr_map_id") or ""
+            if operation in ("refresh", "switch"):
+                await self._read_floors(live, force=True)
+                if operation == "switch":
+                    await self._switch_saved_map(map_id, confirm)
+                elif not self._catalog:
+                    raise HomeAssistantError("Keine Kartenliste verfügbar")
+                else:
+                    self._attr_extra_state_attributes["xiaomi_floors"] = {
+                        str(row["id"]): row.get("name") or "" for row in self._catalog}
+            elif operation in ("backup", "restore_profiles"):
+                info = self._map()
+                if (map_id != info[4] or map_id not in self._map_management_attrs()["saved_map_ids"]
+                        or not info[2] or self._attr_extra_state_attributes.get("active_floor") != map_id):
+                    raise HomeAssistantError("Gespeicherte Karte nicht aktiv")
+                rooms = sorted(info[2])
+                if operation == "backup":
+                    entry = dict(date=dt_util.now().isoformat(timespec="seconds"), rooms=rooms,
+                                 bounds=list(info[1]), styles=dict(self.styles.get(map_id, {})))
+                    backups = {**self.profile_backups, map_id: entry}
+                    await self.profile_backup_store.async_save(backups)
+                    self.profile_backups = backups
+                else:
+                    entry = self.profile_backups.get(map_id)
+                    if (not entry or confirm != entry["date"] or entry["rooms"] != rooms
+                            or entry["bounds"] != list(info[1])):
+                        raise HomeAssistantError("Sicherung passt nicht zur Karte")
+                    updated = {**self.styles, map_id: entry["styles"]}
+                    await self.style_store.async_save(updated)
+                    self.styles = updated
+                    self.hass.data["xcme_room_styles"][self._host] = updated
+                    self._attr_extra_state_attributes["room_styles"] = updated[map_id]
+                    async_dispatcher_send(self.hass, f"xcme_styles_{self._host}")
+            self._attr_extra_state_attributes.update(self._map_management_attrs())
+            self.async_write_ha_state()
+        self.async_schedule_update_ha_state(True)
+
+    async def _switch_saved_map(self, map_id, confirm):
+        ids = [str(row["id"]) for row in self._saved_maps]
+        coord = self.hass.data.get("xcme_wall_maps", {}).get(self._host)
+        if (not coord or confirm != "SWITCH:" + map_id or ids.count(map_id) != 1
+                or self._device.profile.profile_id != "xtl.xm2216"):
+            raise HomeAssistantError("Keine bestätigte gespeicherte Zielkarte")
+        generation = self._stop_generation
+        status = await self.hass.async_add_executor_job(self._device.status)
+        if (status.raw_status not in (9, 13) or status.station_status_raw not in ("Charging", "Charged", "ChargeAsleep")
+                or status.fault != 0 or status.station_error_raw != 0 or (status.battery or 0) < 20
+                or self._cycle_active or self._room_job or self._zone_job or self.wall_busy
+                or generation != self._stop_generation or monotonic() - self._last_request < 30):
+            raise HomeAssistantError("Kartenwechsel nur an freier Station mit mindestens 20 % Akku")
+        self._last_request = monotonic()
+        try:
+            previous = getattr(coord.data, "last_successful_update_timestamp", None)
+            await self.hass.async_add_executor_job(self._device.set_current_map, int(map_id))
+            for delay in (2, 4):
+                await asyncio.sleep(delay)
+                await coord.force_update_data()
+                result = coord.data
+                if (coord.last_update_success and result.status.name == "OK" and result.map_data
+                        and result.last_successful_update_timestamp is not None
+                        and result.last_successful_update_timestamp != previous
+                        and result.map_data.additional_parameters.get("jonr_map_id") == map_id):
+                    await self._read_floors(map_id, force=True)
+                    if [str(r["id"]) for r in self._saved_maps if r["cur"]] == [map_id]:
+                        return
+        except Exception as exc:
+            raise HomeAssistantError("Kartenwechsel unbestätigt. Xiaomi Home prüfen.") from exc
+        raise HomeAssistantError("Kartenwechsel unbestätigt. Xiaomi Home prüfen.")
 
     async def async_update(self):
         async with self._lock:
@@ -486,6 +575,7 @@ class JonrVacuum(StateVacuumEntity):
         if progress_changed or before != len(floors) or previous != prefs.get("pending"):
             await self.preference_store.async_save(prefs)
         self._attr_extra_state_attributes.update(xiaomi_floors=names, active_floor=active)
+        self._attr_extra_state_attributes.update(self._map_management_attrs())
         self._attr_extra_state_attributes["known_floors"] = dict(floors)
         self._attr_extra_state_attributes["jonr_settings"]["notify"] = "on" if prefs["enabled"] else "off"
         if info:

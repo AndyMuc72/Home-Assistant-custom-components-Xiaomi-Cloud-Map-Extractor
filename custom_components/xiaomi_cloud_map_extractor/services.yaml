@@ -171,6 +171,19 @@ save_schedule:
     mode: {required: true, selector: {select: {options: [sweep, mop, both, sweep_then_mop, profiles]}}}
     passes: {required: true, selector: {number: {min: 1, max: 2, step: 1}}}
 
+manage_map:
+  name: Kartenverwaltung
+  description: Karten abrufen, HA-Raumprofile sichern oder wiederherstellen oder gespeicherte Xiaomi-Karte laden.
+  target:
+    entity: {domain: vacuum, integration: xiaomi_cloud_map_extractor}
+  fields:
+    operation:
+      required: true
+      selector:
+        select: {options: [refresh, backup, restore_profiles, switch]}
+    map_id: {selector: {text: {}}}
+    confirm: {selector: {text: {}}}
+
 run_schedule:
   name: Zeitplan sofort ausführen
   description: Startet einen gespeicherten Plan einmalig, ohne den regulären Termin zu ändern.

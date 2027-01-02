@@ -1,5 +1,11 @@
 # JONR P20 Pro for Home Assistant
 
+### Preview 1.7.0-beta.1: Map management
+
+Tap the map name to refresh maps, download the map image or back up and restore HA room profiles per map. Loading a saved Xiaomi map while docked may discard an unsaved map. This is not a full map backup. [Demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.1/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.1/maps.mp4) · [Wiki](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/wiki/Kartenverwaltung)
+
+<img width="220" src="docs/beta170/maps.png" alt="Map management">
+
 **1.6.0 · Stable**: Same functionality as 1.6.0-beta.5. Manage, duplicate and run weekly schedules in the calendar. Run now starts real cleaning after confirmation. Hover over a room number and click the preset to edit. The active zone stays visible during pauses. No green ring during cleaning. Xiaomi preset transfer remains experimental and remote control stays hidden. Restart Home Assistant and reload the dashboard.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0/jonr.mp4)
