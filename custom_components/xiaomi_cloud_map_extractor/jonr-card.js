@@ -439,7 +439,8 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
         #choices #confirmStart{background:#007762;color:white;text-align:center}
         #tools #gear{border-left:1px solid #15334955;border-radius:0 20px 20px 0}
         #zoom button,#tools button,#cycles button{background:transparent;border:none;width:40px;padding:0}
-        #box{position:absolute;pointer-events:none;border:2px solid white;box-sizing:border-box;background:#00ffc746;outline:1px solid #134355}
+        #box,#runningZone{position:absolute;pointer-events:none;border:2px solid white;box-sizing:border-box;background:#00ffc746;outline:1px solid #134355}
+        #runningZone{border-style:dashed;background:#00ffc71c}
         #passes,#start{flex:0 0 40px;border-radius:50%;padding:0;background:#b9e8ff;color:#113347;border:none}
         #start{background:#0085ad;color:white}
         #commands{flex-wrap:nowrap;gap:6px;padding:9px 10px}
@@ -795,7 +796,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       if(key==="water")fill.setAttribute("icon","mdi:water");
       btn.append(fill);
     }
-    this.$("map").insertAdjacentHTML("beforeend",'<div id="robotRing" hidden></div>');
+    this.$("map").insertAdjacentHTML("beforeend",'<div id="runningZone" hidden></div><div id="robotRing" hidden></div>');
     icon("tools","calendar","Zeitpläne","calendar-clock-outline",e=>this._openPopup("schedules",e.currentTarget,"Zeitpläne"));
     icon("tools","languageBtn","Sprache","translate",e=>this._openPopup("languages",e.currentTarget,"Sprache"));
     this._preferences(icon);
@@ -2588,6 +2589,24 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     return a===c || b===d ? null :
       {x1:Math.min(a,c),y1:Math.min(b,d),x2:Math.max(a,c),y2:Math.max(b,d)};
   }
+  _runningZone(){
+    const box=this.$("runningZone"),job=this.vac?.attributes?.zone_job;
+    box.hidden=true;
+    if(!this.ready || !this.geometry || !job || job.map!==this.mapId ||
+       !Array.isArray(job.bounds) || job.bounds.length!==4 || !job.bounds.every(Number.isFinite))return;
+    const [left,top,w,h,angle]=this.geometry;
+    if(w<2||h<2)return;
+    const project=(x,y)=>{
+      const u=(x-left)/(w-1),v=(y-top)/(h-1);
+      return [[u,v],[v,1-u],[1-u,1-v],[1-v,u]][angle/90];
+    };
+    const [x1,y1,x2,y2]=job.bounds;
+    const [x,y]=project(x1,y1),[u,v]=project(x2,y2);
+    if([x,y,u,v].some(n=>n<0||n>1))return;
+    Object.assign(box.style,{left:Math.min(x,u)*100+"%",top:Math.min(y,v)*100+"%",
+      width:Math.abs(x-u)*100+"%",height:Math.abs(y-v)*100+"%"});
+    box.hidden=false;
+  }
   set hass(hass) {
     this.h = hass;
     if (!this.cfg) return;
@@ -2650,7 +2669,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       !!b.room_points && !["unknown","unavailable"].includes(map.state);
     this.mapMismatch=!!this.mapId&&!!a.jonr_map_id&&String(this.mapId)!==String(a.jonr_map_id);
     const pointLive=b.robot_point,ring=this.$("robotRing");
-    ring.hidden=!valid || !["cleaning","returning"].includes(vac?.state) ||
+    ring.hidden=!valid || vac?.state!=="returning" || this._washing() ||
       b.vacuum_position_source!=="map" || !Array.isArray(pointLive) || pointLive.length!==2 ||
       !pointLive.every(n=>Number.isFinite(n)&&n>=0&&n<=100);
     if(!ring.hidden){
@@ -2936,6 +2955,7 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     this.$("pins").classList.toggle("noNumbers",!!this.hideNumbers);
     for(const id of ["pins","names","all","list"])this.$(id).hidden=zone || (id==="pins"&&!!this.hideNumbers&&!this.$("showProfiles").checked);
     const box=this.$("box");
+    this._runningZone();
     box.hidden=!zone || !this.points.length;
     if(box.style)box.style.pointerEvents=this.points.length===2?"auto":"none";
     if(zone){

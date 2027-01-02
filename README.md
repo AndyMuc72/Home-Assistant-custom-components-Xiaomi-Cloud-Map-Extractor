@@ -1,5 +1,11 @@
 # JONR P20 Pro für Home Assistant
 
+**1.6.0-beta.5**: Das gestrichelte Rechteck bleibt während der Zonenreinigung und in Pausen sichtbar. Beim Saugen, Wischen und kombinierten Reinigen erscheint das Robotersymbol ohne grünen Ring.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.5/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.5/zone.mp4)
+
+<img width="220" src="docs/beta165/saugen.png" alt="saugen"> <img width="220" src="docs/beta165/pause.png" alt="pause"> <img width="220" src="docs/beta165/wischen.png" alt="wischen">
+
 **1.6.0-beta.4**: Mit der Maus über eine Raumnummer fahren, um Name und Reinigungsprofil einzublenden. Das funktioniert auch bei ausgeschaltetem „Profile auf Karte“. Ein Klick auf das Profil öffnet den Editor für diesen Raum. Ein Klick auf die Nummer wählt den Raum zur Reinigung aus.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.4/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.4/raumprofile.mp4)

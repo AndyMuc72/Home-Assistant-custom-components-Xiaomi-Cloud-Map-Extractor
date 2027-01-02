@@ -240,6 +240,7 @@ class JonrVacuum(StateVacuumEntity):
         self._cycle_active = self._cycle_wet = False
         self._last_request = float("-inf")
         self._room_job = None
+        self._zone_job = None
         self._stop_generation = 0
         self._dnd = None
         self._catalog = []
@@ -443,6 +444,14 @@ class JonrVacuum(StateVacuumEntity):
         prefs = self.preferences
         previous = prefs.get("pending")
         self._track_completion(status)
+        if self._zone_job:
+            if status.activity in ("cleaning", "paused") or status.raw_status in (4, 5, 7):
+                self._zone_job["started"] = True
+            elif status.raw_status in (12, 21) or status.station_status_raw == "WashMop":
+                pass
+            elif self._zone_job["started"] or monotonic() - self._last_request > 90:
+                self._zone_job = None
+        self._attr_extra_state_attributes["zone_job"] = dict(self._zone_job) if self._zone_job else None
         progress_changed = False
         if info:
             attrs = self._attr_extra_state_attributes
@@ -866,6 +875,7 @@ class JonrVacuum(StateVacuumEntity):
                 if not scheduled:
                     await self.hass.async_add_executor_job(prepare_job, self._device)
                 self._room_job = None
+                self._zone_job = None
                 if payloads:
                     fan = water = None
                     for index, payload in enumerate(payloads):
@@ -884,6 +894,11 @@ class JonrVacuum(StateVacuumEntity):
                             None if payloads else passes, zone=zone))
             except Exception as exc:
                 raise HomeAssistantError(f"JONR: {exc}") from exc
+            if zone:
+                self._zone_job = dict(map=map_id, bounds=list(zone), mode=mode, started=False)
+                self._attr_extra_state_attributes = {**self._attr_extra_state_attributes,
+                                                     "zone_job": dict(self._zone_job), "room_job": None}
+                self.async_write_ha_state()
             if room_ids:
                 attrs = self._attr_extra_state_attributes
                 settings = dict(ids=list(map(str, room_ids)), mode=mode, map=map_id, passes=passes or 1,
@@ -891,7 +906,8 @@ class JonrVacuum(StateVacuumEntity):
                                 water=water or {0:"low", 1:"mid", 2:"high"}.get(attrs.get("water_level_raw")))
                 self._room_job = dict(settings, seen=[], started=False, job_id=str(monotonic()))
                 self.preferences.setdefault("last_jobs", {})[str(map_id)] = settings
-                self._attr_extra_state_attributes = {**attrs, "room_job": self._room_job, "last_room_job": settings}
+                self._attr_extra_state_attributes = {**attrs, "room_job": self._room_job, "last_room_job": settings,
+                                                     "zone_job": None}
                 self.async_write_ha_state()
                 try:
                     await self.preference_store.async_save(self.preferences)
@@ -1010,6 +1026,7 @@ class JonrVacuum(StateVacuumEntity):
         self._stop_generation += 1
         self._drive_cancel.set()
         await self._command(partial(stop_actions, self._device))
+        self._zone_job = None
         self._room_job = None
         self._cycle_active = self._cycle_wet = False
         self._refresh_station()
@@ -1022,6 +1039,7 @@ class JonrVacuum(StateVacuumEntity):
                 self._device.return_home()
         await self._command(return_after_stop)
         self._room_job = None
+        self._zone_job = None
 
     async def async_locate(self, **kwargs):
         await self._command(self._device.locate)

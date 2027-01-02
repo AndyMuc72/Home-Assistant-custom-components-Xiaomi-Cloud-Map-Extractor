@@ -1,5 +1,11 @@
 # JONR P20 Pro for Home Assistant
 
+**1.6.0-beta.5**: The dashed rectangle stays visible during zone cleaning and pauses. The robot marker is shown without a green ring when vacuuming, mopping or doing both.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.5/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.5/zone.mp4)
+
+<img width="220" src="docs/beta165/saugen.png" alt="saugen"> <img width="220" src="docs/beta165/pause.png" alt="pause"> <img width="220" src="docs/beta165/wischen.png" alt="wischen">
+
 **1.6.0-beta.4**: Hover over a room number to see its name and preset, even with Profiles on map turned off. Click the preset to edit that room or click the number to select it for cleaning.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.4/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.4/raumprofile.mp4)
