@@ -1,5 +1,11 @@
 # JONR P20 Pro für Home Assistant
 
+### 1.7.0-beta.2: Teppiche und Wischpads
+
+Unter Robby: Teppich-Boost, Teppiche zuerst und Teppiche zweimal. Die Halterdiagnose meldet Fehler, keine bestätigte Montage oder Hubhöhe. [Demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.2/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.2/carpet.mp4) · [Wiki](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/wiki/Teppiche)
+
+<img width="220" src="docs/beta172/carpet.png" alt="Teppichoptionen">
+
 ### Vorschau 1.7.0-beta.1: Kartenverwaltung
 
 Über den Kartennamen links oben: Karten abrufen, Kartenbild herunterladen und HA-Raumprofile pro Karte sichern oder zurückspielen. **Karte laden** wechselt am Dock zur gespeicherten Xiaomi-Karte. Ungespeicherte Karten können dabei verloren gehen. Kein vollständiges Kartenbackup. [Demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.1/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.1/maps.mp4) · [Wiki](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/wiki/Kartenverwaltung)

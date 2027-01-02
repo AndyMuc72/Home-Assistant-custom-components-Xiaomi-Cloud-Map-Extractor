@@ -281,7 +281,7 @@ configure_robot:
       required: true
       selector:
         select:
-          options: [mop_wash_freq, auto_drying, drying_time, dust_collection, carpet_prefer, mop_augment, break_point, disturb, child_lock, voice_language, volume]
+          options: [mop_wash_freq, auto_drying, drying_time, dust_collection, carpet_prefer, carpet_boost, carpet_first, carpet_twice, mop_augment, break_point, disturb, child_lock, voice_language, volume]
     value:
       required: true
       selector:

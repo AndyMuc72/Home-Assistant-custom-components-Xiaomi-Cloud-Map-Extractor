@@ -46,6 +46,13 @@ Nicht stören|Do not disturb|Ne pas déranger|Не турбувати|勿扰|Н�
 Ton & Anzeige|Sound & display|Son et écran|Звук і екран|声音和显示|Звук и экран|Sonido y pantalla|Som e ecrã
 Karten|Maps|Cartes|Карти|地图|Карты|Mapas|Mapas
 Teppichstrategie|Carpet strategy|Tapis|Килими|地毯策略|Ковры|Alfombras|Tapetes
+Teppich-Boost|Carpet boost|Boost tapis|Посилення на килимах|地毯增压|Усиление на коврах|Potencia en alfombras|Potência em tapetes
+Teppiche zuerst|Carpets first|Tapis en premier|Спочатку килими|优先清洁地毯|Сначала ковры|Alfombras primero|Tapetes primeiro
+Teppiche zweimal|Clean carpets twice|Deux passages sur tapis|Килими двічі|地毯清洁两遍|Ковры дважды|Alfombras dos veces|Tapetes duas vezes
+Wischpads|Mop pads|Serpillières|Серветки|拖布|Насадки|Mopas|Esfregonas
+Halter fehlt|Holder missing|Support absent|Тримач відсутній|未安装支架|Нет держателя|Falta soporte|Sem suporte
+Halter blockiert|Holder blocked|Support bloqué|Тримач заблоковано|支架卡住|Держатель заблокирован|Soporte bloqueado|Suporte bloqueado
+Nicht gemeldet|Not reported|Non signalé|Немає даних|未上报|Нет данных|Sin datos|Sem dados
 Automatisch|Automatic|Automatique|Автоматично|自动|Автоматически|Automático|Automático
 Meiden|Avoid|Éviter|Уникати|避开|Избегать|Evitar|Evitar
 Nur Teppiche|Carpets only|Tapis uniquement|Лише килими|仅地毯|Только ковры|Solo alfombras|Só tapetes
@@ -1578,6 +1585,10 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
     this.robotTab=this.$("tabs").lastElementChild;
     panel.insertAdjacentHTML("beforeend",'<label>Sprache<span id="languageFlag" aria-hidden="true"></span><select id="language"><option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option><option value="uk">Українська</option><option value="zh">简体中文</option><option value="ru">Русский</option><option value="es">Español</option><option value="pt">Português</option></select></label>');
     row("carpet_prefer","Teppichstrategie",{adaptive:"Automatisch",evade:"Meiden",carpet_only:"Nur Teppiche",ignore:"Ignorieren"});
+    row("carpet_boost","Teppich-Boost");
+    row("carpet_first","Teppiche zuerst");
+    row("carpet_twice","Teppiche zweimal");
+    panel.insertAdjacentHTML("beforeend",'<label>Wischpads<output id="padState"></output></label>');
     row("mop_augment","Wischen bis zum Rand");
     row("break_point","Reinigung fortsetzen");
     row("child_lock","Kindersicherung");
@@ -2417,6 +2428,10 @@ Portugiesisch|Portuguese|Portugais|Португальська|葡萄牙语|По�
       if(!this.quietDirty)this.$(key).value=hours[i] || "";
     }
     this.$("saveQuiet").disabled=busy || !a.quiet_hours || !this.quietDirty;
+    const pad=this.$("padState");
+    const holder=["unknown","unavailable"].includes(this.vac?.state)?null:a.mop_holder_status;
+    pad.textContent=holder==="missing"?"Halter fehlt":holder==="blocked"?"Halter blockiert":"Nicht gemeldet";
+    pad.style.color=["missing","blocked"].includes(holder)?"var(--error-color,#ef5350)":"";
     for(const [key,input] of this.inputs){
       if(key==="unit"){input.value=this.unit || "m2";continue;}
       const value=a.jonr_settings?.[key];

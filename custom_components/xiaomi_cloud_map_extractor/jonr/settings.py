@@ -1,7 +1,8 @@
 """Allow only settings implemented by the XTL profile."""
 from functools import partial
 
-FLAGS = ("auto_drying", "mop_augment", "break_point", "disturb", "child_lock")
+FLAGS = ("auto_drying", "mop_augment", "break_point", "disturb", "child_lock",
+         "carpet_boost", "carpet_twice", "carpet_first")
 SELECTS = ("mop_wash_freq", "drying_time", "dust_collection", "carpet_prefer", "voice_language")
 SETTINGS = (*FLAGS, *SELECTS, "volume")
 

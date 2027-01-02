@@ -1,5 +1,11 @@
 # JONR P20 Pro for Home Assistant
 
+### 1.7.0-beta.2: Carpets and mop pads
+
+Tap the robot name for carpet boost, carpets first and double passes. Holder diagnostics report faults only, not confirmed pad installation or lift position. [Demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.2/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.2/carpet.mp4) · [Wiki](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/wiki/Teppiche)
+
+<img width="220" src="docs/beta172/carpet.png" alt="Carpet settings">
+
 ### Preview 1.7.0-beta.1: Map management
 
 Tap the map name to refresh maps, download the map image or back up and restore HA room profiles per map. Loading a saved Xiaomi map while docked may discard an unsaved map. This is not a full map backup. [Demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.1/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.7.0-beta.1/maps.mp4) · [Wiki](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/wiki/Kartenverwaltung)

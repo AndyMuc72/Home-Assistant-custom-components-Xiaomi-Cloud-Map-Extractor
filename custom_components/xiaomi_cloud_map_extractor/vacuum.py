@@ -525,6 +525,10 @@ class JonrVacuum(StateVacuumEntity):
         info = self.hass.data.get("xcme_jonr_maps", {}).get(self._host)
         self._attr_extra_state_attributes.update(self._telemetry.update(status, info, monotonic()))
         self._attr_extra_state_attributes["jonr_settings"] = read_settings(status, self._device.core)
+        # No positive mount signal: 17.54 describes the wash tray, not the pads.
+        self._attr_extra_state_attributes["mop_holder_status"] = {
+            "4021": "missing", "4020": "blocked"
+        }.get(str(status.fault), "unknown")
         self._attr_extra_state_attributes["integration_version"] = VERSION
         self._attr_extra_state_attributes["schedules"] = self._schedule_attrs()
         self._attr_extra_state_attributes["drive_trace"] = self._drive_trace
