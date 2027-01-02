@@ -1,5 +1,13 @@
 # JONR P20 Pro für Home Assistant
 
+**1.6.0 · Stabile Version**: Funktionsstand der 1.6.0-beta.5. Im Kalender wiederkehrende Reinigungen verwalten, kopieren und sofort starten. Der Sofortstart löst nach Bestätigung eine echte Reinigung aus. Raumprofile über die Raumnummer einblenden und per Klick auf das Profil bearbeiten. Die aktive Zone bleibt auch in Pausen sichtbar. Beim Reinigen entfällt der grüne Ring. Die Profilübertragung an Xiaomi bleibt experimentell, die Fernbedienung ausgeblendet. Nach dem Update Home Assistant neu starten und das Dashboard neu laden.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0/jonr.mp4)
+
+<img width="220" src="docs/stable160/profile.png" alt="profile"> <img width="220" src="docs/stable160/calendar.png" alt="calendar"> <img width="220" src="docs/stable160/wischen.png" alt="wischen">
+
+## Versionsverlauf
+
 **1.6.0-beta.5**: Das gestrichelte Rechteck bleibt während der Zonenreinigung und in Pausen sichtbar. Beim Saugen, Wischen und kombinierten Reinigen erscheint das Robotersymbol ohne grünen Ring.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.5/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.5/zone.mp4)

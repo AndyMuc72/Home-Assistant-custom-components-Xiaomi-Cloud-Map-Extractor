@@ -1,5 +1,13 @@
 # JONR P20 Pro for Home Assistant
 
+**1.6.0 · Stable**: Same functionality as 1.6.0-beta.5. Manage, duplicate and run weekly schedules in the calendar. Run now starts real cleaning after confirmation. Hover over a room number and click the preset to edit. The active zone stays visible during pauses. No green ring during cleaning. Xiaomi preset transfer remains experimental and remote control stays hidden. Restart Home Assistant and reload the dashboard.
+
+[Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0/jonr.mp4)
+
+<img width="220" src="docs/stable160/profile.png" alt="profile"> <img width="220" src="docs/stable160/calendar.png" alt="calendar"> <img width="220" src="docs/stable160/wischen.png" alt="wischen">
+
+## Release history
+
 **1.6.0-beta.5**: The dashed rectangle stays visible during zone cleaning and pauses. The robot marker is shown without a green ring when vacuuming, mopping or doing both.
 
 [Offline demo](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.5/demo.html) · [Video](https://github.com/AndyMuc72/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor-for-JONR-P20-Pro/releases/download/1.6.0-beta.5/zone.mp4)
